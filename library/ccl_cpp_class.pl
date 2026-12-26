@@ -608,8 +608,8 @@ cpp_fwd_name(N) :- ( atom(N) ; N = operator(Op), Op \= conv(_) ), !.
 %% the class that a member's using-declaration names, whose name a namespace may lead, `using std::basic_iostream<char>::read;', and the class that holds the name, itself
 %% or a base of its own (1.6.264; [namespace.udecl]/3, [class.qual]): the base's functions were none of the set beside the class's own `read', `no matching member function'
 cpp_using_path(Ms, Q, N) :- member(using(_, name(scoped(P, N))), Ms), ( P = [Q0] -> Q = Q0 ; append(Ns, [L], P), Ns = [_|_], Q = scoped(Ns, L) ).
-cpp_using_holder(Base, N, D) :- ( cpp_class(Base, cls(_, _, Ms, _, _, _)), member(M, Ms), ( M = method(_, _, _, N0, _, _, _) ; M = template(_, _, method(_, _, _, N0, _, _, _)) ), N0 == N -> D = Base ; cpp_base_scope(Base, B), cpp_using_holder(B, N, D) ), !.
-cpp_using_holder(Base, _, Base).
+cpp_using_holder(Base, N, D) :- ( cpp_using_holds(Base, N, D0) -> D = D0 ; D = Base ).   % (a base of several asked each, 1.6.266: `using R::w;' over `struct R : P, Q' whose Q has w stopped at P)
+cpp_using_holds(Base, N, D) :- ( cpp_class(Base, cls(_, _, Ms, _, _, _)), member(M, Ms), ( M = method(_, _, _, N0, _, _, _) ; M = template(_, _, method(_, _, _, N0, _, _, _)) ), N0 == N -> D = Base ; cpp_base_scope(Base, B), cpp_using_holds(B, N, D) ), !.
 cpp_using_base(Q, Bases, Base) :- catch(cpp_base_name(Q, QB), _, fail), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, Base), _, fail), ( Base == QB -> true ; cpp_own_name(Base, Q) ), !.
 cpp_using_base(Q, Bases, QB) :- nb_getval('$cpp_in_lib', no), catch(cpp_base_name(Q, QB), _, fail), atom(QB), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, B1), _, fail), atom(B1), catch(cpp_derives(B1, QB), _, fail), !.
 cpp_fwd_member(Base, N, Ms0, L, F) :-

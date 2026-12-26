@@ -10874,7 +10874,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   base's `f`, brought no function in, and `h.read(p, 3)` was refused. A CONSTRUCTOR THAT THE CLASS DECLARES HIDES AN
   INHERITED ONE WHOSE PARAMETER THE BASE NAMES BY ITS OWN TYPES (`cpp_own_hides_ctor/3`): `hb(std::streambuf *)` beside the
   inherited one of `basic_streambuf<char_type, traits_type> *` was `call to constructor of 'hb' is ambiguous`.
-  `mm_pc1.cpp`, `mm_pc2.cpp`. (1.6.264)
+  `mm_pc1.cpp`, `mm_pc2.cpp`. EACH BASE OF THE NAMED CLASS IS ASKED (`cpp_using_holds/3`):
+  `using R::w;` over `struct R : P, Q` whose Q alone has `w` stopped at P, and so did `using std::basic_iostream<char>::write;`
+  beside the class's own `write`. `mm_uh1.cpp`. (1.6.264, 1.6.266)
 - TWO LOCAL CLASSES OF ONE NAME ON ONE LINE ARE TWO (1.6.196; [class.local]; the reader's `ccl_class_twin/6`): a local
   class is keyed by its line, its function and its text (`cpp_local_key/2`), and `{ struct S { ... }; ... } { struct S {
   ... }; ... }` of one text on one line, a macro's two uses, was one class: one static local, one type. The second on a
@@ -33578,6 +33580,10 @@ in the first topic (The ccllib gate).
   template's dependent call at its instance (`'$ccl_nsh_dep'`). Each use is a note of the item (`cpp_nsh_add/4`), said at the
   file's end with clang++'s correction (`cpp_nsh_fix/3`): one path alone, whose qualifiers are edits, and the name is that one's
   then, as clang++ takes it. Fixtures `J/nsonly1.cpp` to `J/nsonly5.cpp`. (1.6.214)
+  A MEMBER'S DECLARATOR OUT OF ITS CLASS SEES THE NAMES THAT THE CLASS INHERITS ([basic.lookup.unqual]/8; `cpp_nsh_inherits/2`),
+  and those that a class around it does: `void B::go(Ver v) { ... }` over `struct A { enum Ver { X, Y }; }; struct B : A { void
+  go(Ver); };` was `unknown type name 'Ver'; did you mean 'A::Ver'?`, a constructor's parameters, a trailing result and a
+  conversion function's body too. `mm_mb1.cpp` to `mm_mb3.cpp` of `test/c/group207/R`. (1.6.266)
   Names that may be a parameter's are asked nothing: a template's
   head's own, `template <class T, typename T::V * = nullptr>` (`'$ccl_thead'`), a trailing result's (`'$ccl_in_trail'`) and a
   mem-initializer's, whose parameters the read declares for the body; and `b::b` is the namespace's where one around has the name
