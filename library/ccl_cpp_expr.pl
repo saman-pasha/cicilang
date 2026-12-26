@@ -3848,10 +3848,11 @@ cpp_set_rank_(T, AT, _, _, _, K) :- cpp_set_class(T, C), !, ( cpp_set_class(AT, 
 cpp_set_rank_(_, AT, RT, RA, _, K) :- cpp_set_class(AT, _), !, \+ cpp_bare_type(RT, RA), K = 4.
 cpp_set_rank_(_, _, ptr(_, P), RA, A, K) :- !, ( cpp_null_constant(A) -> K = 3 ; ( RA = ptr(_, E) ; RA = arr(_, E) ) -> cpp_strip_quals(P, _, P0), cpp_strip_quals(E, _, E0), cpp_type_key(P0, K1), cpp_type_key(E0, K2), ( K1 == K2 -> K = 1 ; K = 3 ) ).
 cpp_set_rank_(_, _, RT, RA, A, K) :- ccl_nullptr_type(RT), !, ( ccl_nullptr_type(RA) -> K = 1 ; cpp_null_constant(A), K = 3 ).
-cpp_set_rank_(_, _, arr(_, _), arr(_, _), _, 1).
+cpp_set_rank_(_, _, arr(_, _), arr(_, _), _, _) :- !, fail.   % (whose bounds the older roads read, 1.6.255)
+cpp_set_rank_(_, _, base(_, [enum(E1, _)]), base(_, [enum(E2, _)]), _, K) :- E1 \== anon, !, E1 == E2, K = 1.   % (an enumeration that its object's declaration defines, 1.6.255)
 cpp_set_rank_(T, AT, RT, RA, _, K) :- cpp_bare_type(RT, B1), cpp_bare_type(RA, B2), ( B1 == B2 -> K = 1 ; ccl_is_arith(RT), ( ccl_is_arith(RA) -> ( cpp_promotes_to_underlying(AT, T) -> K = 1.5 ; cpp_promotes_to(AT, T) -> K = 2 ; K = 3 ) ; RA = ptr(_, _), K = 3 ) ).
 %% ... a class or a plain struct, whose derived class's value ranks as a class's does (1.6.254)
-cpp_set_class(T, C) :- ( cpp_class_of_type(T, C) -> true ; catch(cpp_rec_tag(T, C), _, fail) ).
+cpp_set_class(T, C) :- ( cpp_class_of_type(T, C) -> true ; catch(cpp_rec_tag(T, C0), _, fail), ( C0 == anon -> catch(ccl_resolve_type(T, base(_, [R])), _, fail), R =.. [_, _, Ms|_], C = anon(Ms) ; C = C0 ) ).   % (an unnamed one by its members, 1.6.255)
 %% ... AND TWO OF THE JOINED SET THAT TAKE THE ARGUMENTS EXACTLY AND RANK ALIKE ARE AMBIGUOUS (1.6.72; [over.ics.rank]/3.2, the
 %% exact overloads' ties of 1.6.52 over one name's keys): `using N::f;' beside the file's `f(int &)', `N::f(int)' and an lvalue
 %% `int', took the file's, where clang++ says `call to 'f' is ambiguous'
