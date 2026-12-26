@@ -603,3 +603,10 @@ mended|r|mm_cb2.cpp|-std=c++20
 mended|r|mm_cb3.cpp|-std=c++20
 mended|w|mm_ci1.cpp|-std=c++20 -ferror-limit=0
 mended|w|mm_ci2.cpp|-std=c++20 -ferror-limit=0
+mended|w|mm_da1.cpp|-std=c++20
+mended|w|mm_da2.cpp|-std=c++20
+mended|r|mm_da3.cpp|-std=c++20
+mended|r|mm_db1.cpp|-std=c++20
+mended|w|mm_dc1.cpp|-std=c++20
+mended|r|mm_dc2.cpp|-std=c++20
+mended|r|mm_dd1.cpp|-std=c++20

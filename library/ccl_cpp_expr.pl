@@ -1763,7 +1763,7 @@ cpp_nx_throwing(_, call(id(F), _)) :- atom(F), \+ ccl_nothrow(F), '$cpp_fn'(F, _
 cpp_nx_throwing(_, call(id(F), _)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), \+ ccl_nothrow(F), \+ ccl_lib_nothrow(F), '$cpp_fn'(F, K, _, no, decl(_, _)), \+ '$cpp_fn'(F, _, _, yes, _), \+ catch('$cpp_hdr_decl'(F, K), _, fail), \+ catch('$cpp_lib'(F), _, fail).   % one of the program that is declared alone (1.6.214): `int g();' and `noexcept(g())' was true, with no word
 cpp_nx_throwing(_, call(id(F), _)) :- atom(F), \+ '$cpp_fn'(F, _, _, yes, own(_)), \+ cpp_local(F), \+ ccl_lib_nothrow(F), \+ ccl_nothrow(F), cpp_nx_lib_fn(F).
 cpp_nx_throwing(Ctx, call(scoped(_, F), As)) :- atom(F), cpp_nx_throwing(Ctx, call(id(F), As)).   % `std::stoi(s)': the name as the flattening has it
-cpp_nx_throwing(Ctx, call(tmpl(F, _), As)) :- atom(F), cpp_nx_throwing(Ctx, call(id(F), As)).   % A FUNCTION TEMPLATE'S CALL WITH ITS ARGUMENTS GIVEN (0.199): `dv<T>()', `std::declval<T>()', by the template's name
+cpp_nx_throwing(Ctx, call(tmpl(F, TAs), As)) :- atom(F), \+ ( nb_getval('$cpp_in_lib', no), cpp_nx_maybe_cond(F), cpp_nx_callee_value(Ctx, call(tmpl(F, TAs), As), true) ), cpp_nx_throwing(Ctx, call(id(F), As)).   % A FUNCTION TEMPLATE'S CALL WITH ITS ARGUMENTS GIVEN (0.199): `dv<T>()', `std::declval<T>()', by the template's name
 cpp_nx_throwing(Ctx, call(scoped(_, tmpl(F, _)), As)) :- atom(F), cpp_nx_throwing(Ctx, call(id(F), As)).
 cpp_nx_throwing(_, call(id(F), _)) :- atom(F), \+ cpp_local(F), \+ ccl_nothrow(F), cpp_nx_prog_fn_template(F).   % ... and a function template of the program declared without `noexcept' (0.199): it was no call that throws
 cpp_nx_throwing(_, call(member(O, M), As)) :- atom(M), ( cpp_class_of_type_of(O, C) -> true ; cpp_nx_value_class(O, C) ), cpp_nx_method_call_throws(C, M, As).   % the object a temporary too (0.205): `noexcept(P().h())' of `void h() noexcept(false)' was 1, the inference typing no class's name called
@@ -1868,8 +1868,11 @@ cpp_nx_fn_named(scoped(_, F), F) :- atom(F).
 cpp_nx_fn_named(tmpl(F, _), F) :- atom(F).
 cpp_nx_fn_named(scoped(_, tmpl(F, _)), F) :- atom(F).
 cpp_nx_maybe_cond(F) :- '$cpp_nxsrc'(F, _, _), !.
+cpp_nx_maybe_cond(F) :- cpp_nx_decl_cond(F, _), !.
 cpp_nx_maybe_cond(F) :- '$cpp_tmpl'(F, _, I), cpp_nx_item_cond(I), !.
 cpp_nx_maybe_cond(F) :- catch(cpp_hdr_item(F, I), _, fail), cpp_nx_item_cond(I), !.
+%% ... the condition of the one template of the name, declared alone
+cpp_nx_decl_cond(F, E) :- atom(F), nb_getval('$cpp_in_lib', no), nb_current('$ccl_nxdecls', Ds), findall(I, catch('$cpp_tmpl'(F, _, I), _, fail), [declaration(_, _, _, _)]), findall(E0, member(F-E0, Ds), [E]).
 cpp_nx_item_cond(template(_, _, I)) :- !, cpp_nx_item_cond(I).
 cpp_nx_item_cond(function(_, nxif(_, _), _, _, _, _, _)).
 %% the callee a call resolves to, desugared where it stands and unevaluated, and its condition's value: false where the
@@ -1880,6 +1883,8 @@ cpp_nx_callee_value(Ctx, Call, V) :- catch(cpp_unevaluated(cpp_expr(Ctx, Call, D
 cpp_nx_named_value(C, V) :- '$cpp_nxval'(C, V0), !, V = V0.
 cpp_nx_named_value(C, V) :- '$cpp_nxdef'(C, Cx, E, Ps), !, cpp_nx_cond_value(Cx, E, Ps, V), assertz('$cpp_nxval'(C, V)).
 cpp_nx_named_value(C, V) :- '$cpp_nxsrc'(N, Ps, E), cpp_nx_src_name(N, Ps, C1), C1 == C, !, cpp_nx_cond_value(none, E, Ps, V), assertz('$cpp_nxval'(C, V)).
+cpp_nx_named_value(C, V) :- catch('$cpp_fninst'(C, F, _, B, _, Ps, _), _, fail), cpp_nx_decl_cond(F, E0), !,   % an instance of a template that is declared alone (1.6.253): `noexcept(tf('a'))' of `template <class T> T tf(T) noexcept(sizeof(T) == 4);' was true, with no word
+    cpp_subst(E0, B, E), cpp_nx_cond_value(none, E, Ps, V), assertz('$cpp_nxval'(C, V)).
 cpp_nx_named_value(C, false) :- '$cpp_fn'(N, _, Ps, yes, own(_)), cpp_nx_src_name(N, Ps, C1), C1 == C, !.   % THE PROGRAM'S DEFINITION THAT SAYS NOTHING (0.232): each carries its own noexcept (ccl_nx_sto/3), so `noexcept(f(1.5))' over `void f(double)' beside `void f(int) noexcept' is false, where the name's set answered true
 cpp_nx_src_name(operator(Op), Ps, C) :- !, cpp_free_operator(Op, Ps, N0), catch(cpp_fn_name(N0, Ps, yes, C), _, fail).
 cpp_nx_src_name(N, Ps, C) :- atom(N), catch(cpp_fn_name(N, Ps, yes, C), _, fail).
@@ -2646,7 +2651,7 @@ cpp_ell_list_check(Ps, As, K) :- length(Ps, N), ( nth0(I, As, A), I >= N, nonvar
 cpp_listed_arg(As) :- member(A, As), nonvar(A), A = init(_), !.
 cpp_ell_set(F, As) :- nb_getval('$cpp_in_lib', no), As = [_|_], catch('$cpp_fn'(F, _, Ps, _, _), _, fail), !, once(( catch('$cpp_fn'(F, _, Qs, _, _), _, fail), Qs \== Ps ; catch(cpp_template(F, _, _), _, fail) )).
 %% ... the templates that hold, each with its instance's parameters (1.6.250): `f({1}, true)' over `f(const S &, U &&)' and `f(int, int &&)', each better at an argument, was the second's with no word
-cpp_list_held(Hs, As, Ts) :- findall(H, ( member(H, Hs), \+ cpp_list_undeduced(H, As) ), Hs1), maplist(cpp_list_inst, Hs1, Ts).
+cpp_list_held(Hs, As, Ts) :- findall(H, ( member(H, Hs), \+ cpp_list_undeduced(H, As) ), Hs1), cpp_defined_first(Hs1, Hs2), maplist(cpp_list_inst, Hs2, Ts).   % (a template declared and then defined is one, 1.6.253)
 cpp_list_inst(H, c(H, Ps)) :- cpp_tie_fn(H, h(_, _, F, B, _)), cpp_tie_ps(F, Ps0), cpp_subst(Ps0, B, Ps).
 %% the best of the candidates c(Who, Ps), Who `plain' or a template's: none, best(C), or tie(Cs) of those that no other beats
 cpp_lists_pick(Cands, As, V) :- maplist(cpp_list_cand(As), Cands, Rs), findall(C-R, ( member(C-R, Rs), \+ memberchk(r(_, _, bad), R) ), Vs),
@@ -3337,8 +3342,12 @@ cpp_subscript_before(B) :- integer(B), ( B >= 0'a, B =< 0'z ; B >= 0'A, B =< 0'Z
 %% `cannot initialize a variable of type 'const int *const *' with an lvalue of type 'int **'', which clang++ takes
 cpp_pointees_misfit(arr(K1, E1), arr(K2, E2)) :- !, ( catch(( ccl_const_eval(K1, V1), ccl_const_eval(K2, V2) ), _, fail), V1 \== V2 -> true ; once(ccl_resolve_type(E1, R1)), once(ccl_resolve_type(E2, R2)), cpp_pointees_misfit(R1, R2) ).   % arrays (1.6.214): `f(&s)' of `char s[4]' called `f(int *)' beside `f(void *)', with no word
 cpp_pointees_misfit(P, A) :- ( P = arr(_, _), X = A ; A = arr(_, _), X = P ), !, cpp_plain_pointee(X), \+ X = base(_, [void]).
+%% ... a pointer to member (1.6.253): `int S::**p = &gi;', `&pd' of a `double S::*pd' and `int **q = &pm;' built, with no word. Two whose members' types are told apart by their words alone are the same one's class and type
+cpp_pointees_misfit(P, A) :- ( P = memptr(_, _, X), Y = A ; A = memptr(_, _, X), Y = P ), !, \+ Y = base(_, [void]), ( Y = memptr(_, _, Z) -> ( P = memptr(C1, _, _), A = memptr(C2, _, _), cpp_memptr_tag(C1, K1), cpp_memptr_tag(C2, K2), K1 \== K2 -> true ; once(ccl_resolve_type(X, X1)), once(ccl_resolve_type(Z, Z1)), ( X1 = fn(_, _, _) -> \+ Z1 = fn(_, _, _) ; Z1 = fn(_, _, _) -> true ; ir_unqual(X1, X2), ir_unqual(Z1, Z2), cpp_plain_pointee(X2), cpp_plain_pointee(Z2), X2 \=@= Z2 ) ) ; cpp_plain_pointee(Y) ).
 cpp_pointees_misfit(P, A) :- \+ P = base(_, [void]), \+ A = base(_, [void]), \+ P = fn(_, _, _), \+ A = fn(_, _, _), ir_unqual(P, UP), ir_unqual(A, UA),
     UP \=@= UA, \+ cpp_qual_conv(P, A), \+ ( cpp_class_of_type(A, CA), cpp_class_of_type(P, CP), catch(cpp_derives(CA, CP), _, fail) ), ( cpp_plain_pointee(UP), cpp_plain_pointee(UA) -> true ; cpp_inc_pointee(UP, UA) ).
+%% the class that a pointer to member's name means, a typedef's its own
+cpp_memptr_tag(C, K) :- atom(C), T = base([], [typedef(C)]), ( catch(cpp_class_of_type(T, K0), _, fail) -> K = K0 ; catch(ccl_resolve_type(T, base(_, [struct(K0, _)])), _, fail) -> K = K0 ; K = C ).
 cpp_plain_pointee(base(_, S)) :- is_list(S), \+ ( member(X, S), compound(X), functor(X, F, _), memberchk(F, [typedef, decltype, tmpl, scoped]) ), !.
 cpp_plain_pointee(ptr(_, X)) :- ( X = fn(_, _, _) -> true ; cpp_plain_pointee(X) ).   % ... a pointer to a function among them (1.6.214): `int **q = &p;' over `int (*p)(int)' was built, no word
 %% ... and a class that the program declares and defines not, beside another type (1.6.214): `struct Inc; A *a = in;' over an `Inc *in' was built, no word;
