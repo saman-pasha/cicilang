@@ -567,6 +567,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.248 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Random overload sets held to clang++ 23: f({}) took the first function that its count fitted, a list that no parameter takes was taken, and a set was called ambiguous whose best the sum of the fits missed. 14 new broken copies caught, 242 library fixtures and 45 lines of the lists right.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.249 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES The probes: the new fixtures agree with clang++ 23 word by word and run alike, 20 new broken copies are caught, and 319 and 170 library fixtures and 45 lines of the lists are right.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.250 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES The probes: the new fixtures agree with clang++ 23 word by word and run alike, 27 new broken copies are caught, and 170 library fixtures and 30 lines of the lists are right.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.251 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES The probes: the new fixtures agree with clang++ 23 word by word and run alike, 18 new broken copies are caught, and 228 library fixtures are right.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -45734,3 +45735,18 @@ first, whichever stage brought it to main. This stage holds what area gave:
 What was seen of it: PROBES The probes: the new fixtures agree with clang++ 23 word by word and run alike, 27 new broken
 copies are caught, and 170 library fixtures and 30 lines of the lists are right.. No gate, no broken copy and no chain
 ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.251 — the Not done list, a stage
+
+**1.6.251: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. a set with an ellipsis is ranked as a whole, and the one member of a name says its argument's words
+
+What was seen of it: PROBES The probes: the new fixtures agree with clang++ 23 word by word and run alike, 18 new broken
+copies are caught, and 228 library fixtures are right.. No gate, no broken copy and no chain ran over it, so nothing
+here is claimed GREEN; they run once, over the finished list.
