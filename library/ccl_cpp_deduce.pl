@@ -208,6 +208,7 @@ cpp_lref_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_ow
 %% [conv.qual], [conv.fctptr]; cpp_ptr_misfit_pair/2): `g(&x, &l)' of `template <class T> int g(T *, int *)' over a `long l' built,
 %% and so did a void pointer, one that drops a qualifier and a member template's -- clang++'s `no matching function for call to 'g''
 cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), catch(cpp_ptr_misfit_pair(PT, A), _, fail), !.
+cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), nonvar(A), A \= init(_), ( catch(cpp_type_misfit_pair(PT, A), _, fail) ; catch(cpp_int_ptr_pair(PT, A), _, fail) ), !.   % ... nor any that they refuse (1.6.247): `g(EC::a, 1)' of `template <class U> int g(long, U &&)'
 %% ... AND A PARAMETER OF A PLAIN STRUCT OR UNION TAKES NO ARGUMENT OF ANOTHER TYPE (1.6.196; [temp.deduct.call]/1, CWG 1391, clang++'s
 %% check of the parameters that depend on no template parameter before the body is made): `3 + p' beside `template <class T> V operator+(V a, const
 %% T &t)' held, and the body's own fault over the T was said, where clang++ says that no operator takes the operands
@@ -244,7 +245,7 @@ cpp_param_accepts(PT, init(Items)) :- cpp_unref_all(PT, PT1), ccl_resolve_type(P
 %% `stmt_expr' outside it -- read as rvalues they were refused from binding `T &' and three fixtures fell.
 %% Only a call whose DECLARED result is an rvalue reference is certain, which is what `std::forward' and
 %% `std::move' are and all the shape needs.
-cpp_param_accepts(PT, A) :- ( cpp_xvalue_call(A) ; cpp_prvalue_call(A) ), cpp_ref_lvalue_only(PT), !, fail.   % an rvalue never binds a non-const `T &'
+cpp_param_accepts(PT, A) :- ( cpp_xvalue_call(A) ; cpp_prvalue_call(A) ; nb_getval('$cpp_in_lib', no), A = ccast(_, rref(_, _), _), cpp_xvalue_object(A) ), cpp_ref_lvalue_only(PT), !, fail.   % an rvalue never binds a non-const `T &'
 cpp_param_accepts(PT, A) :- cpp_ref_lvalue_only(PT), cpp_lvalue(A), cpp_deduce_type(A, AT), ccl_unref(AT, AT1), cpp_top_const(AT1), !, fail.   % ... NOR DOES A CONST LVALUE ([dcl.init.ref]/5; 0.91's other half, 0.99): `kind(T &)' declared before `kind(const T &)' took a `const int' and wrote through it
 %% ... NOR DOES AN LVALUE OF ANOTHER ARITHMETIC TYPE bind a non-const `T &' of an arithmetic T ([dcl.init.ref]/5.1: the types must be reference-related; 0.117): libc++ 18's
 %% `__mul_overflowed(unsigned char, _Tp, unsigned char &)' held for a `uint32_t' lvalue, and its `__r = ...' wrote ONE BYTE of the caller's variable --
@@ -280,6 +281,7 @@ cpp_constant_fits(V, From, To) :- ccl_is_integer(From), ccl_const_eval(V, Val), 
 cpp_constant_fits(V, From, To) :- ccl_is_float(From), ccl_is_float(To), V = float(F), number(F), abs(F) =< 3.0e38.
 cpp_xvalue_call(call(id(F), _)) :- atom(F), ccl_declared(F, fn(rref(_, _), _, _)).   % `std::forward<T>(x)', `std::move(x)': a call whose DECLARED result is an rvalue reference is an xvalue ([basic.lval])
 cpp_xvalue_call(call(F, _)) :- cpp_indirect_ret(F, rref(_, _)).   % ... through a pointer to a function (1.6.214)
+cpp_xvalue_call(stmt_expr(block(Ss))) :- nb_getval('$cpp_in_lib', no), is_list(Ss), append(_, [expr(_, E)], Ss), E = call(F, _), ( cpp_xvalue_call(E) -> true ; cpp_called_fn(F, Ss, fn(rref(_, _), _, _)) ), !.   % ... a lambda's where it is written (1.6.247): `S x = [](S &a) -> S && { ... }(s);' made x with no constructor
 cpp_xvalue_call(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(rref(_, _), _, _)).   % ... the file's function by a path, beside a local of its name (1.6.211; cpp_lvalue/1)
 cpp_indirect_ret(F, R) :- nb_getval('$cpp_in_lib', no), nonvar(F), ( F = id(N) -> atom(N) ; F = arrow(cast(ptr(_, base(_, [struct(VT, none)])), _), _) -> atom(VT) ; F \= global_fn(_), F \= scoped(_, _) ), \+ ( F = id(N1), ccl_declared(N1, fn(_, _, _)) ), catch(ccl_type_of(F, T0), _, fail), T0 \== unknown, catch(( ccl_unref(T0, T), ir_callee_fn(T, R0, _) ), _, fail), !, R = R0.
 cpp_indirect_ret(F, R) :- nb_getval('$cpp_in_lib', no), nonvar(F), ( F = member(_, M) ; F = arrow(_, M) ), atom(M), catch(ccl_type_of(F, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, ptr(_, _)), _, fail), catch(ir_callee_fn(T0, R0, _), _, fail), !, R = R0.   % ... that a data member holds, `x.cb().k = 1' (1.6.214): `expression is not assignable'

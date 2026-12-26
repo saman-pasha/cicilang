@@ -1688,11 +1688,14 @@ cpp_tmpl_with(h(_, TPs, _, B, _), BS) :- findall(W, ( member(tparam(_, P, _), TP
 cpp_tie_fn(h(Z, TPs, F, B, Cv), h(Z, TPs, G, B, Cv)) :- ( F = function(_, _, _, _, _, _, _) -> G = F ; F = method(L, Q, R, M, Ps, V, Bd) -> G = function(L, Q, R, M, Ps, V, Bd) ; F = ctor(L, Q, Ps, _, Bd), G = function(L, Q, none, ctor, Ps, false, Bd) ).
 cpp_tie_plain(h(_, TPs, function(_, _, _, _, Ps, Va, _), B, _), Ps) :- TPs = [_|_], memberchk(Va, [false, true]),   % (an ellipsis that no argument reaches orders nothing, 1.6.223: `g(1)' over `g(T)' and `g(T, ...)')
     \+ ( member(P, TPs), \+ ( P = requires(_) -> true ; P = tparam(K, N, none), \+ memberchk(K, [pack, template]), memberchk(N-_, B), \+ ( memberchk(requires(_), TPs), sub_atom(N, 0, _, _, '$') ) ) ), \+ ( member(P, Ps), \+ P = param(_, _) ), \+ ( ck_sub_term(X, Ps), compound(X), functor(X, G, _), memberchk(G, [scoped, tmpl, pack, decltype, gattr]) ).
-cpp_tie_types(h(_, _, function(_, SQ, _, _, Ps, _, _), B, _), h(_, _, function(_, SQ2, _, _, Qs, _, _), B2, _)) :- ( is_list(SQ) -> SQ == SQ2 ; true ), length(Ps, K), length(Qs, K), \+ ( nth1(I, Ps, P), nth1(I, Qs, Q), cpp_param_type_of(P, T0), cpp_param_type_of(Q, U0), cpp_subst(T0, B, T), cpp_subst(U0, B2, U), \+ cpp_tie_type(T, U) ).
+cpp_tie_types(h(_, _, function(_, SQ, _, _, Ps, _, _), B, _), h(_, _, function(_, SQ2, _, _, Qs, _, _), B2, _)) :- ( is_list(SQ) -> SQ == SQ2 ; true ), length(Ps, K), length(Qs, K), \+ ( nth1(I, Ps, P), nth1(I, Qs, Q), cpp_param_type_of(P, T0), cpp_param_type_of(Q, U0), cpp_subst(T0, B, T1), cpp_subst(U0, B2, U1), cpp_tie_collapsed(T1, T), cpp_tie_collapsed(U1, U), \+ cpp_tie_type(T, U) ).
+cpp_tie_collapsed(T0, T) :- ( T0 = rref(_, X), nonvar(X), X = ref(_, _) -> T = X ; T = T0 ).   % `T &&' over an lvalue (1.6.247)
 cpp_tie_type(T, U) :- cpp_same_type(T, U), !.
 cpp_tie_type(ref(_, T), U) :- \+ U = ref(_, _), \+ U = rref(_, _), cpp_rc_unqual_top(T, T1), cpp_rc_unqual_top(U, U1), cpp_same_type(T1, U1), !.
 cpp_tie_type(ref(_, A), ptr(_, E)) :- ccl_resolve_type(A, arr(_, X)), !, cpp_same_type(X, E).   % an array and the pointer to its element, each an exact match (1.6.214; [over.ics.scs]): `t(ar)' over `t(T *)' and `t(T (&)[N])'
 cpp_tie_type(T, ref(Q, U)) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_tie_type(ref(Q, U), T).
+cpp_tie_type(rref(_, T), U) :- \+ U = ref(_, _), \+ U = rref(_, _), cpp_rc_unqual_top(T, T1), cpp_rc_unqual_top(U, U1), cpp_same_type(T1, U1), !.   % ... a value's beside a `T &&' (1.6.247): `f(1)' over `f(T)' and `f(T &&)' took the first
+cpp_tie_type(T, rref(Q, U)) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_tie_type(rref(Q, U), T).
 cpp_tie_orders(X, Y) :- ( once(cpp_fn_more_special(X, Y)) -> \+ cpp_fn_more_special(Y, X) ; once(cpp_fn_more_special(Y, X)) ), !.
 cpp_tie_orders(X, Y) :- ( cpp_fn_beats(X, Y) -> true ; cpp_fn_beats(Y, X) ).   % ... or one more constrained than the other (1.6.214); neither, over two constraints that do not subsume each other, is a tie
 %% ... and not a chance for the plain overloads of the name (cpp_call's template road, cpp_free_operator_call): the

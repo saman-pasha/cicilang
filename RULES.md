@@ -14245,6 +14245,22 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   value, with no word, in every version. A reference that is declared over such a cast keeps the value for its own life: a
   block's (`cpp_member_ext/7`), a file's and a static local's (`cpp_static_ref/5` gives the value under the cast), an `auto
   &&`'s too. mm_refcasttemp.cpp, mm_refcastbase.cpp, mm_refcaststatic.cpp. (1.6.245)
+- A CALL'S VALUE OF A CLASS WITH A DESTRUCTOR IS AN RVALUE OBJECT, OF ITS OWN CONST (1.6.247; [over.match.funcs]/5;
+  `cpp_obj_cat/2`, `cpp_tmp_declare/3`, `cpp_ref_bonus/2`): the value is held for the statement in a `$tmp` of its own, whose
+  name is an lvalue to `cpp_lvalue/1`, so `mk(1).q()` chose `q() &` beside `q() &&`, with no word, in every version; a `const
+  &` member binds an rvalue too, after an `&&` one, and `const S cmk(int)` gives a const object. A member under a comma
+  (`cpp_obj_const/2`) and an object that a conditional of one const arm gives are const. mm_objcat1.cpp, mm_objcat2.cpp,
+  mm_objcat6.cpp. (1.6.247)
+- A CONST XVALUE KEEPS ITS CONST WHEREVER IT IS WRITTEN (1.6.247; `cpp_const_xvalue/2`): a member's initializer
+  `a(std::forward<const S>(x))` took the move constructor over a const object, since the call was typed by its template-id;
+  a conditional and a comma of a const value too. mm_objcat6.cpp to mm_objcat8.cpp. (1.6.247)
+- A CONDITIONAL'S QUALIFIERS (1.6.247; [expr.cond]/4; `ccl_cond_cv/5`, `cpp_cond_const_arm/3`): of two places of one type the
+  result is a place of both's qualifiers -- `f(c ? s : cs)` chose `f(S &)` over a const object, and `auto &r = c ? i : ci;`
+  was refused, its type the read's (`ccl_auto_ref_deferred/1` leaves it to the desugaring) --; an xvalue beside a const
+  lvalue of its class gives a const value, each arm copied, as clang++ has it. mm_condcv.cpp, mm_objcat1.cpp. (1.6.247)
+- A WRITTEN LAMBDA'S CALL HAS ITS RESULT'S CATEGORY (1.6.247; `cpp_xvalue_call/1`, `cpp_called_value/1`): `S x = [](S &a) -> S &&
+  { ... }(s);` made x with no constructor, and `f(c ? [](S &a) { return a; }(s) : s)` never destroyed the value.
+  mm_objcat3.cpp, mm_objcat5.cpp. (1.6.247)
 - A CONDITIONAL OF A CALL'S MEMBER AND AN LVALUE IS A PRVALUE (1.6.245; [expr.cond]/4.3; `cpp_glvalue_kind/2`): `c ? mk(1).a : q`
   makes its value by a move; `cpp_lvalue/1` takes each member as a place, so the arm was copied and a `const S &` to the
   conditional named an object that was destroyed. mm_condxval.cpp. (1.6.245)
@@ -18409,6 +18425,21 @@ is in `test/cpp/run/`.
   int' in a file that includes no header and declares no `operator new', where the file itself writes the placement: the
   read notes each (`'$ccl_placed_news'', `ccl_new_node/3'), since the desugaring places objects so too, and `new (int)'
   is a type in parentheses. mm_pn1.cpp to mm_pn3.cpp, area R's newnamed1.cpp. (1.6.223, 1.6.228)
+- A SET OF WHICH NO FUNCTION TAKES THE ARGUMENT IS REFUSED, AND NO CANDIDATE THAT CANNOT TAKE IT IS CHOSEN (1.6.247;
+  [over.match.viable], found by random overload sets held to clang++; `cpp_cand_misfits/2` over `cpp_cand_bad/8`,
+  `cpp_tmpl_call/3`, `cpp_ptr_misfit_prog/2`): the candidates' notes' test decides the choice as well. `f(s)` over an lvalue
+  s took `f(S &&)` beside `template <class T> int f(T &&)` and beside `f(...)`, with no word, since 1.6.218; where no
+  template held, the first plain function was called whatever it takes, `a4(i)` of an int for a `B &`; a template's own
+  parameter that no template parameter names took a scoped enumeration. The pairs that the test did not know: a floating
+  value for an enumeration, a value that is no null pointer for a `std::nullptr_t`, a function for a number and for a
+  pointer to an object, `nullptr` for a `const int &`, a const value for an `S &&`, and `static_cast<S &&>(s)` for a `T &`.
+  mm_ovset1.cpp to mm_ovset11.cpp, mm_ovrun1.cpp. (1.6.247)
+- TIES AND THE ELLIPSIS (1.6.247; [over.ics.rank], [temp.func.order]; `cpp_twins_alike/2`, `cpp_core_kind/3`,
+  `cpp_tie_type/2`, `cpp_past_ellipsis/3`): a value's parameter and a `T &&` one rank alike, `f(int)` beside `f(int &&)`, and
+  so do `f(T)` and `f(T &&)` of two templates, over an lvalue too; an `int &&` stands among the arithmetic conversions; two
+  templates that nothing orders are an ambiguous call beside a plain function that is worse; and an ellipsis is worse than
+  a class's conversion, `f(1)` over `f(...)` and `f(C)` of a `C(int)`. mm_ovset4.cpp, mm_ovset6.cpp, mm_ovset9.cpp,
+  mm_ovrun2.cpp, mm_ovrun3.cpp. (1.6.247)
 
 ## Lambdas
 
@@ -36090,6 +36121,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   given to one of another is taken with no word.
 ### C++ language
 
+- OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 LEAVE: a braced argument, `{}`, `{1}` and `{1, 2}`, is not ranked ([over.ics.list]):
+  `f({})` over `f(bool)` and `f(int (*)(int))` takes one with no word where clang++ says that the call is ambiguous, over
+  `f(C5)` and `f(long long)` the class, and a list that no parameter takes is taken; `f(1, 2L)` over `f(int &&, int)` and
+  `f(const int &, long)` takes the exact one, where each is better at an argument; the notes of two candidates of one line
+  are said once.
+- VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: a lambda that gives `S &`, called where it is written as an arm
+  beside a value, `c ? [](S &x) -> S & { return x; }(s) : mk(2)`, is not copied; `static_cast<S>(cmk(1))` of a `const S
+  cmk(int)` stays const to the overloads; and a conditional of a const value and a value that is not is moved from where
+  clang++ copies it.
 - A REFERENCE OVER A CONDITIONAL OF TWO CASTS TO A REFERENCE (found at 1.6.245): `S &&r = c ? static_cast<S &&>(mk(1)) :
   static_cast<S &&>(q);` ends the arm's value with the statement; clang++ keeps it for r's life.
 - A CHAINED COMPARISON'S MACRO IN C++ (found by 1.6.205's probe): `NQ(a, b)` over `#define NQ(a, b) (a < b < 3)` is

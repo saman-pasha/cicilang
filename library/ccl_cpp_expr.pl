@@ -532,8 +532,12 @@ cpp_xvalue_array(A, X) :- ( A = ccast(_, rref(_, T), X) ; A = move(X), catch(ccl
 %% the helpers of the conditional and of && and || (1.6.196, above): a vector operand lane by lane, else as before
 cpp_expr_logic(Ctx, Op, A1, B, E) :- cpp_cond_branch(Ctx, B, B0, Tb), cpp_cond_flag(Tb, B0, B1), cpp_logic_bool(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).   % the right operand's temporaries flagged (cpp_cond_branch, 0.201)
 cpp_expr_cond(Ctx, C1, A, B, call(id('__builtin_ccl_select'), [C1, A1, B1])) :- cpp_vector_operand(C1), !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).
-cpp_expr_cond(Ctx, C1, A, B, cond(C2, A1, B1)) :- cpp_cond_bool(C1, C2), cpp_cond_branch(Ctx, A, A00a, Ta0), cpp_cond_branch(Ctx, B, B00b, Tb0), cpp_cond_set_arm(A00a, B00b), cpp_cond_classes_check(A00a, B00b), cpp_cond_base_arm(A00a, B00b, A0), cpp_cond_base_arm(B00b, A00a, B0), cpp_cond_arms_convert(A0, Ta0, B0, Tb0, A0c, Ta0c, B0c, Tb0c),
+cpp_expr_cond(Ctx, C1, A, B, cond(C2, A1, B1)) :- cpp_cond_bool(C1, C2), cpp_cond_branch(Ctx, A, A00a, Ta0), cpp_cond_branch(Ctx, B, B00b, Tb0), cpp_cond_set_arm(A00a, B00b), cpp_cond_classes_check(A00a, B00b), cpp_cond_base_arm(A00a, B00b, A0), cpp_cond_base_arm(B00b, A00a, B0), cpp_cond_arms_convert(A0, Ta0, B0, Tb0, A0d, Ta0c, B0d, Tb0c), cpp_cond_const_arm(A0d, B0d, A0c), cpp_cond_const_arm(B0d, A0d, B0c),
     cpp_cond_copy_arm(A0c, B0c, Ta0c, A00, Ta), cpp_cond_copy_arm(B0c, A0c, Tb0c, B00, Tb), cpp_cond_flag(Ta, A00, A1), cpp_cond_flag(Tb, B00, B1).   % each arm's temporaries flagged (cpp_cond_branch, 0.201), an lvalue arm beside a prvalue arm copied (cpp_cond_copy_arm); THE CONDITION CONTEXTUALLY CONVERTED TO BOOL ([expr.cond]/1; 0.137), through a class's `operator bool' as `if' and `!' have it: `l ? 1 : 0' over an `optional' compared the struct with zero
+%% AN XVALUE BESIDE A CONST LVALUE OF ITS CLASS IS CONST TOO ([expr.cond]/4.3; 1.6.247): `c ? cs : std::move(s)' over a `const S cs' is a prvalue of
+%% const S, each arm copied, as clang++ has it; the second was moved from
+cpp_cond_const_arm(X, Other, ccast(static, rref([], T), X)) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(X), cpp_lvalue(Other), \+ cpp_xvalue_object(Other), cpp_class_of_type_of(X, C), cpp_class_of_type_of(Other, C), cpp_obj_const(Other, const), !, T = base([const], [typedef(C)]).
+cpp_cond_const_arm(X, _, X).
 cpp_vector_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, nonvar(T), catch(ccl_unref(T, T1), _, fail), T1 = base(_, S), S = [S1|_], ( S1 = vec(_, _, _) ; S1 = typedef(_) ), catch(ccl_vector_type(T1), _, fail), !.
 %% a scalar's prvalue as the program wrote it, its address no place: a number's or a character's literal, an arithmetic, a
 %% comparison's or a logical operator's result over scalars, a unary minus, plus, not or complement (1.6.76); `&5' and `&(x + 1)'
@@ -2521,7 +2525,7 @@ cpp_call(Ctx, F, As, E) :- cpp_call_value(Ctx, F, As, E).
 %% value and never destroyed it, where `Q(9).v' did; the value initializes a temporary of the statement, destroyed at its end, and the
 %% member is the temporary's, the initialization before it in a comma. Outside a statement walk the value is the call's, as it was
 cpp_prvalue_temp(X, id(Tmp), init, E0, comma(assign('=', id(Tmp), X), E0)) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_member_prvalue(X, T, Dtor), !,
-    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
+    ccl_gensym('$tmp', Tmp), cpp_tmp_declare(Tmp, X, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
 cpp_prvalue_temp(comma(I, X0), X, Init, E0, comma(I, E)) :- nb_getval('$cpp_in_lib', no), cpp_prvalue_temp(X0, X, Init, E0, E), Init == init, !.   % ... of a call on such a one, `x.np().np().k' (1.6.214): the second value was never destroyed
 cpp_prvalue_temp(cond(C, A, B), X, _, _, _) :- nb_getval('$cpp_in_lib', no), cpp_object_held(cond(C, A, B), X), !.   % ... of a conditional of one such arm (1.6.242): `(c ? T(37) : mk(8)).v'
 cpp_prvalue_temp(X, X, _, _, _).
@@ -2542,6 +2546,8 @@ cpp_dropped_arm(A, stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, as
 cpp_dropped_arm(A, A).
 %% ... A CONDITIONAL OF TWO SUCH CALLS TOO (1.6.152; [expr.cond]/7, a prvalue of the class): `(c ? lit(5) : lit(6)).v' never destroyed the
 %% value that the taken arm gave
+%% ... its type is the call's, a const one too (1.6.247): `cmk(1).q()' of `const S cmk(int)' chose the member that is not const
+cpp_tmp_declare(Tmp, X, T) :- ( nb_getval('$cpp_in_lib', no), T = base(Q, Ss), \+ memberchk(const, Q), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, cpp_type_const(XT) -> ccl_declare(Tmp, base([const|Q], Ss)) ; ccl_declare(Tmp, T) ).
 cpp_member_prvalue(X, T, Dtor) :- cpp_dtor_prvalue(X, T, Dtor), !.
 cpp_member_prvalue(cond(_, A, B), T, Dtor) :- cpp_member_prvalue(A, T, Dtor), cpp_member_prvalue(B, T, Dtor).   % (a nested one too, 1.6.214)
 cpp_call_member_(Ctx, X, M, As, E) :-
@@ -3033,19 +3039,23 @@ cpp_type_misfit_pair(PT0, A) :- cpp_set_arg_misfit(PT0, A), !.
 cpp_type_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), ccl_resolve_type(PT, RT), cpp_arg_type(A, AT),
     ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA), cpp_misfit_kinds(RT, RA, AT1), !.
 cpp_type_misfit_pair(PT0, A) :- cpp_cxx_strict, nonvar(A), A \== nullptr, cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, RT), _, fail), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), catch(ccl_resolve_type(AT1, RA), _, fail), ( RT = memptr(_, _, _) ; RA = memptr(_, _, _) ), !, cpp_memptr_misfit(RT, RA, A, _).   % ... a pointer to member (1.6.214)
-cpp_type_misfit_pair(PT0, A) :- A == nullptr, cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, RT), _, fail), cpp_nullptr_misfit(RT), !.   % ... `nullptr' FOR AN ARITHMETIC OR AN ENUMERATION'S PARAMETER (1.6.74, cpp_nullptr_misfit/1): `f(nullptr)' of `int f(int)' built
+cpp_type_misfit_pair(PT0, A) :- A == nullptr, cpp_param_ref(PT0, PT1), ( nb_getval('$cpp_in_lib', no) -> ccl_unref(PT1, PT) ; PT = PT1 ), catch(ccl_resolve_type(PT, RT), _, fail), cpp_nullptr_misfit(RT), !.   % ... `nullptr' FOR AN ARITHMETIC OR AN ENUMERATION'S PARAMETER (1.6.74, cpp_nullptr_misfit/1): `f(nullptr)' of `int f(int)' built
 cpp_type_misfit_pair(PT0, A) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_default_ctor_fault(PT, init(Items), _).   % A BRACED LIST THAT ITS PARAMETER'S CLASS DOES NOT TAKE (1.6.65): `h({})' of `int h(R)' over a reference member, `no matching function for call to 'h''
 cpp_type_misfit_pair(PT0, A) :- cpp_cxx_strict, cpp_string_literal(A, _), cpp_param_ref(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), ccl_resolve_type(P0, base(Q, [void])), \+ memberchk(const, Q), !.   % ... A STRING LITERAL FOR A `void *' (1.6.214): `v("a")' called v(void *) beside v(const void *)
 cpp_type_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), \+ cpp_lit_own(A, P0), cpp_arg_type(A, AT), ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA),   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64): `f(v)' and `f(&c)' of `int f(int *)'
     ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, P), ccl_resolve_type(A0, A1), cpp_strict_misfit(P, A1, _), !.
 cpp_type_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1),   % ... A VOID POINTER AND A FUNCTION, AND NO noexcept (1.6.66):
     ccl_resolve_type(AT1, RA), ccl_resolve_type(P0, P), cpp_fnptr_misfit(P, RA, A, _), !.                                                  % `h(v)' of `int h(void (*)())'
+cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), nonvar(A), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), catch(( ccl_resolve_type(PT, RP), ( cpp_enum_place(RP, EA) -> true ; ccl_nullptr_type(RP) ),   % ... A NUMBER FOR AN ENUMERATION, A FLOATING
+    cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA) ), _, fail), ( nonvar(EA) -> cpp_enum_misfit(A, RA, EA, AT1, _) ; \+ cpp_null_arg(A), ( ccl_is_arith(RA) ; RA = ptr(_, _) ; RA = arr(_, _) ; RA = fn(_, _, _) ; cpp_enum_place(RA, _) ) ), !.   % ONE TOO, AND WHAT IS NO NULL POINTER FOR A nullptr_t (1.6.247)
 cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_param_ref(PT0, PT), cpp_scoped_unmet(PT, A), !.   % ... A SCOPED ENUMERATION FOR A NUMBER (1.6.214)
 cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), catch(( ccl_resolve_type(PT, RA), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, RB) ), _, fail), ( RA = memptr(_, _, _) ; RB = memptr(_, _, _) ), cpp_memptr_misfit(RA, RB, A, _), !.   % ... A POINTER TO A MEMBER AND ANOTHER TYPE (1.6.214)
 cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_class_arg_none(PT0, A), !.   % ... A CLASS THAT NONE OF ITS CONSTRUCTORS MAKES OF THE ARGUMENT (1.6.214, cpp_class_arg_none/2)
 cpp_misfit_kinds(RT, RA, AT) :- cpp_scalar_kind(RT), cpp_record_type(AT), \+ ( cpp_class_of_type(AT, C), cpp_converts_out(C) ), !.
 cpp_misfit_kinds(ptr(_, _), RA, _) :- ccl_is_float(RA), !.
-cpp_misfit_kinds(RT, RA, _) :- ccl_is_float(RT), ( RA = ptr(_, _) ; RA = arr(_, _) ), !.
+cpp_misfit_kinds(RT, RA, _) :- ccl_is_float(RT), ( RA = ptr(_, _) ; RA = arr(_, _) ; RA = fn(_, _, _) ), !.
+cpp_misfit_kinds(RT, fn(_, _, _), _) :- nb_getval('$cpp_in_lib', no), ccl_is_integer(RT), \+ RT = base(_, [bool]), !.   % ... A FUNCTION FOR A NUMBER, AND FOR A POINTER TO AN OBJECT (1.6.247)
+cpp_misfit_kinds(ptr(_, P0), RA, _) :- nb_getval('$cpp_in_lib', no), ( RA = fn(_, _, _) ; RA = ptr(_, A0), ccl_resolve_type(A0, fn(_, _, _)) ), ccl_resolve_type(P0, P), \+ P = fn(_, _, _), \+ ( P = base(_, [void]) ), !.
 cpp_misfit_kinds(ptr(_, P0), RA, _) :- ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, P), ccl_resolve_type(A0, A1), cpp_pointees_misfit(P, A1), !.
 cpp_misfit_kinds(RT, RA, _) :- cpp_enum_type(RT, E), ( cpp_enum_type(RA, E1) -> E1 \== E ; ccl_is_integer(RA) ), !.
 cpp_misfit_kinds(RT, RA, _) :- cpp_value_for_plain_class(RT, RA), !.   % ... AND A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR (1.6.59, cpp_scalar_for_plain_class/2), OR ANOTHER CLASS (1.6.60)
@@ -5503,5 +5513,6 @@ cpp_tmpl_call(F, As, E) :-
     ;   nb_getval('$cpp_fn_refusal', W5), W5 = empty_fold(_), nb_getval('$cpp_fn_refusal_at', H5), H5 = where(_, line(L5)), integer(L5), L5 > 0 -> throw(error(not_lowered(W5), H5))   % the body's own line (1.6.214)
     ;   nb_getval('$cpp_fn_refusal', W0), W0 = instance_refused(_, _) -> ( cpp_site_refused(W0, L0) -> cpp_refuse(L0, W0) ; cpp_refuse(0, W0) )        % a template HELD and its body refused: no plain overload stands in for it; a site's words at the body's line (1.6.67)
     ;   nb_getval('$cpp_fn_refusal', W2), W2 = deleted_call(_, _, _) -> cpp_refuse_prog(W2)            % a DELETED template or specialization chosen (0.258): no plain overload stands in for it either, and the call's line is the refusal's
-    ;   cpp_fn_best(F, As, Ps, D) -> cpp_free_call(F, Ps, D, As, E)                                % no template held: the plain overloads of the name, ONE overload set with them
+    ;   nb_getval('$cpp_in_lib', no), nb_getval('$cpp_fn_refusal', W3), W3 = with_notes(ambiguous_call(F3), _), F3 == F, ( \+ ( cpp_fn_best(F, As, _, _), \+ cpp_no_overload_fits(F, As) ) -> true ; catch(cpp_set_ranked([F], As, V3), _, fail), V3 = tmpl(_) ) -> cpp_refuse_prog(W3)   % two templates that nothing orders, and no plain function that fits as well (1.6.247)
+    ;   cpp_fn_best(F, As, Ps, D) -> ( cpp_no_overload_fits(F, As) -> cpp_refuse_nofn(F, As) ; cpp_free_call(F, Ps, D, As, E) )                                % no template held: the plain overloads of the name, ONE overload set with them
     ;   nb_getval('$cpp_fn_refusal', W1), ( W1 == none -> ( cpp_prog_unmatched(F, no_matching_template(F)) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_refuse(0, no_matching_template(F)) ) ; W1 = no_matching_call(_) -> cpp_refuse_prog(W1) ; ( W1 == argument_mismatch ; cpp_prog_undeduced(F, W1) ), nb_getval('$cpp_in_lib', no) -> cpp_refuse_nofn(F, As) ; cpp_refuse(0, W1) ) ).   % a template's misfit by its count at the call's line (1.6.26), and by an argument that its parameter takes not (1.6.56): it was `not lowered yet: argument_mismatch'

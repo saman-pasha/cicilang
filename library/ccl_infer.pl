@@ -1546,6 +1546,7 @@ ccl_type_of(_, unknown).
 %% by the check and by the lowering, so a chain of 40 conditionals asked 4,760 types, each through all the roads
 ccl_one_arith(base([], S)) :- memberchk(S, [[int], [long], [double], [unsigned, long], [unsigned]]).
 %% a conditional's type by its arms' types
+ccl_cond_type(A, B, AT0, BT0, T) :- ccl_lang(cpp), ccl_cond_cv(A, B, AT0, BT0, T), !.
 ccl_cond_type(A, B, AT0, BT0, T) :- ccl_cond_decay(AT0, BT0, AT, BT),
     (   ccl_lang(c), ( ccl_void_typed(AT) ; ccl_void_typed(BT) ) -> T = base([], [void])   % C: ONE VOID ARM MAKES IT VOID, GNU's, as clang has it (1.6.14)
     ;   ccl_throw_arm(A), \+ ccl_throw_arm(B) -> T = BT   % C++: A THROW ARM TAKES THE OTHER'S TYPE ([expr.cond]/2.1; 1.6.14): a lambda's `return v ? throw 1 : v + 1;' deduced void; a third arm's is the last line's, the second arm's
@@ -1565,6 +1566,11 @@ ccl_cond_type(A, B, AT0, BT0, T) :- ccl_cond_decay(AT0, BT0, AT, BT),
     ;   ccl_cond_pointers(AT, BT, T0) -> T = T0   % C's two object pointers (0.219, below)
     ;   nb_current('$ccl_vecs', yes), BT \== unknown, ccl_vector_type(BT), \+ ( AT \== unknown, ccl_vector_type(AT) ) -> T = BT   % a value for the lanes beside a vector (1.6.196)
     ;   AT \== unknown -> T = AT ; T = BT ).
+%% C++'S CONDITIONAL OF TWO PLACES OF ONE TYPE, OF WHICH ONE IS CONST OR VOLATILE, IS A PLACE OF BOTH'S QUALIFIERS ([expr.cond]/4.1; 1.6.247): `f(c ? s : cs)' over a
+%% `const S cs' was `f(S &)', which wrote the const object, with no word, and `auto &r = c ? i : ci;' was refused
+ccl_cond_cv(A, B, AT0, BT0, base(Q, S)) :- ccl_unref(AT0, base(QA, S)), ccl_unref(BT0, base(QB, S1)), S == S1, is_list(QA), is_list(QB), ccl_cv_union(QA, QB, Q), \+ ( Q == QA, Q == QB ), ccl_cond_place(A), ccl_cond_place(B).
+ccl_cond_place(X) :- ( X = id(_) ; X = member(_, _) ; X = arrow(_, _) ; X = deref(_) ; X = index(_, _) ), !.   % (the read, which types an `auto &', has no tables of the desugaring yet)
+ccl_cond_place(X) :- catch(cpp_lvalue(X), _, fail).
 %% clang's `__builtin_LINE()' and `__builtin_COLUMN()' are an `unsigned int', its `__builtin_FILE()', `__builtin_FILE_NAME()' and
 %% `__builtin_FUNCTION()' a `const char *' (0.201; the desugaring's cpp_srcloc_value/3, the lowering's ir_call/4)
 ccl_srcloc_builtin_type(B, base([], [unsigned])) :- memberchk(B, ['__builtin_LINE', '__builtin_COLUMN']), !.
