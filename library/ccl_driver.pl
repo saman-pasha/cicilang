@@ -6093,7 +6093,9 @@ dr_past_words(Ts, Ts).
 dr_local_class(X, N, L) :- atom(X), once(sub_atom(X, _, _, _, '.local_')), catch('$cpp_localcls'(at(L0, _)-class(_, N, _, _), X), _, fail), atom(N), N \== anon, integer(L0), ( ccl_line_plain(L0, _, L) -> true ; L = L0 ), !.
 dr_class_body_next([tok(p, P, _)|Ts]) :- ( P == '{' -> true ; P == ':' ; P == '<', append(_, [tok(p, '{', _)|_], Ts) ), !.
 dr_class_body_next([tok(_, final, _)|Ts]) :- dr_class_body_next(Ts).
-dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(_, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, ( memberchk(Q, ['=', ';', ',', '{', '[', ')']) -> true ; Q == '(', K == id ), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&']) ) ), Ls), last(Ls, L).
+dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(Bf, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, ( memberchk(Q, ['=', ';', ',', '{', '[', ')']) -> true ; Q == '(', K == id ), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&']), \+ dr_name_used_so(Bf) ) ), Ls), last(Ls, L).
+%% ... and no use of it, `int *q = &a;' (1.6.278)
+dr_name_used_so(Bf) :- last(Bf, T), ( T = tok(p, O, _), \+ memberchk(O, ['*', '&', '&&', ',', '>', ')']) ; T = tok(kw, return, _) ), !.
 %% ... its declarators in the blocks that are open at the line, the innermost's last: a frame a block, f(Depth, Own, In), Own the line of the last one outside
 %% parentheses and In that of a parameter's, which ends with the body or the declaration that follows the list
 dr_local_line([], _, _, Fs, L) :- dr_local_top(Fs, L).

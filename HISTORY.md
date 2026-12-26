@@ -594,6 +594,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.275 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: the item's fixture against clang 23, the five lines of the lists that 1.6.272 had wrong, and five broken copies, each caught; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.276 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: thirteen fixtures against clang 23 and seventeen broken copies, each caught; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.277 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: seven fixtures against clang 23 and seven broken copies, each caught; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.278 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: five fixtures against clang 23 and nine broken copies, each caught; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -46178,3 +46179,18 @@ first, whichever stage brought it to main. This stage holds what area gave:
 What was seen of it: PROBES Probed alone: seven fixtures against clang 23 and seven broken copies, each caught; the
 chain runs at the group's end.. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they
 run once, over the finished list.
+
+## 1.6.278 — the Not done list, a stage
+
+**1.6.278: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. constexpr pointers and references to objects of automatic storage
+
+What was seen of it: PROBES Probed alone: five fixtures against clang 23 and nine broken copies, each caught; the chain
+runs at the group's end.. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run
+once, over the finished list.

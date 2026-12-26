@@ -437,6 +437,29 @@ cpp_cx_value(_, I, I).
 %% AN EVALUATION THAT IS WATCHED, AND WHAT IT SAYS WHERE IT STOPS (1.6.196): the notes that clang++ writes under the error -- the cause at its
 %% line, each call that it stands in, the innermost first, and the declaration that a note names (dr_eval_note/3)
 cpp_eval_watch :- nb_setval('$cpp_cxfn_hit', no), nb_setval('$cpp_eval_soft', none), nb_setval('$cpp_eval_why', none), nb_setval('$cpp_eval_faulted', no), nb_setval('$cpp_eval_line', 0), nb_setval('$cpp_eval_callers', []).
+%% A CONSTEXPR POINTER OR REFERENCE TO AN OBJECT OF AUTOMATIC STORAGE ([expr.const]/2, /13; 1.6.278): `constexpr int *p = &loc;' and `constexpr R r{loc};' over a reference member, whose
+%% address no constant expression has, were taken with no word; clang++'s words, with the note of a constexpr object that is not static. The initializer is read as it is written
+cpp_cxa_vars(Vs, L, _, base(Q, _)) :- nb_getval('$cpp_in_lib', no), is_list(Q), memberchk(constexpr, Q), member(var(N, T, I), Vs), atom(N), nonvar(I), I \== none, catch(cpp_cxa_fault(T, I, K, Sub, O), _, fail), !,
+    ( Sub == init -> W = ['initializer of \'', O, '\' is not a constant expression'] ; Sub == yes -> W = [K, ' to subobject of \'', O, '\' is not a constant expression'] ; W = [K, ' to \'', O, '\' is not a constant expression'] ),
+    ( ccl_fr_find('$ccl_scope', '$cxv'(O), _) -> W2 = ['address of non-static constexpr variable \'', O, '\' may differ on each invocation of the enclosing function; add \'static\' to give it a constant address'] ; W2 = ['declared here'] ),
+    cpp_refuse(L, with_notes(constexpr_not_constant(N), [n(L, W), n(decl(O, L), W2)])).
+cpp_cxa_vars(Vs, _, Sto, base(Q, _)) :- nb_getval('$cpp_in_lib', no), is_list(Q), is_list(Vs), member(var(N, T, _), Vs), atom(N),
+    ( memberchk(constexpr, Q) -> ccl_declare('$cxv'(N), yes) ; Sto == extern -> ccl_declare('$cxe'(N), yes) ; ( T = ref(_, _) ; T = rref(_, _) ), ccl_declare('$cxr'(N), yes) ), fail.   % (what a later declaration asks of the name)
+cpp_cxa_vars(_, _, _, _).
+cpp_cxa_fault(T, I0, K, Sub, O) :- ( I0 = init([item([], I)]), \+ cpp_cxa_record(T, _), \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> true ; I = I0 ),
+    (   ( T = ref(_, _) ; T = rref(_, _) ) -> K = reference, cpp_cxa_place(I, O, Sub)
+    ;   I \= init(_), ( T = base(_, [auto]) -> true ; catch(ccl_resolve_type(T, ptr(_, _)), _, fail) ) -> K = pointer, cpp_cxa_ptr(I, O, Sub)
+    ;   I = init(Is), catch(ccl_resolve_type(T, arr(_, E)), _, fail) -> member(item([], X), Is), cpp_cxa_fault(E, X, K, Sub, O)
+    ;   I = init(Is), cpp_cxa_record(T, Ms), nth0(J, Is, item([], X)), nth0(J, Ms, MT), cpp_cxa_fault(MT, X, K, Sub, O) ), !.
+%% ... an aggregate's members' types, in order
+cpp_cxa_record(T, Ts) :- ( catch(cpp_class_of_type(T, C), _, fail) -> cpp_aggregate_class(C), cpp_class(C, cls(none, Ds, _, _, _, _)) ; ccl_members_of(T, Ds) ), is_list(Ds), findall(MT, ( member(member(MT, F, _), Ds), atom(F) ), Ts).
+cpp_cxa_ptr(addr(E), O, Sub) :- !, cpp_cxa_place(E, O, Sub).
+cpp_cxa_ptr(bin(Op, E, X), O, yes) :- memberchk(Op, ['+', '-']), !, ( Op == '+', catch(ccl_type_of(X, XT), _, fail), ( ccl_resolve_type(XT, ptr(_, _)) ; ccl_resolve_type(XT, arr(_, _)) ) -> cpp_cxa_ptr(X, O, _) ; cpp_cxa_ptr(E, O, _) ).
+cpp_cxa_ptr(E, O, yes) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), cpp_cxa_place(E, O, _).
+cpp_cxa_place(id(N), N, init) :- atom(N), cpp_local(N), ccl_fr_find('$ccl_scope', N, T), ( T = ref(_, _) ; T = rref(_, _) ), ccl_fr_find('$ccl_scope', '$cxr'(N), _), !.   % a reference's own
+cpp_cxa_place(id(N), N, no) :- !, atom(N), cpp_local(N), \+ ccl_fr_find('$ccl_scope', '$cxe'(N), _), \+ ccl_static_local(N, _), ccl_declared(N, T), T \= ref(_, _), T \= rref(_, _), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail).
+cpp_cxa_place(member(E, F), O, yes) :- !, atom(F), catch(ccl_type_of(member(E, F), T), _, fail), T \= ref(_, _), T \= rref(_, _), cpp_cxa_place(E, O, _), \+ ( catch(cpp_class_of_type_of(E, C), _, fail), catch(cpp_static_member(C, F, _), _, fail) ).
+cpp_cxa_place(index(E, _), O, yes) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), cpp_cxa_place(E, O, _).
 %% ... the whole expression by the evaluator, whose operations note what stops them where the fold of its parts said nothing
 cpp_eval_asked(E) :- nb_getval('$cpp_eval_why', none), catch(cpp_with_ce(cpp_eval_expr(E, [], _)), _, fail).
 cpp_eval_truth(E, B) :- nb_getval('$cpp_eval_why', none), catch(cpp_with_ce(cpp_eval_expr(E, [], V)), _, fail), ( cpp_eval_false(V) -> B = false ; B = true ).

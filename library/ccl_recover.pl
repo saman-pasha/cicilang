@@ -2134,6 +2134,9 @@ cpp_rc_redo(declare(L, base(Q, [C])), _, E, [R, declare(L, base(Q, [C1]))]) :- E
 cpp_rc_redo(S, _, E, [R]) :- ( S =.. [_, L|_], integer(L) -> true ; L = 0 ), findall(N, ( ( S = typedef(_, Vs), member(var(N, _, _), Vs) ; S = declare(_, base(_, [C])), compound(C), ( C =.. [_, _, N, _, _] ; C =.. [_, N, _] ) ), atom(N) ), Ns), cpp_rc_refused(L, S, E, Ns, R).
 %% ... a call by a path of one declarator, with what a declaration may have after it
 cpp_rc_decl_like(X, error(not_lowered(W), P), error(not_lowered(W1), P)) :- ( W = no_member_in(F, ns(T)) -> W1 = no_type_in_ns(F, T) ; W = fault(['no member named \'', F|Ws]), W1 = fault(['no type named \'', F|Ws]) ), atom(F), cpp_rc_declr(X, F), !.
+%% ... and of `&name', a reference with no initializer (1.6.278)
+cpp_rc_decl_like(call(Y, [addr(id(N))]), error(not_lowered(W), P), error(not_lowered(faults([L-W1, L-fault(['declaration of reference variable \'', N, '\' requires an initializer'])])), P)) :- nonvar(Y), Y = scoped(_, F0), atom(N), P = where(_, line(L)),
+    ( W = no_member_in(F, ns(T)) -> W1 = no_type_in_ns(F, T) ; W = fault(['no member named \'', F|Ws]), W1 = fault(['no type named \'', F|Ws]) ), F0 == F, !.
 cpp_rc_declr(call(Y, As), F) :- nonvar(Y), ( Y = scoped(_, F0) -> F0 == F, As = [A], cpp_rc_declr_of(A) ; cpp_rc_declr(Y, F) ).
 cpp_rc_declr(assign('=', Y, _), F) :- nonvar(Y), cpp_rc_declr(Y, F).
 cpp_rc_declr(comma(Y, _), F) :- nonvar(Y), cpp_rc_declr(Y, F).

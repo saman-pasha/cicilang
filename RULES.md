@@ -12652,6 +12652,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   typename T::type t;` over an N with no type is `no type named 'type' in 'N'` at the typedef, with the instance's note; it was
   `no type named 't' in 'V<N>'`. An inner instance's fault is said at its own line, each note at the member that asked
   (`cpp_inst_made/3`), and a method's result and parameters of such a type are asked too. `tt_1.cpp` to `tt_4.cpp`. (1.6.276)
+- A CONSTEXPR POINTER OR REFERENCE TO AN OBJECT OF AUTOMATIC STORAGE (1.6.278; [expr.const]/2, /13; `cpp_cxa_vars/4`): `constexpr
+  int *p = &loc;`, `= a + 1`, `constexpr int &r = m.k;` and a record's or an array's item of such a member, `constexpr R r{loc};`,
+  are `constexpr variable 'p' must be initialized by a constant expression` with `pointer to 'loc' is not a constant expression`,
+  `pointer to subobject of 'a' ...` or `reference to ...`, and the note of the object's declaration, or of a constexpr object
+  that is not static; each was taken with no word. A static object, a block's extern one and a static data member are kept, and a
+  reference of the block says `initializer of 'k' is not a constant expression`. A name's declaration for a note is no use of
+  it, `int *q = &a;` (`dr_name_used_so/1`). `cr_a1.cpp` to `cr_a3.cpp`. (1.6.278)
 - A CONSTEXPR FUNCTION THAT READS A PARAMETER BEFORE ITS FAULT (1.6.276; `cpp_eval_passed/3`): a declaration, its constructor's
   call and a plain assignment that read a parameter are passed, as clang's check of a potential constant expression passes
   them, so `constexpr int f(int t) { int k = t; return g(2); }` is `constexpr function never produces a constant expression`; a
@@ -18661,7 +18668,8 @@ is in `test/cpp/run/`.
   `int max(int, int)` called the program's, a wrong value with no word, in every version. An argument of a type of the program's
   own leaves the call as it is, since the argument's namespace finds the program's again, `using std::swap; swap(a, b);` over the
   program's `swap(S &, S &)`. mm_kj1.cpp, mm_ki1.cpp. (1.6.257)
-- `n::zz(ar);` OF A NAME THAT n HAS NOT IS A DECLARATION OF `ar` TO CLANG (1.6.257; [stmt.ambig]; `cpp_rc_decl_like/3`): the word is
+- `n::zz(ar);` OF A NAME THAT n HAS NOT IS A DECLARATION OF `ar` TO CLANG (1.6.257; `&ar` too, with `declaration of reference
+  variable 'ar' requires an initializer`, 1.6.278; [stmt.ambig]; `cpp_rc_decl_like/3`): the word is
   `no type named 'zz' in namespace 'n'`, for one argument that a declarator can be, a name, `*p` or `p[0]`, followed by nothing, `=`,
   a `,` or a call; each other call keeps `no member named`. mm_ld1.cpp. (1.6.257, 1.6.259)
 - A GLOBAL `auto &&` OVER A CAST TO A REFERENCE IS OF THE TYPE THAT THE CAST NAMES (1.6.256; `cpp_cast_auto/3`): `auto &&g =
@@ -36525,8 +36533,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   that narrows has no `changes value` word beside its error; and `h(q)` over `h(int *)` and `h(double *)` of a class with
   `template <class T> operator T *()`, ambiguous, is refused with other words; `f1({2.5})` over `f1(EC)` and `template <class T> f1(T)`,
   which makes f1 of its own move, is refused; and an instance's `va_start` of a reference has no `-Wvarargs`.
-- `n::zz(&ar);` OF A NAME THAT n HAS NOT keeps `no member named`, where clang++ says `no type named` and `declaration of reference variable
-  'ar' requires an initializer` (1.6.257's rule does a name, `*p` and `p[0]`, in a namespace's path and, since 1.6.259, a class's).
 - A BRACED ARRAY NEW WHOSE ITEM THROWS (1.6.274): the elements that were made are destroyed before the temporaries of the items that
   came before, where clang++ destroys the thrown item's temporary first. The same objects are destroyed.
 - A CHAINED COMPARISON'S MACRO IN C++ (found by 1.6.205's probe): `NQ(a, b)` over `#define NQ(a, b) (a < b < 3)` is
@@ -36683,8 +36689,8 @@ gate's do.
 - C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS, WHAT 1.6.246 LEAVES (the Templates topic): a virtual function's declaration
   in a class of the program names its types' instances whole; and an assertion over an instance that holds another false
   one, `sizeof(K<A<char>>)`, is said beside the inner one, where clang++ says the inner one alone.
-- C++: REFERENCES AND RECORDS, WHAT 1.6.219 AND 1.6.253 LEAVE (the Classes topic, the C++ reader's topic): a block's
-  constexpr record whose reference member names a local object, `constexpr R r{loc};`, is taken with no word; and an
+- C++: REFERENCES AND RECORDS, WHAT 1.6.219 AND 1.6.253 LEAVE (the Classes topic, the C++ reader's topic): a constexpr
+  object whose constructor binds a reference member to a local object, `constexpr R r(loc);`, is taken with no word; and an
   error's words of an object of a reference's typedef give the reference, not the typedef's name.
 - THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` where the walk does not know the place (most forms are done in

@@ -220,7 +220,7 @@ cpp_stmt_(Ctx, '$inits'(Is), '$splice'(Js)) :- !, cpp_assign_ask(no, cpp_stmts(C
 cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), '$splice'(Js)) :- Sto \== static, Sto \== extern, append(Pre, [var(N, RT, I0)|Post], Vs), ( RT = ref(_, _), E = P ; RT = rref(_, _), E = move(P) ),
     cpp_array_under(I0, X, P, T, I), !, ccl_gensym('$range', X), ( Pre == [] -> Ds = [] ; Ds = [declaration(L, Sto, B, Pre)] ),
     append(Ds, [declaration(L, none, T, [var(X, T, I)]), declaration(L, Sto, B, [var(N, RT, E)|Post])], Ds1), cpp_stmts(Ctx, Ds1, Js).
-cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), S) :- !, ( Sto == extern -> true ; cpp_inst_wanted_vars(Vs) ), cpp_ice_vars(L, block, Sto, B, Vs), cpp_decl_stmt(Ctx, L, Sto, B, Vs, S), cpp_note_block_decls(Ctx, Sto, B, Vs).
+cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), S) :- !, ( Sto == extern -> true ; cpp_inst_wanted_vars(Vs) ), cpp_ice_vars(L, block, Sto, B, Vs), cpp_cxa_vars(Vs, L, Sto, B), cpp_decl_stmt(Ctx, L, Sto, B, Vs, S), cpp_note_block_decls(Ctx, Sto, B, Vs).
 %% A STRUCTURED BINDING THE READER DEFERRED (bindings/4): the initializer desugared and typed, a temporary of that
 %% type (a reference to it for `auto &'), then one `auto' declaration per name from the class's data members by
 %% position -- a pair's first and second, a struct's members; a tuple's get<I> is not done

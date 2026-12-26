@@ -763,3 +763,8 @@ mended|w|va_w3.cpp|-w
 mended|w|va_w8.cpp|-w
 mended|w|op_w1.cpp|-w
 mended|w|va_w9.cpp|-w
+mended|w|cr_a1.cpp|
+mended|w|cr_a3.cpp|
+mended|r|cr_a2.cpp|-std=c++20 -w
+mended|w|nz_1.cpp|
+mended|w|nz_2.cpp|
