@@ -918,3 +918,18 @@ mended|w|tm_deep5.cpp|-std=c++20 -ftemplate-depth=20
 mended|w|tm_deep6.cpp|-std=c++20 -ftemplate-depth=20
 mended|w|tm_deep7.cpp|-std=c++20 -ftemplate-depth=20
 mended|w|tm_deep8.cpp|-std=c++20 -ftemplate-depth=20
+mended|r|cg_r1.c|-std=gnu17
+mended|r|cg_r2.c|-std=gnu17
+mended|r|cg_r3.c|-std=gnu17
+mended|r|cg_r4.c|-std=c23
+mended|r|cg_r5.c|-std=gnu23
+mended|r|cg_r6.c|-std=gnu17
+mended|r|cg_r7.c|-std=c17
+mended|w|cg_w1.c|-std=gnu17
+mended|w|cg_w2.c|-std=c17
+mended|w|cg_w3.c|-std=c23
+mended|w|cg_w4.c|-std=c23
+mended|w|cg_w5.cpp|-std=c++20
+mended|w|cg_w6.cpp|-std=c++20
+mended|w|cg_w7.c|-std=gnu17
+mended|r|cg_r8.c|-std=c17

@@ -5010,6 +5010,23 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   literal, ignoring final '\'' and is taken off (`pp_odd_end/2', [cpp.stringize]/2). A universal character name of too
   few digits outside a literal is -Wunicode's word (`pp_lit_toks/2'), and a character after a backslash that does not
   print is named by its byte (`pp_esc_shown/2'). test/c/group207/R's mm_strz1.c to mm_strz6.c. (1.6.220)
+- What an argument's own expansion hid is hidden no more once it is done (`pp_arg_unhide/3`; C17 6.10.3.4/2, clang's
+  and gcc's macros of one context): a name that its own expansion left unexpanded stays so, any other name of the
+  result expands again where it stands. `ID(G(1))` over `#define G(a) [a] G2 P (a)`, `#define G2() G` is `[1] [1] G2
+  () (1)` and was `[1] G (1)`. The names stay beside the token as `'$was'(Name)`, for the notes alone
+  (`pp_hs_names/2`). (`cg_r6.c`, `cg_r7.c`, `cg_r8.c`; 1.6.286)
+- `__LINE__` in a macro's text is the line of the call's closing `)` (the mark `'$end'(Line)` of `pp_expand/7`), as
+  clang and gcc have it, and in a `#line` directive the directive's own (`pp_line_expand/3`), where it was 0.
+  (`cg_r8.c`; 1.6.286)
+- GNU's `, ## __VA_ARGS__` drops its comma where the call writes no variadic argument (`pp_elided/3`,
+  `pp_comma_goes/1`; clang's isVarargsElidedUse), and keeps it where the argument is written and empty, `O(1, )`; in
+  strict C a macro that names no parameter keeps it too. An argument that is there keeps its own white space under
+  `#`. (`cg_r6.c`, `cg_r7.c`, `cg_r8.c`; 1.6.286)
+- In the program's own text `__has_builtin(N)` and `__is_identifier(N)` answer as clang 23 does for the language, its
+  level, its mode and the machine (`pp_own_question/0`, `pp_clang_name/2`, `library/ccl_hasbi.pl` by
+  `module/gen-hasbi.pl`): `__has_builtin(nosuch)` was 1, and a program's own fallback was passed over;
+  `__is_identifier(int)` was 1 too. A machine's instructions are asked of its own table and the build's features
+  (`pp_machine_name/2`). A library header's text keeps the answers that its roads are held to. (`cg_r8.c`; 1.6.286)
 
 ## The C reader and the language's own forms
 - TWO MACRO FILES' C HEADERS THAT DEFINE ONE NAME ARE A REDEFINITION (1.6.196; C17 6.9/3, [basic.def.odr]/1;
@@ -8674,6 +8691,45 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A MEMBER'S DECLARATOR OF NO NAME, `struct S { int *; int [3]; };`, is `expected member name or ';' after declaration
   specifiers`, and the record stands without it (`ccl_member_faults/2`, `ccl_mf_mended/2`); it was laid out with a
   member of no name. (`J/noname1.c`, `J/noname2.cpp`; 1.6.214)
+- A tag is there from the end of its specifier (`ccl_tags_early/3`; C17 6.2.1/7): `struct s { int x; } a = {
+  sizeof(struct s) }, *q = &((struct s[]){ 1, 2 })[1];` at file scope was `invalid application of 'sizeof' to an
+  incomplete type`. (`cg_r2.c`; 1.6.286)
+- A tag that a block declares alone is the block's own (`ir_btag_stmts/5`, `ccl_note_item/1`; C17 6.7.2.3/7): `{
+  struct s; struct s *p; struct s { char c[3]; }; ... }` under the file's `s`. A second definition of the same content
+  in another scope is another type before C23 and the same type from C23 on (C23 6.2.7/1); a type that the read found,
+  `__auto_type p = &g;`, is no definition (`ir_btag_inferred/4`, by the read's `'$ccl_blk_defs'`). (`cg_r3.c`,
+  `cg_w1.c`, `cg_w2.c`, `cg_w3.c`; 1.6.286)
+- Only a record that a type name of the program writes is lifted before its statement (`ccl_lift_written/1`): after
+  `sizeof(struct { int a; })` in the file, `p = (__typeof__(*p) *)q` in a loop declared `struct item` again in a block
+  of its own, and valid C was refused. (`cg_r2.c`; 1.6.286)
+- `[*]` is a bound of its own in a prototype (`ccl_arr_bound//1`; C17 6.7.6.2/4), an inner one too; elsewhere it is
+  `star modifier used outside of function prototype`, and in a definition's parameter `variable length array must be
+  bound in function definition` (`ccl_star_params/2`). `int a[*][*]` was an array of no bound's element. (`cg_r2.c`;
+  1.6.286)
+- `_Generic` and `typeof` have the type that the operand's object gives (`ccl_generic_ctrl/2`, `ccl_typeof_here/2`
+  over `ir_src_type/2`): a member of a const struct is const, `_Generic(&v.k, const int *: 1, default: 2)`; the
+  control's qualifiers and its `_Atomic` go under a typedef too; the value of an rvalue is unqualified,
+  `__typeof__(+c) d` and `__typeof__((const int)i)`; a function's `*f` is a function. `_Generic(int, int: 1, default:
+  2)` holds a type's name as it is written (clang's extension, C2y). (`cg_r2.c`, `cg_r3.c`, `cg_w1.c`; 1.6.286)
+- GNU's old designators are read with clang's words (`ccl_init_item//1`): `{ a: 1, b: 2 }`, a syntax error before, and
+  `{ [0] 1 }`; a `_Static_assert` stands in a for's first part (`ccl_for_init//2`), before the loop. The items after a
+  designator of two steps stay in its element where the bound is counted: `int a[][3] = { [1][1] = 4, 5 };` has two
+  rows and had three, with no word. (`cg_r3.c`, `cg_w1.c`; 1.6.286)
+- A deduced type takes a pointer's stars in C (`ccl_c_auto_stars/4`, `ccl_c_auto_peel/8`; clang's extension):
+  `__auto_type *p = &x;`, C23's `auto y = 4, *q = &y;`; an initializer that is no pointer and declarators that deduce
+  two types have clang's words. (`cg_r3.c`, `cg_w1.c`, `cg_w3.c`; 1.6.286)
+- A member of what `va_arg` gives is read from a temporary (`ir_lval_/4`), `va_arg(ap, struct s).c`; an `offsetof`
+  whose index the run time knows alone is the member's place in an object at address 0 (`ir_offset_place/3`; GCC's
+  extension); a `_BitInt` literal past 64 bits has the width of its value (`ccl_wb_width/2`), `0xfffffffffffffffffuwb`
+  stopped the compiler with an error of its own; the strictest of several `_Alignas` holds (`ccl_q_align/3`; C17
+  6.7.5/6), `_Alignas(int) _Alignas(8) char c;` was aligned at 4 with no word. (`cg_r3.c`, `cg_r4.c`; 1.6.286)
+- An attribute of the standard's brackets on a statement is held to clang's rules, in C23 and in C++
+  (`ccl_std_stmt_attrs/4`, `ccl_switch_body//2`, `ccl_fall_walk/3`): a declaration's attribute is `'maybe_unused'
+  attribute cannot be applied to a statement`, each was dropped with no word; `fallthrough` stands in a switch,
+  `fallthrough annotation is outside switch statement`, before a statement whose label is that switch's own,
+  `fallthrough annotation does not directly precede switch label`, a word that is said where the file has no other
+  error of the read. An attribute declaration, `[[maybe_unused]];`, is read at file scope (`ccl_std_alone//0`).
+  (`cg_w3.c` to `cg_w6.cpp`; 1.6.286)
 
 ## The C++ reader
 - THE DECLARATORS OF ONE `auto` ARE COMPARED WHATEVER THEIR FORM (1.6.196; [dcl.spec.auto.general]/7;
@@ -21249,6 +21305,30 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - THE CHECK OF A TEMPLATE'S DEFINITION SAYS NO `no return statement` WHERE THE TEXT HAS ONE THAT DEPENDS
   (`cpp_tdef_returns/1`): `template <class... A> consteval int nf() { return sizeof...(A); }` was refused, since the
   walk leaves the dependent statement out. `tm_r10.cpp`. (1.6.285)
+- C's evaluator reads the elements and the members of a const array and of a const record, a pointer that is const,
+  and a place that a pointer to one names (`ccl_const_item/3`, `ccl_const_read/3`, `ccl_const_place/2`,
+  `ccl_const_row/3`, `ccl_note_const_ptrs/1`, `ccl_const_array/3`), as clang's does (C17 6.6/10, C23 6.6/7): `const
+  int a[2] = {1, 2}; int b = a[1];`, a double's, a string's and a pointer's element, a designator, elided braces,
+  `(&a[0])[1]`, `*(a + 1)`, 0 past the last item, and a `constexpr` array's in an assertion, an enumerator and a
+  bit-field's width. A list of more than 1000 items is noted as none. An object that is not const, an extern one, a
+  volatile one and an index outside the array are clang's `initializer element is not a compile-time constant`
+  (`ir_gread/1`), with the word of the bound after it; they were `not lowered yet`. A bound that is an element folds
+  with clang's word of a folded bound (`ccl_nonice/1`). (`cg_r1.c`, `cg_r4.c`, `cg_w7.c`; 1.6.286)
+- A pointer that a constant makes moves by its pointee's size, and the address of a member of such a record is a
+  constant (`ccl_null_ptr/2`, `ccl_null_arith/4`): `(int *)8 + 1` is 12, `(int *)8 - (int *)0` is 2, and the
+  hand-written offsetof `(long)&((struct s *)0)->b[2]` stands in an enumerator, a case, an assertion, a bit-field's
+  width and a static initializer. The first two were 9 and 8, silent wrong values in every version. Its truth is a
+  constant too. (`cg_r1.c`, `cg_w7.c`; 1.6.286)
+- Clang's builtins over constants are constants in C and in C++ (`ccl_num_fold/3`, `ir_fp_fold/3`,
+  `ir_fp_sign_fold/4`): the byte swaps, the bit reversals, the rotations, the absolute values, the hints, the
+  saturated sums, the alignments, the elementwise forms of a scalar, the classifications and the quiet comparisons of
+  floating values, the signs, the larger and the smaller of two. The floating ones go over the exact value in the
+  operand's own format. `int i = __builtin_bswap32(0x01020304);` at file scope was `use of unknown builtin`.
+  (`cg_r5.c`, one of each of 106; 1.6.286)
+- A bit-field that is an operand has the type that its width promotes it to (`ccl_operand_type/2`; C17 6.3.1.1/2,
+  [conv.prom]/5), through parentheses, a comma, an assignment and a step before it: `sizeof(+s.b)` of an `unsigned
+  long b : 5` is 4, and `_Generic(s.u - 1, int: 1, unsigned: 2)` of an `unsigned u : 3` is 1; the lowering's value had
+  it since 1.6.106. (`cg_r2.c`; 1.6.286)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,

@@ -128,7 +128,7 @@ ccl_builtin_typedef('__int128_t', base([], ['__int128'])).                   % t
 ccl_builtin_typedef('__uint128_t', base([], [unsigned, '__int128'])).
 ccl_tag(Tag, Ms) :- ccl_cached_named('$ccl_tag:', Tag, Ms, ccl_tag_find(Tag, Ms)).
 %% C23's opaque enumeration, `enum E : long;', gives way to its definition wherever that stands (1.6.196)
-ccl_tag_find(Tag, Ms) :- ccl_tab_find('$ccl_tags', Tag, Ms0), ( Ms0 = [enum_base(_)], ccl_tab_member('$ccl_tags', Tag, Ms1), Ms1 = [_, _|_] -> Ms = Ms1 ; Ms = Ms0 ).
+ccl_tag_find(Tag, Ms) :- ccl_tab_find('$ccl_tags', Tag, Ms0), Ms0 \== '$own', ( Ms0 = [enum_base(_)], ccl_tab_member('$ccl_tags', Tag, Ms1), Ms1 = [_, _|_] -> Ms = Ms1 ; Ms = Ms0 ).
 
 %% ---- constants ---------------------------------------------------------------------
 ccl_enum_value(N, V) :- ccl_en_find(N, V).
@@ -149,8 +149,8 @@ ccl_const_eval(int(big(A)), big(A)) :- !.     % A LITERAL PAST 2^60 (big(Atom), 
 ccl_const_eval(uint(big(A)), big(A)) :- !.
 ccl_const_eval(long(big(A)), big(A)) :- !.
 ccl_const_eval(ulong(big(A)), big(A)) :- !.
-ccl_const_eval(wb(big(_)), _) :- !, fail.       % a _BitInt literal past 2^60 folds nowhere (its width is read off the value)
-ccl_const_eval(uwb(big(_)), _) :- !, fail.
+ccl_const_eval(wb(big(A)), big(A)) :- !.   % (1.6.286: a _BitInt literal past 2^60 folded nowhere)
+ccl_const_eval(uwb(big(A)), big(A)) :- !.
 ccl_const_eval(int(N), N) :- !.
 ccl_const_eval(uint(N), N) :- !.
 ccl_const_eval(long(N), N) :- !.
@@ -170,6 +170,11 @@ ccl_const_eval(chr(C), C) :- !.
 %% constant expression'
 ccl_const_eval(index(Lit, I), V) :- ccl_lit_units(Lit, Us), !, ccl_const_eval(I, N), integer(N), N >= 0, length(Us, Len), N =< Len,
     ( N =:= Len -> V0 = 0 ; nth0(N, Us, V0) ), ccl_type_of(index(Lit, int(0)), ET), ccl_w_cast(ET, V0, V).
+%% ... AND SO IS AN ELEMENT OF A CONST ARRAY OF THE FILE'S, `const int a[2] = {1, 2}; int b = a[1];', which clang's evaluator reads (1.6.286; C23 6.6/7 of a constexpr one, C17 6.6/10): by position,
+%% by designator, through elided braces, of an array of arrays or of records, of a string's array, and 0 past the last item that the list gives
+ccl_const_eval(index(O, I), V) :- ccl_lang(c), ccl_const_item(index(O, I), ET, X), !, ccl_item_int(ET, X, V).
+ccl_const_eval(deref(E), V) :- ccl_lang(c), ccl_const_place(deref(E), L), !, ccl_const_eval(L, V).   % `*&a[0]', `*(a + 1)'
+ccl_const_eval(arrow(E, F), V) :- ccl_lang(c), ccl_const_place(arrow(E, F), L), !, ccl_const_eval(L, V).
 ccl_const_eval(scoped(P, N), V) :- ccl_lang(cpp), is_list(P), atom(N), last(P, E), atom(E), \+ ccl_tag(E, _), catch(cpp_enum_alias_value(P, N, V0), _, fail), !, V = V0.   % through an ALIAS of an enumeration, `Q::none' over `using Q = q::K;' (1.6.196)
 %% ... a class's nested enumerator, `K::e' of `struct K { enum { e = 8 }; };', by the class's own enumeration (1.6.214): the bare name was asked, the file's `e' where it has one
 ccl_const_eval(scoped(P, N), V) :- ccl_lang(cpp), is_list(P), atom(N), ccl_path_tag(P, C, Ms), ccl_nested_enum_of(C, Ms, Es), ( memberchk(enumerator(N, _), Es) -> N1 = N ; catch(cpp_enum_key_name(P, N, N1), _, fail), memberchk(enumerator(N1, _), Es) ), !,   % ... by its key where two namespaces declare the name: `(int)n2::Mode::Fast' was n1's Fast, with no word
@@ -196,6 +201,7 @@ ccl_const_eval(not(E), V) :- !, ccl_const_truth(E, V0), ( V0 == 0 -> V = 1 ; V =
 %% floating literal alone still folds nowhere (a folded floating static would become an integer)
 ccl_const_eval(cast(T, F), V) :- ccl_float_operand(F, X), ccl_resolve_type(T, RT), ccl_cast_shape(RT, _, _), !, ccl_w_cast(T, X, V).
 ccl_const_eval(ccast(_, T, F), V) :- ccl_float_operand(F, X), ccl_resolve_type(T, RT), ccl_cast_shape(RT, _, _), !, ccl_w_cast(T, X, V).
+ccl_const_eval(cast(T, E), V) :- ccl_ptr_shaped(E), ccl_null_ptr(E, V0), !, ccl_w_cast(T, V0, V).   % `(long)&((struct s *)0)->b[2]' (1.6.286)
 ccl_const_eval(cast(T, E), V) :- !, ccl_const_eval(E, V0), ccl_w_cast(T, V0, V).
 ccl_const_eval(ccast(_, T, E), V) :- !, ccl_const_eval(E, V0), ccl_w_cast(T, V0, V).
 ccl_const_eval('$narrow_checked'(_, E), V) :- !, ccl_const_eval(E, V).   % `int{x}' as the reader marks it (1.6.79)      % C++'s own casts, a functional one among them: `type(~0)' folds as `(type) ~0' does
@@ -210,7 +216,7 @@ ccl_const_eval(call(id('__atomic_always_lock_free'), [S, P]), V) :- !, ccl_const
 ccl_const_eval(call(id('__builtin_classify_type'), [E]), V) :- !, catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_type_class(T, V).
 %% GCC'S `__builtin_constant_p(e)' (0.257): 1 where e folds, else 0, as clang folds it in a constant expression -- a static
 %% assertion over it passed unasked until a condition that does not fold was refused (ccl_assert_holds/3), and then refused
-ccl_const_eval(call(id('__builtin_constant_p'), [E]), V) :- !, ( ccl_const_eval(E, _) -> V = 1 ; V = 0 ).
+ccl_const_eval(call(id('__builtin_constant_p'), [E]), V) :- !, ( ( ccl_lit_start(E) ; ccl_const_eval(E, _) ) -> V = 1 ; V = 0 ).
 %% THE BIT COUNTS FOLD (1.6.89), as clang's constant evaluator folds them: clz, ctz and popcount over their parameter's type, a `g' form over
 %% its operand's own, an undefined zero not folded where no second operand gives its value; ffs, parity and clrsb over theirs. C folded none
 %% -- `int a[__builtin_popcount(0xFFFFFFFFFFLL)];' at file scope was an array whose bound did not fold, and a static assertion over
@@ -219,6 +225,7 @@ ccl_const_eval(call(id(B), [X|Rest]), V) :- atom(B), ccl_bit_fold(B, X, Rest, V)
 %% CLANG'S STRING BUILTINS OVER A LITERAL ARE CONSTANTS (1.6.196; clang's Language Extensions, String builtins): `int a[__builtin_strlen("abc")];',
 %% a case label, a static assertion, a global's initializer, and an enable_if's and a diagnose_if's condition over a call's literal
 ccl_const_eval(call(id(B), As), V) :- atom(B), ccl_str_fold(B, As, V), !.
+ccl_const_eval(call(id(B), As), V) :- atom(B), sub_atom(B, 0, 10, _, '__builtin_'), ccl_num_fold(B, As, V), !.
 ccl_const_eval(noexcept_expr(E), 1) :- ( atomic(E) ; E = id(_) ; compound(E), functor(E, F, 1), memberchk(F, [int, uint, long, ulong, chr, bool, float, str]) ), !.   % only an operand that can throw nothing, a literal or a name, folds raw (0.199): the desugaring answers a call -- every `noexcept(e)' was 1 here since 0.109, when no library function threw, and libc++'s `__nothrow_invokable_r_imp<...>::value', a static of `noexcept(std::__invoke(...))', was folded raw, so `is_nothrow_invocable_v<void (*)()>' held
 ccl_const_eval(offsetof(T, D), V) :- !, ccl_offsetof(T, D, V).
 %% A MEMBER OF A NAMED CONSTANT OF STRUCTURE TYPE IS A NAMED CONSTANT (0.257; C23 6.6/7, "even recursively"): `cp.y' over `constexpr
@@ -242,6 +249,7 @@ ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_truth(C, CV), ( CV \== 0 -> ccl
 ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_cv_shift(Op, A, X, Y, V).
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_truth(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
     ( X1 == Z -> V = Z ; ccl_const_truth(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
+ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op, ['+', '-']), ( ccl_ptr_shaped(A) -> true ; ccl_ptr_shaped(B) ), !, ccl_null_arith(Op, A, B, V).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V), !.   % one value: the floating comparison below gave `U1 > -1' of an unsigned enumerator a second one, and neither branch of its if was built (1.6.218)
 %% ... `0 && 1 / 0' and `1 || 1 / 0' are the constants 0 and 1, the division by zero never evaluated (1.6.214; C17 6.5.13/4, 6.5.14/4, 6.6/3): an
 %% enumerator, a bound, a case and a static assertion over one were refused, `expression is not an integer constant expression'. An operand that
@@ -251,6 +259,7 @@ ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), ccl_const
 %% 2.0 < 3:' were refused, an operand that folds to no integer; a value past a double's own form is left alone (ir_fp_value/2)
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ccl_const_fp(A, X), ccl_const_fp(B, Y), ( ccl_fp_holds(Op, X, Y) -> V = 1 ; V = 0 ).
 ccl_const_truth(E, V) :- ccl_const_eval(E, V0), !, V = V0.
+ccl_const_truth(E, V) :- ccl_ptr_shaped(E), ccl_null_ptr(E, V0), !, ( V0 =:= 0 -> V = 0 ; V = 1 ).
 ccl_const_truth(E, V) :- E \= not(_), \+ ( E = bin(Op, _, _), memberchk(Op, ['&&', '||']) ), ccl_const_fp(E, F),   % (a logical operator has asked its operands so: a chain of n was 2^n, 1.6.218)
     !, ( F =:= 0.0 -> V = 0 ; V = 1 ).
 ccl_const_truth(E, V) :- ccl_lang(c), ccl_c_at_least(23), ccl_c_nulls(E, E1), E1 \== E, ccl_const_eval(E1, V0), !, V = V0.
@@ -315,6 +324,32 @@ ccl_str_len([], N, N).
 ccl_str_len([U|Us], N0, N) :- ( U =:= 0 -> N = N0 ; N1 is N0 + 1, ccl_str_len(Us, N1, N) ).
 ccl_str_cmp(_, _, 0, _, V) :- !, V = 0.
 ccl_str_cmp([U|Us], [W|Ws], N, K, V) :- ( U =\= W -> ( U < W -> V = -1 ; V = 1 ) ; U =:= 0, K \== mem -> V = 0 ; ( N == none -> N1 = none ; N1 is N - 1 ), ccl_str_cmp(Us, Ws, N1, K, V) ).
+%% CLANG'S OTHER BUILTINS OVER CONSTANTS ARE CONSTANTS (1.6.286; clang's Language Extensions, constexpr use of builtins): the byte swaps, the bit reversals, the rotations, the absolute values, the
+%% hints, the saturated sums, the alignments and the elementwise forms of a scalar -- `int i = __builtin_bswap32(0x01020304);' at file scope was `use of unknown builtin' --, and by the lowering's exact
+%% floating values the classifications and the quiet comparisons (ir_fp_fold/3)
+ccl_num_fold(B, [X], V) :- ccl_bswap_builtin(B, W, T), !, ccl_const_eval(cast(T, X), V0), N is W // 8, ccl_units_back(N, 8, V0, 0, V).
+ccl_num_fold('__builtin_bswapg', [X], V) :- !, ccl_num_int(X, T, W), W mod 16 =:= 0, ccl_const_eval(X, V0), ccl_w_wrap(V0, W, false, V1), N is W // 8, ccl_units_back(N, 8, V1, 0, V2), ccl_w_cast(T, V2, V).
+ccl_num_fold(B, [X], V) :- ccl_bits_builtin(B, bitreverse, W, T), !, ccl_const_eval(cast(T, X), V0), ccl_units_back(W, 1, V0, 0, V).
+ccl_num_fold(B, [X, N], V) :- ccl_bits_builtin(B, I, W, T), !, ccl_const_eval(cast(T, X), V0), ccl_const_eval(N, N0), integer(N0), K0 is N0 mod W, ( I == fshl -> K = K0 ; K is (W - K0) mod W ), ccl_w_shl(V0, K, A), R is W - K, ccl_w_shr(V0, R, C), ccl_w_bit(or, A, C, O), ccl_w_wrap(O, W, false, V).
+ccl_num_fold(B, [X], V) :- ccl_abs_builtin(B, T), !, ccl_const_eval(cast(T, X), V0), ccl_num_abs(T, V0, V).
+ccl_num_fold(B, [X|_], V) :- memberchk(B, ['__builtin_expect', '__builtin_expect_with_probability']), !, ccl_const_eval(cast(base([], [long]), X), V).
+ccl_num_fold(B, [X, N], V) :- memberchk(B-K, ['__builtin_is_aligned'-is, '__builtin_align_up'-up, '__builtin_align_down'-down]), !, ccl_num_int(X, _, _), ccl_const_eval(X, X0), integer(X0), ccl_const_eval(N, A), integer(A), A > 0, A /\ (A - 1) =:= 0,
+    ( K == is -> ( X0 mod A =:= 0 -> V = 1 ; V = 0 ) ; K == up -> V is (X0 + A - 1) // A * A ; V is X0 // A * A ).
+ccl_num_fold(B, [X, Y], V) :- ccl_sat_builtin(B, K), !, ccl_num_int(X, T, _), ccl_num_int(Y, _, _), ccl_const_eval(X, X0), ccl_const_eval(cast(T, Y), Y0), ( K == add -> ccl_w_add(X0, Y0, V0) ; ccl_w_sub(X0, Y0, V0) ), ccl_num_sat(T, V0, V).
+ccl_num_fold(B, As, V) :- memberchk(B-K, ['__builtin_elementwise_max'-max, '__builtin_elementwise_min'-min, '__builtin_elementwise_abs'-abs, '__builtin_elementwise_popcount'-pop, '__builtin_elementwise_bitreverse'-rev]), As = [X|R], ccl_num_int(X, T, W), !, ccl_const_eval(X, X0),
+    (   ( K == max ; K == min ) -> R = [Y], ccl_num_int(Y, _, _), ccl_const_eval(Y, Y0), ccl_w_cmp(X0, Y0, O), ( ( K == max -> O == (<) ; O == (>) ) -> V = Y0 ; V = X0 )
+    ;   K == abs -> R = [], ( ccl_w_cmp(X0, 0, <) -> ccl_w_neg(X0, V1), ccl_w_cast(T, V1, V) ; V = X0 )
+    ;   R = [], ccl_w_wrap(X0, W, false, V0), ( K == rev -> ccl_units_back(W, 1, V0, 0, V1), ccl_w_cast(T, V1, V) ; ccl_units_ones(W, V0, 0, V) ) ).
+ccl_num_fold(B, As, V) :- catch(ir_fp_fold(B, As, V), error(existence_error(procedure, _), _), fail).
+ccl_num_int(X, T, W) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, R), ccl_is_integer(R), ccl_cast_shape(R, W, S), S \== bool.
+ccl_num_abs(T, V0, V) :- ( ccl_w_cmp(V0, 0, <) -> ccl_w_neg(V0, V), ccl_w_cast(T, V, V1), V1 == V ; V = V0 ).   % (the least value has none: no constant)
+ccl_num_sat(T, V0, V) :- ccl_resolve_type(T, R), ccl_cast_shape(R, W, S), ccl_w_bounds(W, S, Min, Max), ( ccl_w_cmp(V0, Min, <) -> V = Min ; ccl_w_cmp(V0, Max, >) -> V = Max ; V = V0 ).
+ccl_units_back(N, _, _, V0, V) :- N =:= 0, !, V = V0.   % (steadfast: a value asked of a bound V ran without end)
+ccl_units_back(N, S, X, V0, V) :- M is (1 << S) - 1, ccl_w_bit(and, X, M, U), ccl_w_shl(V0, S, V1), ccl_w_bit(or, V1, U, V2), ccl_w_shr(X, S, X1), N1 is N - 1, ccl_units_back(N1, S, X1, V2, V).
+ccl_units_ones(N, _, V0, V) :- N =:= 0, !, V = V0.
+ccl_units_ones(N, X, V0, V) :- ccl_w_bit(and, X, 1, U), V1 is V0 + U, ccl_w_shr(X, 1, X1), N1 is N - 1, ccl_units_ones(N1, X1, V1, V).
+%% a string literal's first character's address, which clang's __builtin_constant_p takes for a constant (1.6.286)
+ccl_lit_start(E) :- compound(E), ( ccl_string_item(E) -> true ; E = paren(A) -> ccl_lit_start(A) ; E = cast(T, A) -> catch(ccl_resolve_type(T, ptr(_, _)), _, fail), ccl_lit_start(A) ; E = addr(index(A, I)) -> ccl_lit_start(A), catch(ccl_const_eval(I, 0), _, fail) ).
 %% the bit counts' fold (1.6.89): the operand's value and the width it is counted over, then the count
 ccl_bit_fold(B, X, Rest, V) :- ccl_bit_builtin(B, I), !, ccl_bit_dir(I, Dir), ccl_bit_operand(B, X, W, V0),
     ( Dir \== pop, ccl_bit_zero(V0, W) -> Rest = [Fb], ccl_const_eval(Fb, V), integer(V) ; ccl_bit_count(Dir, W, V0, V) ).
@@ -346,11 +381,32 @@ ccl_zero_limbs([L|_], K, K, L).
 ccl_trailing_bits(V, T0, T) :- ( V /\ 1 =:= 1 -> T = T0 ; T1 is T0 + 1, V1 is V >> 1, ccl_trailing_bits(V1, T1, T) ).
 %% the aggregate a named constant of structure type holds, its own or a member's that is one in turn: its type and its items
 ccl_const_agg(id(N), T, Items) :- !, nb_getval('$ccl_scope', Ls), ( ccl_frame_with(Ls, N, Fr) -> ccl_fr_in(Fr, '$cv'(N), A) ; ccl_consts_get(N, A) ), A = agg(T, Items).
-ccl_const_agg(member(O, F), MT, Items) :- atom(F), ccl_agg_member(O, F, MT, init(Items)).
+ccl_const_agg(member(O, F), MT, Items) :- atom(F), ccl_agg_member(O, F, MT, X), ( X = init(Is) -> Items = Is ; X == none -> Items = [] ; ccl_string_item(X) -> Items = lit(X) ).
+ccl_const_agg(index(O, I), ET, Items) :- ccl_lang(c), ccl_const_item(index(O, I), ET, X), ( X = init(Is) -> Items = Is ; X == none -> Items = [] ; ccl_string_item(X) -> Items = lit(X) ).
+ccl_const_agg(E, T, Items) :- ccl_lang(c), ( E = deref(_) ; E = arrow(_, _) ; E = paren(_) ), ccl_const_place(E, L), ccl_const_agg(L, T, Items).
+%% the item that initializes an element of a const array (1.6.286): its type, and the item, none past the list, or unit(U) of a string's
+ccl_const_item(index(O0, I), ET, X) :- ccl_const_named(O0), ccl_const_eval(I, K0), integer(K0), ccl_const_row(O0, O, K1), K is K0 + K1, K >= 0, ccl_const_agg(O, T, Items), ccl_resolve_type(T, arr(B, ET)),
+    (   Items = lit(S) -> ccl_lit_units(S, Us), ( B == none -> length(Us, L), K =< L ; ccl_const_eval(B, N), K < N ), ( nth0(K, Us, U) -> X = unit(U) ; X = none )
+    ;   ccl_arr_elide(Items, ET, Is1), ccl_init_norm(arr(B, ET), Is1, Is2), ( nth0(K, Is2, item([], X0)) -> ( X0 == init([]) -> X = none ; X = X0 ) ; B \== none, ccl_const_eval(B, N), integer(N), K < N, X = none ) ).
+%% ... a place of a const object, its type and its item, whatever the type is: an element, a member, and what a pointer to one names
+ccl_const_read(E, ET, X) :- ccl_lang(c), compound(E), ( E = id(N) -> atom(N), ccl_const_agg(E, ET, ptr(X)) ; E = index(_, _) -> ccl_const_item(E, ET, X) ; E = member(O, F) -> atom(F), ccl_const_named(O), ccl_agg_member(O, F, ET, X0), ( X0 == init([]) -> X = none ; X = X0 ) ; ( E = deref(_) ; E = arrow(_, _) ; E = paren(_) ), ccl_const_place(E, L), L \== E, ccl_const_read(L, ET, X) ), !.
+%% ... an element's address and an array moved by a constant, `(&a[0])[1]', `(a + 1)[0]', are the array and a place in it
+ccl_const_row(paren(A), O, K) :- !, ccl_const_row(A, O, K).
+ccl_const_row(addr(index(A, I)), O, K) :- !, ccl_const_eval(I, K0), integer(K0), ccl_const_row(A, O, K1), K is K0 + K1.
+ccl_const_row(bin('+', A, I), O, K) :- !, ccl_const_eval(I, K0), integer(K0), ccl_const_row(A, O, K1), K is K0 + K1.
+ccl_const_row(O, O, 0).
+ccl_const_named(E) :- compound(E), ( E = id(N), atom(N) -> true ; ( E = member(O, _) ; E = index(O, _) ; E = arrow(O, _) ; E = paren(O) ; E = deref(O) ; E = addr(O) ; E = bin(_, O, _) ), ccl_const_named(O) ).
+ccl_const_place(paren(E), L) :- !, ( compound(E), ccl_const_place(E, L0) -> L = L0 ; L = E ).
+ccl_const_place(deref(paren(E)), L) :- !, ccl_const_place(deref(E), L).
+ccl_const_place(deref(addr(L)), L) :- !.
+ccl_const_place(deref(bin('+', A, K)), index(A, K)) :- ccl_const_named(A), !, ccl_const_agg(A, T, _), ccl_resolve_type(T, arr(_, _)).
+ccl_const_place(deref(A), index(A, int(0))) :- ccl_const_named(A), ccl_const_agg(A, T, _), ccl_resolve_type(T, arr(_, _)).
+ccl_const_place(arrow(E, F), member(L, F)) :- ccl_const_place(deref(E), L).
+ccl_item_int(ET, X, V) :- ccl_is_integer(ET), ( X == none -> V = 0 ; X = unit(U) -> ccl_w_cast(ET, U, V) ; X = init([item([], Y)]) -> ccl_const_eval(cast(ET, Y), V) ; X \= init(_), ccl_const_eval(cast(ET, X), V) ).
 %% the member F of the aggregate O names: its type, and the item that initializes it, the last that does, or none; a bit-field
 %% and a nested designator are no constant here
 ccl_agg_member(O, F, MT, E) :- ccl_const_agg(O, T, Items), ccl_agg_struct(T), ccl_members_of(T, Ms), ccl_member_pos(Ms, F, 0, I),
-    I1 is I + 1, ccl_nth(I1, Ms, member(MT, F, W)), W == none, ccl_agg_slots(Items, Ms, 0, Slots),
+    I1 is I + 1, ccl_nth(I1, Ms, member(MT, F, W)), W == none, ( \+ ( member(item(Ds, _), Items), Ds \== [] ), catch(ccl_elide_record(T, Items, Is1, _), _, fail) -> true ; Is1 = Items ), ccl_agg_slots(Is1, Ms, 0, Slots),
     ( findall(X, member(I-X, Slots), Xs), last(Xs, E0) -> E = E0 ; E = none ).
 ccl_agg_slots([], _, _, []).
 ccl_agg_slots([item(Ds, X)|Is], Ms, C, [P-X|Ss]) :- ( Ds == [] -> ccl_init_at(Ms, C, P) ; Ds = [field(G)], ccl_member_pos(Ms, G, 0, P) ), C1 is P + 1, ccl_agg_slots(Is, Ms, C1, Ss).
@@ -500,6 +556,7 @@ ccl_float_shaped(neg(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(pos(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(paren(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/']), ( ccl_float_shaped(A) -> true ; ccl_float_shaped(B) ).
+ccl_float_shaped(E) :- ccl_const_read(E, ET, _), catch(( ccl_resolve_type(ET, RT), ccl_is_float(RT) ), _, fail), !.   % (1.6.286)
 ccl_float_shaped(id(N)) :- atom(N), ccl_consts_float(N, _), !.   % a const floating object's name (1.6.92; ir_fp_value/2 of 1.6.91 gives its value)
 ccl_float_cast_type(T) :- catch(ccl_resolve_type(T, RT), _, fail), ccl_is_float(RT), !.
 ccl_float_folded(X, X) :- float(X), !.
@@ -1132,13 +1189,13 @@ ccl_typed_overflow(B, G, T) :- atom(B), atom_concat('__builtin_', R0, B), sub_at
     memberchk(Sz-Ws, [''-[int], l-[long], ll-[long, long]]), atomic_list_concat(['__builtin_', Op, '_overflow'], G),
     ( S == u -> T = base([], [unsigned|Ws]) ; T = base([], Ws) ), !.
 %% the bit builtins and the LLVM intrinsic each one is (the lowering's ir_bit_builtin/2 reads this table): every one answers an int
-ccl_bit_builtin('__builtin_clzg', ctlz).  ccl_bit_builtin('__builtin_clz', ctlz).  ccl_bit_builtin('__builtin_clzl', ctlz).  ccl_bit_builtin('__builtin_clzll', ctlz).
-ccl_bit_builtin('__builtin_ctzg', cttz).  ccl_bit_builtin('__builtin_ctz', cttz).  ccl_bit_builtin('__builtin_ctzl', cttz).  ccl_bit_builtin('__builtin_ctzll', cttz).
+ccl_bit_builtin('__builtin_clzg', ctlz).  ccl_bit_builtin('__builtin_clz', ctlz).  ccl_bit_builtin('__builtin_clzl', ctlz).  ccl_bit_builtin('__builtin_clzll', ctlz).  ccl_bit_builtin('__builtin_clzs', ctlz).
+ccl_bit_builtin('__builtin_ctzg', cttz).  ccl_bit_builtin('__builtin_ctz', cttz).  ccl_bit_builtin('__builtin_ctzl', cttz).  ccl_bit_builtin('__builtin_ctzll', cttz).  ccl_bit_builtin('__builtin_ctzs', cttz).   % (the shorts' two, 1.6.286)
 ccl_bit_builtin('__builtin_popcountg', ctpop).  ccl_bit_builtin('__builtin_popcount', ctpop).  ccl_bit_builtin('__builtin_popcountl', ctpop).  ccl_bit_builtin('__builtin_popcountll', ctpop).
 %% ... THE PARAMETER'S TYPE of each one but the `g' forms (1.6.89): clang brings the operand to it first, so `__builtin_popcount(x)' over a
 %% `long long' counts its low 32 bits and `__builtin_clz(c)' over an `unsigned char' counts from bit 31 -- they counted over the operand's
 %% own width, 40 and 7; a `g' form counts over its operand's own type, an unsigned integer (ccl_bit_unsigned/1)
-ccl_bit_param(B, base([], [unsigned|Ws])) :- atom(B), member(P, ['__builtin_clz', '__builtin_ctz', '__builtin_popcount']), atom_concat(P, Sz, B), memberchk(Sz-Ws, [''-[int], l-[long], ll-[long, long]]), !.
+ccl_bit_param(B, base([], [unsigned|Ws])) :- atom(B), member(P, ['__builtin_clz', '__builtin_ctz', '__builtin_popcount']), atom_concat(P, Sz, B), memberchk(Sz-Ws, [''-[int], l-[long], ll-[long, long], s-[short]]), !.
 ccl_bit_dir(ctlz, clz).  ccl_bit_dir(cttz, ctz).  ccl_bit_dir(ctpop, pop).
 %% ... a `g' form's operand, a scalar unsigned integer as clang takes it (1.6.89): `bool', an enumeration with an unsigned written type or with no
 %% negative enumerator, a `_BitInt' marked unsigned; not a plain `char' where it is signed, nor a scoped enumeration
@@ -1460,7 +1517,7 @@ ccl_type_of(arrow(E, N), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1),
 %% ... AN OBJECT IS NO OWNER (1.6.231): an element of `own C *p' has C for its type, no `own C', which is the pointer's word. In C++ the desugaring's pointer to `p[0]' was an owner
 %% itself (`p[0] = x;' was `a borrow stored where it cannot be followed'), and the program's own `move', whose result is `typename rmref<T>::type &&', was new memory
 ccl_type_of(index(A, _), T) :- !, ccl_type_of(A, AT), ccl_resolve_type(AT, AT1), ( ( AT1 = ptr(_, T0) ; AT1 = arr(_, T0) ) -> ccl_unref(T0, T1), ccl_own_object(T1, T) ; AT1 = base(_, [vec(_, _, T0)]) -> T = T0 ; T = unknown ).   % a vector's element (0.162)
-ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( ( ET1 = ptr(_, T0) ; ET1 = arr(_, T0) ) -> ccl_unref(T0, T1), ccl_own_object(T1, T) ; T = unknown ).
+ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( ET1 = fn(_, _, _) -> T = ET1 ; ( ET1 = ptr(_, T0) ; ET1 = arr(_, T0) ) -> ccl_unref(T0, T1), ccl_own_object(T1, T) ; T = unknown ).
 %% C++ (M6): a reference is the thing it refers to wherever a value is asked;
 %% a qualified name is its bare name (a namespace flattens); the casts, new
 ccl_type_of(scoped(P, N), T) :- nb_current('$ccl_ns_held', [_|_]), ccl_lang(cpp), catch(ccl_ns_obj_type(scoped(P, N), T0), _, fail), !, ccl_unref(T0, T).
@@ -1496,9 +1553,9 @@ ccl_type_of(neg(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.
 ccl_type_of(pos(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.   % `+z' is the complex itself (6.5.3.3/2; 0.194): <tgmath.h> types its argument by `__typeof__ (+(expr))'
 ccl_type_of(real_part(E), T) :- !, ccl_type_of(E, ET), ( ccl_is_complex(ET) -> ccl_complex_real(ET, T) ; ccl_is_arith(ET) -> T = ET ; T = unknown ).   % GNU's `__real__ z', `__imag__ z' (0.100)
 ccl_type_of(imag_part(E), T) :- !, ccl_type_of(E, ET), ( ccl_is_complex(ET) -> ccl_complex_real(ET, T) ; ccl_is_arith(ET) -> T = ET ; T = unknown ).
-ccl_type_of(neg(E), T) :- !, ccl_type_of(E, ET), ccl_promoted_or_unknown(ET, T).
-ccl_type_of(pos(E), T) :- !, ccl_type_of(E, ET), ccl_promoted_or_unknown(ET, T).
-ccl_type_of(bitnot(E), T) :- !, ccl_type_of(E, ET), ( ccl_is_complex(ET) -> T = ET ; ccl_promoted_or_unknown(ET, T) ).   % GNU's conjugate of a complex (1.6.196)
+ccl_type_of(neg(E), T) :- !, ccl_operand_type(E, ET), ccl_promoted_or_unknown(ET, T).
+ccl_type_of(pos(E), T) :- !, ccl_operand_type(E, ET), ccl_promoted_or_unknown(ET, T).
+ccl_type_of(bitnot(E), T) :- !, ccl_operand_type(E, ET), ( ccl_is_complex(ET) -> T = ET ; ccl_promoted_or_unknown(ET, T) ).   % GNU's conjugate of a complex (1.6.196)
 ccl_type_of(not(E), T) :- nb_current('$ccl_vecs', yes), ccl_type_of(E, ET), ET \== unknown, ccl_unref(ET, ET1), ccl_vector_parts(ET1, K, _, _), ( K == ext -> true ; ccl_lang(cpp) ), !, ccl_vector_mask(ET1, T).   % clang's ext vectors in C (1.6.196): `!v', `v && w' and `m ? v : w' lane by lane
 ccl_type_of(not(_), T) :- !, ccl_truth_type(T).
 ccl_type_of(preinc(E), T) :- !, ccl_type_of(E, T).
@@ -1524,6 +1581,7 @@ ccl_type_of(alignof_expr(_), T) :- !, ccl_size_type(T).
 ccl_type_of(cast(memptr(C, Q0, T), _), memptr(C, Q, T)) :- select(mname(_), Q0, Q), !.   % the member that a template's argument names is no part of the type (1.6.196, cpp_member_targ/2)
 ccl_type_of(cast(base([], [long, int]), E), T) :- E == long(0), !, T = base([], [long]).   % ccl_gnu_null/1's
 ccl_type_of(cast(T, _), T) :- !.
+ccl_type_of('$gtype'(T), T) :- !.   % _Generic's control by a type's name (1.6.286)
 ccl_type_of(move(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(compound_lit(T, _), T) :- !.
 ccl_type_of('$mv'(E), T) :- !, ccl_type_of(E, T).   % a member of one (1.6.214, ccl_itmp_member/3)
@@ -1533,7 +1591,7 @@ ccl_type_of('$init'(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(assign(_, L, _), T) :- !, ccl_type_of(L, T).
 ccl_type_of(comma(_, B), T) :- !, ccl_type_of(B, T0), ( ccl_lang(c), catch(ccl_resolve_type(T0, arr(_, _)), _, fail) -> ccl_decay(T0, T) ; T = T0 ).   % C's comma is no lvalue, so an array decays there (1.6.196; C17 6.3.2.1/3): `sizeof(i, a)' over `int a[3]' is 8, a pointer's; C++'s is the array's 12
 ccl_type_of(cond(C, A, B), T) :- nb_current('$ccl_vecs', yes), ccl_type_of(C, CT), CT \== unknown, ccl_unref(CT, CT1), ccl_vector_parts(CT1, K, _, _), ( K == ext -> true ; ccl_lang(cpp) ), !, ccl_type_of(call(id('__builtin_ccl_select'), [C, A, B]), T).
-ccl_type_of(cond(_, A, B), T) :- !, ccl_type_of(A, AT), ccl_type_of(B, BT), ( AT == BT, ccl_one_arith(AT) -> T = AT ; ccl_cond_type(A, B, AT, BT, T) ).
+ccl_type_of(cond(_, A, B), T) :- !, ( ccl_lang(c) -> ccl_operand_type(A, AT), ccl_operand_type(B, BT) ; ccl_type_of(A, AT), ccl_type_of(B, BT) ), ( AT == BT, ccl_one_arith(AT) -> T = AT ; ccl_cond_type(A, B, AT, BT, T) ).
 ccl_type_of(stmt_expr(block(Is)), T) :- !,            % its declarations are in scope for its last expression
     ccl_scope_push, ccl_note_items(Is),
     ( append(_, [expr(_, E)], Is) -> ccl_type_of(E, T) ; T = base([], [void]) ),
@@ -1541,7 +1599,7 @@ ccl_type_of(stmt_expr(block(Is)), T) :- !,            % its declarations are in 
 ccl_type_of(bin(Op, A, B), T) :- nb_current('$ccl_vecs', yes), memberchk(Op, ['&&', '||']), ( ccl_type_of(A, VT0), VT0 \== unknown, ccl_vector_type(VT0) -> VT = VT0 ; ccl_type_of(B, VT), VT \== unknown, ccl_vector_type(VT) ), ccl_vector_parts(VT, VK, _, _), ( VK == ext -> true ; ccl_lang(cpp) ), !, ccl_vector_mask(VT, T).
 ccl_type_of(bin(Op, _, _), T) :- memberchk(Op, ['&&', '||']), !, ccl_truth_type(T).   % its operands' types say nothing of it (1.6.196)
 ccl_type_of(bin(Op, A, B), T) :- !,
-    ccl_type_of(A, AT), ccl_type_of(B, BT),
+    ccl_operand_type(A, AT), ccl_operand_type(B, BT),
     (   AT == BT, ccl_one_arith(AT), \+ memberchk(Op, ['<', '>', '<=', '>=', '==', '!=', '<=>']) -> T = AT
     ;   Op == '<=>', ccl_lang(cpp) -> T = unknown   % <compare>'s category, which the desugaring makes ([expr.spaceship]/7; 0.186): two doubles were a double, and `auto p = 1.0 <=> 2.0;' a double the ordering was converted to
     ;   memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ( ccl_vector_type(AT) -> VT = AT ; ccl_vector_type(BT) -> VT = BT ) -> ccl_vector_mask(VT, T)   % a vector comparison: the mask vector (0.162)
@@ -1560,6 +1618,11 @@ ccl_type_of(_, unknown).
 %% and of an operator come to for an int beside an int, answered before them. The type of a chain is asked at each of its levels
 %% by the check and by the lowering, so a chain of 40 conditionals asked 4,760 types, each through all the roads
 ccl_one_arith(base([], S)) :- memberchk(S, [[int], [long], [double], [unsigned, long], [unsigned]]).
+%% A BIT-FIELD AS AN OPERAND IS OF THE TYPE THAT ITS WIDTH PROMOTES IT TO (1.6.286; C17 6.3.1.1/2, [conv.prom]/5; ir_bf_promote/7 has its value): `sizeof(+s.b)' of an
+%% `unsigned long b : 5' was 8 where clang gives 4, and `_Generic(s.u - 1, int: 1, unsigned: 2)' of an `unsigned u : 3' chose the unsigned int's, with no word. Through
+%% parentheses, a comma, an assignment and a step before it, as clang's getSourceBitField goes
+ccl_operand_type(E, T) :- ccl_type_of(E, T0), ( compound(E), ccl_bf_source(E, P), T0 \== unknown, catch(( cpp_bitfield_width(P, W), integer(W), W =< 32, ccl_resolve_type(T0, R), ccl_is_integer(R), \+ ir_bitint_type(R), \+ ir_scoped_enum_type(R) ), _, fail) -> ( W =:= 32, \+ ir_signed(R) -> T = base([], [unsigned, int]) ; T = base([], [int]) ) ; T = T0 ).
+ccl_bf_source(E, P) :- compound(E), ( ( E = member(_, _) ; E = arrow(_, _) ) -> P = E ; ( E = paren(A) ; E = comma(_, A) ; E = assign(_, A, _) ; E = preinc(A) ; E = predec(A) ) -> ccl_bf_source(A, P) ).
 %% a conditional's type by its arms' types
 ccl_cond_type(A, B, AT0, BT0, T) :- ccl_lang(cpp), ccl_cond_cv(A, B, AT0, BT0, T), !.
 ccl_cond_type(A, B, AT0, BT0, T) :- ccl_cond_decay(AT0, BT0, AT, BT),
@@ -1641,6 +1704,7 @@ ccl_big_type(A, T) :-
     ;   T = base([], [unsigned, '__int128']) ).
 ccl_big_fits(A, Lo, Hi) :- ccl_big_bound(Lo, L), ccl_big_bound(Hi, H), ccl_w_cmp(big(A), L, O1), O1 \== (<), ccl_w_cmp(big(A), H, O2), O2 \== (>).
 ccl_big_bound(B, V) :- ( integer(B) -> V = B ; V = big(B) ).
+ccl_wb_width(big(A), W) :- !, ccl_wide(big(A), w(_, M)), ccl_mag_bits_be(M, Bits), length(Bits, W).   % a literal past 64 bits (1.6.286): `0xfffffffffffffffffuwb' stopped the compiler with an error of its own
 ccl_wb_width(N, W) :- ( N =:= 0 -> W = 1 ; W is msb(N) + 1 ).
 ccl_float_builtin_type('__builtin_inf', base([], [double])).      ccl_float_builtin_type('__builtin_huge_val', base([], [double])).
 ccl_float_builtin_type('__builtin_inff', base([], [float])).      ccl_float_builtin_type('__builtin_huge_valf', base([], [float])).
@@ -1785,6 +1849,9 @@ ccl_canon_specs([S|Ss], [K|Ks]) :- ( S =.. [F, anon, Ms], is_list(Ms), memberchk
 %% and an enumeration with the integer type its values have -- its fixed one (C23), else `unsigned int' where none is negative and `int'
 %% where one is, as clang and GCC choose (6.7.2.2/4) -- never with another enumeration. The reader refused the builtin as a syntax
 %% error (0.257's limits); C++ has none, and clang++ refuses it
+%% ... an enumeration of no name with no other enumeration too, and with its integer type (1.6.286): `__builtin_types_compatible_p(enum { A }, unsigned)' was 0
+ccl_types_compat(T1, T2, V) :- catch(( ccl_resolve_type(T1, base(_, [enum(N1, Es1)])), ccl_resolve_type(T2, base(_, [S2])) ), _, fail), N1 == anon, is_list(Es1), \+ ( compound(S2), functor(S2, enum, _) ), ccl_enum_underlying(Es1, U), !, ccl_types_compat(U, T2, V).
+ccl_types_compat(T1, T2, V) :- catch(( ccl_resolve_type(T2, base(_, [enum(N2, Es2)])), ccl_resolve_type(T1, base(_, [S1])) ), _, fail), N2 == anon, is_list(Es2), \+ ( compound(S1), functor(S1, enum, _) ), ccl_enum_underlying(Es2, U), !, ccl_types_compat(T1, U, V).
 ccl_types_compat(T1, T2, V) :- ( ccl_compat_canon(T1, K1), ccl_compat_canon(T2, K2), ccl_canon_compat(K1, K2) -> V = 1 ; V = 0 ).
 ccl_compat_canon(T, K) :- ccl_resolve_type(T, R), ccl_strip_quals(R, R1), ccl_type_canon(R1, K).
 ccl_canon_compat(K, K) :- !.
@@ -1820,7 +1887,7 @@ ccl_sizeof_value(T, V) :- once(ccl_size_of(T, V)).
 ccl_open_bound(T) :- ccl_lang(cpp), catch(once(ccl_resolve_type(T, arr(B, E))), _, fail), ( B \== none, \+ ccl_const_eval(B, _) -> true ; ccl_open_bound(E) ).
 ccl_size_align(ptr(Q, _), 8, A) :- memberchk(packed, Q), !, ccl_q_align(Q, 1, A).   % GCC's `packed' on a member (0.203): its alignment one, or what its own `aligned' says
 ccl_size_align(ptr(Q, _), 8, A) :- memberchk(taligned(E), Q), ccl_const_eval(E, A0), !, ccl_q_align(Q, A0, A).   % a TYPEDEF's own (0.203): the type's alignment, lower or higher, which an object's own may raise
-ccl_size_align(ptr(Q, _), 8, A) :- memberchk(aligned(E), Q), ccl_const_eval(E, A0), !, A is max(8, A0).   % ... and GCC's `aligned' on a pointer variable or member, `_Alignas' on a pointer object (0.203)
+ccl_size_align(ptr(Q, _), 8, A) :- memberchk(aligned(_), Q), ccl_q_align(Q, 8, A), !.   % ... and GCC's `aligned' on a pointer variable or member, `_Alignas' on a pointer object (0.203)
 ccl_size_align(ptr(_, _), 8, 8) :- !.
 ccl_size_align(block(_, _), 8, 8) :- !.
 ccl_size_align(fn(_, _, _), 8, 8) :- !.
@@ -1835,7 +1902,7 @@ ccl_size_align(base(Q, S), N, A) :- memberchk('_Atomic', Q), !, ccl_delete_one(Q
     ( N > 0, N =< 16, N /\ (N - 1) =:= 0 -> A is max(A0, N) ; A = A0 ).
 ccl_size_align(base(Q, S), N, A) :- memberchk(packed, Q), !, ccl_size_align(base([], S), N, _), ccl_q_align(Q, 1, A).   % a PACKED MEMBER (GCC's, 0.203): its own size, aligned at one or at what its `aligned' says
 ccl_size_align(base(Q, S), N, A) :- memberchk(taligned(E), Q), ccl_const_eval(E, A0), !, ccl_size_align(base([], S), N, _), ccl_q_align(Q, A0, A).   % a TYPEDEF's own (0.203): its size unchanged, as clang has it
-ccl_size_align(base(Q, S), N, A) :- memberchk(aligned(E), Q), ccl_const_eval(E, A0), !, ccl_size_align(base([], S), N, A1), A is max(A0, A1).   % `_Alignas(E)' on a member or an object ([dcl.align]; 0.99): never below the natural alignment -- and THE SIZE UNCHANGED (0.112): an alignment specifier moves where an object or a member lies, never how big it is; rounded, `_Alignas(16) int x' had `sizeof x' 16, the member after it lay 16 bytes on, and on an array, whose element carries the qualifier, every element counted at the alignment: `alignas(S) unsigned char buf[sizeof(S)]' was 192 bytes to sizeof for 24, and a loop over it wrote past the stack slot
+ccl_size_align(base(Q, S), N, A) :- memberchk(aligned(_), Q), ccl_q_align(Q, 1, A0), !, ccl_size_align(base([], S), N, A1), A is max(A0, A1).   % `_Alignas(E)' on a member or an object ([dcl.align]; 0.99): never below the natural alignment -- and THE SIZE UNCHANGED (0.112): an alignment specifier moves where an object or a member lies, never how big it is; rounded, `_Alignas(16) int x' had `sizeof x' 16, the member after it lay 16 bytes on, and on an array, whose element carries the qualifier, every element counted at the alignment: `alignas(S) unsigned char buf[sizeof(S)]' was 192 bytes to sizeof for 24, and a loop over it wrote past the stack slot
 ccl_size_align(base(_, S), N, A) :- memberchk(bitint(E), S), !, ccl_bitint_width(E, W),     % _BitInt(N): the smallest integer type that holds it up to 64 bits; past that, whole eightbytes aligned 8 (the psABI), or on arm64 quadwords aligned 16 (AAPCS64, ccl_bitint_quads/0)
     (   W =< 8 -> N = 1 ; W =< 16 -> N = 2 ; W =< 32 -> N = 4 ; W =< 64 -> N = 8
     ;   ccl_bitint_quads -> N is ((W + 127) // 128) * 16
@@ -1854,7 +1921,7 @@ ccl_size_align(base(_, [enum(_, _)]), 4, 4) :- !.
 ccl_size_align(base(_, [enum_class(_, _)]), 4, 4) :- !.
 ccl_size_align(ref(_, _), 8, 8) :- !.                                            % C++: a reference is a pointer in memory
 ccl_size_align(rref(_, _), 8, 8) :- !.
-ccl_q_align(Q, Min, A) :- ( memberchk(aligned(E), Q), ccl_const_eval(E, A0) -> A is max(Min, A0) ; A = Min ).
+ccl_q_align(Q, Min, A) :- findall(V, ( member(aligned(E), Q), once(ccl_const_eval(E, V)) ), Vs), max_list([Min|Vs], A).   % the strictest of several (1.6.286; C17 6.7.5/6, [dcl.align]/4): `_Alignas(int) _Alignas(8) char c;' was aligned at 4, with no word
 %% a tag's size and alignment: the members' own, the empty class's byte, and `alignas' where the class
 %% states one ([dcl.align]: never smaller than the natural alignment, and the size rounds up to it)
 ccl_tag_size(Ms, N0, A0, N, A) :- ccl_class_size(Ms, N0, N1), ccl_align_as(Ms, A0, A), ccl_round_up(N1, A, N).
@@ -1888,6 +1955,25 @@ ccl_offset_walk([i(I)|Ss], T, Acc, Off) :- ccl_resolve_type(T, arr(_, E)), ccl_c
 %% is looked up in it -- `C5 : C4' over `C4 : virtual C3' and `C3 : C2' names C2 in the tables of C5
 ccl_offset_walk([m(N)|Ss], T, Acc, Off) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), is_list(Ms), memberchk(virtual_base_of(_), Ms), memberchk(vbase_ref('$base', VT, _), Ms), ccl_resolve_type(VT, VR), VR = base(_, [struct(V, _)]), atom(V), atom_concat(V, '.nv', VN),
     ( catch(ccl_tag(VN, _), _, fail) -> P = base([], [struct(VN, none)]) ; P = VR ), ( N == '$base' -> Ss1 = Ss ; Ss1 = [m(N)|Ss] ), !, ccl_offset_walk(Ss1, P, Acc, Off).
+%% A POINTER MADE OF A CONSTANT IS ONE, AND ITS ARITHMETIC IS THE POINTEE'S (1.6.286; C17 6.5.6/8, /9; clang's evaluator of an lvalue with no base): `(int *)8 + 1' was 9 and `(int *)8 - (int *)0'
+%% 8, each with no word, and the hand-written offsetof, `(long)&((struct s *)0)->b[2]', no constant in an enumerator, an assertion, a case and a static initializer. ccl_null_ptr(E, V) is the address
+%% of a pointer whose base is an integer constant, ccl_null_place(L, V, T) of the place L of the type T
+ccl_ptr_shaped(E) :- compound(E), ( E = addr(_) ; E = paren(X), ccl_ptr_shaped(X) ; E = cast(T, _), nonvar(T), ( T = ptr(_, _) -> true ; T = base(_, [typedef(N)]), atom(N), catch(ccl_resolve_type(T, ptr(_, _)), _, fail) ) ; E = bin(Op, A, B), memberchk(Op, ['+', '-']), ( ccl_ptr_shaped(A) -> true ; ccl_ptr_shaped(B) ) ; E = arrow(_, _) ; E = index(X, _), ccl_ptr_shaped(X) ; E = member(X, _), ccl_place_shaped(X) ), !.
+ccl_place_shaped(E) :- compound(E), ( E = deref(_) ; E = arrow(_, _) ; E = member(X, _), ccl_place_shaped(X) ; E = index(X, _), ( ccl_ptr_shaped(X) -> true ; ccl_place_shaped(X) ) ), !.
+ccl_null_ptr(paren(E), V) :- !, ccl_null_ptr(E, V).
+ccl_null_ptr(cast(T, E), V) :- !, catch(ccl_resolve_type(T, ptr(_, _)), _, fail), ( ccl_ptr_shaped(E) -> ccl_null_ptr(E, V) ; ccl_const_eval(E, V), integer(V) ).
+ccl_null_ptr(addr(L), V) :- !, ccl_lang(c), ccl_null_place(L, V, _).
+ccl_null_ptr(bin(Op, A, K), V) :- memberchk(Op, ['+', '-']), ccl_ptr_shaped(A), !, \+ ccl_ptr_shaped(K), ccl_null_ptr(A, V0), ccl_const_eval(K, N), integer(N), ccl_null_step(A, Z), ( Op == '+' -> V is V0 + N * Z ; V is V0 - N * Z ).
+ccl_null_ptr(bin('+', K, A), V) :- ccl_ptr_shaped(A), !, \+ ccl_ptr_shaped(K), ccl_null_ptr(bin('+', A, K), V).
+ccl_null_ptr(L, V) :- ccl_lang(c), ccl_null_place(L, V, T), ccl_resolve_type(T, arr(_, _)).
+ccl_null_step(A, Z) :- once(ccl_type_of(A, T0)), T0 \== unknown, ccl_resolve_type(T0, T), ( T = ptr(_, X) ; T = arr(_, X) ), !, ( catch(ccl_resolve_type(X, base(_, [void])), _, fail) -> Z = 1 ; ccl_size_of(X, Z) ).
+ccl_null_place(paren(L), V, T) :- !, ccl_null_place(L, V, T).
+ccl_null_place(deref(E), V, T) :- !, ccl_null_ptr(E, V), once(ccl_type_of(E, T0)), ccl_resolve_type(T0, T1), ( T1 = ptr(_, T) ; T1 = arr(_, T) ), !.
+ccl_null_place(arrow(E, F), V, T) :- !, ccl_null_place(deref(E), V0, T0), ccl_resolve_type(T0, R), ccl_offset_member_of(R, F, T, O), V is V0 + O.
+ccl_null_place(member(L, F), V, T) :- !, ccl_null_place(L, V0, T0), ccl_resolve_type(T0, R), ccl_offset_member_of(R, F, T, O), V is V0 + O.
+ccl_null_place(index(E, I), V, T) :- ccl_const_eval(I, N), integer(N), ( ccl_null_place(E, V0, T0), ccl_resolve_type(T0, arr(_, T)) -> true ; ccl_null_place(deref(E), V0, T) ), ccl_size_of(T, Z), V is V0 + N * Z.
+ccl_null_arith('-', A, B, V) :- ccl_ptr_shaped(A), ccl_ptr_shaped(B), !, ccl_null_ptr(A, X), ccl_null_ptr(B, Y), ccl_null_step(A, Z), Z > 0, V is (X - Y) // Z.
+ccl_null_arith(Op, A, B, V) :- ccl_null_ptr(bin(Op, A, B), V).
 %% a member of an anonymous struct or union is the holder's own, at the anonymous member's offset plus its own
 ccl_offset_member_of(R, N, MT, MO) :- ccl_members_of(R, Ms), ( R = base(_, [union(_, _)]) -> findall(lay(M, T, 0, none), member(member(T, M, _), Ms), Lays) ; ( ccl_members_of_(R, Ms0) -> true ; Ms0 = Ms ), ccl_members_layout(Ms0, Lays, _, _) ),   % the layout over the members AS THE TAG HOLDS THEM, its markers in (0.199: an empty base's place moves a member)
     ( memberchk(lay(N, MT, MO, _), Lays) -> true

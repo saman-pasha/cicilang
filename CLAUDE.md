@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.285 the versions are: the module 1.6.285 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 406 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 433 (`ccl_lowering_version/1`,
+At 1.6.286 the versions are: the module 1.6.286 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 407 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 434 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -450,6 +450,8 @@ module/gen-cpuexts.sh       writes library/ccl_cpuexts.pl: each aarch64 CPU's ar
 module/gen-predeforder.pl   writes library/ccl_predeforder.pl: the order of clang's predefined macros in its <built-in> buffer,
                             one order a machine that holds the sets of clang's -E -dD under 11,186 targets, levels and flags
                             (1.6.179), aarch64's again under -rtlib=compiler-rt (1.6.183)
+module/gen-hasbi.pl         writes library/ccl_hasbi.pl: the names for which clang's `__has_builtin' is 1 and its keywords, by the
+                            language, its level, its mode and the machine, from clang's own answers (1.6.286)
 module/gen-tbuiltins.pl     writes library/ccl_ia32.pl, ccl_ia32x.pl and ccl_neon.pl: the LLVM IR that clang writes for
                             each builtin of x86-64 and of aarch64, for every value of its constant arguments (1.6.214)
 module/gen-flags.pl         writes library/ccl_flags.pl: the names of clang's driver's flags and their forms, from its
@@ -535,6 +537,8 @@ library/ccl_cpuexts.pl      clang 23's extensions after -mcpu=CPU+, generated (1
 library/ccl_predeforder.pl  clang 23's predefined macros in the order of its <built-in> buffer, generated (1.6.179):
                             ccl_predef_rank(Arch, Name, Rank) and ccl_predef_blank(Arch, Rank), loaded at a #define of a
                             predefined name and at a note of one
+library/ccl_hasbi.pl        clang 23's builtins' names and its keywords, generated (1.6.286): ccl_hb(Name, Lang, Min, Gnu, Arch)
+                            and ccl_kwd/5, loaded at the program's first `__has_builtin' or `__is_identifier'
 library/ccl_flags.pl        clang 23's flags, generated (1.6.214): ccl_clang_flag(Name, Forms) and
                             ccl_flag_not_for(Name, Systems), loaded at a run's first flag that the driver's own table
                             names not

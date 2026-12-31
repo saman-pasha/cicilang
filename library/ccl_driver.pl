@@ -3429,7 +3429,7 @@ dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a ca
 %% a template that names itself without end (1.6.285, cpp_deep_fix/0): clang's fatal error, after which the file has no word more
 dr_diag(F, not_lowered(template_depth(N, Is)), where(_, line(L))) :- !, dr_fatal(F, L, ['recursive template instantiation exceeded maximum depth of ', N]), dr_bt_items(Is), dr_note_line(F, L, ['use -ftemplate-depth=N to increase recursive template instantiation depth']), nb_setval('$dr_fatal_said', yes).
 %% a record that is declared only where its definition is wanted, with clang's note of the declaration (1.6.196, ir_inc_node/2)
-dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), ( ccl_lang(cpp) -> KT = Tag, Ks = [K, struct, class, union], atomic_list_concat(Tgs, '::', Tag), last(Tgs, Tag1) ; Tag1 = Tag, atomic_list_concat([K, ' ', Tag], KT), Ks = [K] ),
+dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), ( ccl_lang(cpp) -> KT = Tag, Ks = [K, struct, class, union], atomic_list_concat(Tgs, '::', Tag), last(Tgs, Tag1) ; ( ir_src_name(Tag, Tag1) -> true ; Tag1 = Tag ), atomic_list_concat([K, ' ', Tag1], KT), Ks = [K] ),
     ( U = result(Fn), catch(dr_fn_decl_line(F, Fn, FL), _, fail) -> dr_note_line(F, FL, ['\'', Fn, '\' declared here']) ; true ),
     ( atom(A), sub_atom(A, _, 1, 0, ']') -> true ; dr_spec_decl(A, SL) -> dr_note_line(F, SL, ['forward declaration of \'', A, '\'']) ; member(K1, Ks), ( \+ ccl_lang(cpp), dr_tok_file(F, TsF), catch(dr_tag_seen(TsF, K1, Tag1, L, TL), _, fail) -> true ; catch(dr_tag_line(F, K1, Tag1, TL), _, fail) ) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
 dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
@@ -4453,7 +4453,7 @@ dr_scan_upto(Up, W) :- arg(3, W, L), integer(L), L =< Up.
 %% words by line. The read's pick keeps no word (a store may serve it), so the file's tokens are read here, each association's type
 %% by the reader's grammar (ccl_type_name//2). It said none
 dr_generic_warns(F, GWs) :- \+ ccl_lang(cpp), dr_tok_file(F, Ts), findall(w(generic_unreach(S), none, L), dr_generic_qual(Ts, L, S), GWs).
-dr_generic_qual(Ts, L, S) :- append(_, [tok(id, '_Generic', _), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], In, _, _), dr_macro_args(In, 0, [], [_|Assocs]),
+dr_generic_qual(Ts, L, S) :- append(_, [tok(id, '_Generic', _), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], In, _, _), dr_macro_args(In, 0, [], [Ct|Assocs]), \+ catch(( phrase(ccl_type_name([], CT), Ct), ccl_typeof_type(CT) ), _, fail),   % ... a type's name is no lvalue (1.6.286)
     member(A, Assocs), once(append(TT, [tok(p, ':', _)|_], A)), TT = [tok(_, _, L)|_], \+ TT = [tok(kw, default, _)], dr_top_qual(TT),
     catch(( phrase(ccl_type_name([], T), TT), ir_type_aka(T, S) ), _, fail).
 dr_top_qual(TT) :- ( append(_, [tok(p, '*', _)|After], TT), \+ memberchk(tok(p, '*', _), After) -> true ; After = TT ), member(tok(kw, Q, _), After), memberchk(Q, [const, volatile, restrict]), !.
@@ -6015,7 +6015,7 @@ dr_warn_note(ppw(_, _, notes(Nts)), F, L) :- !, forall(member(t(NF, NL, NT), Nts
 dr_warn_note(abs_unsigned(_, F0), F, L) :- !, dr_note_line(F, L, ['remove the call to \'', F0, '\' since unsigned values cannot be negative']).   % 1.6.123
 dr_warn_note(W, F, L) :- ( W = abs_small(_, _, _, Note) ; W = abs_kind(_, _, _, Note) ), !, dr_abs_note(Note, F, L).
 dr_warn_note(sizeof_ptr_said(_, Nm, Note), F, _) :- !, dr_decl_note(Note, F, ['pointer \'', Nm, '\' declared here']).
-dr_warn_note(sizeof_arr_said(_, _, RTx, _, Nm, Note), F, L) :- !, dr_decl_note(Note, F, ['array \'', Nm, '\' declared here']), dr_note_line(F, L, ['place parentheses around the \'', RTx, '\' expression to silence this warning']).
+dr_warn_note(sizeof_arr_said(_, _, RTx, _, Nm, Note), F, L) :- !, dr_decl_note(Note, F, ['array \'', Nm, '\' declared here']), dr_note_line(F, L, ['place parentheses around the \'', RTx, '\' expression to silence this warning']), dr_mnote_say.
 dr_warn_note(lnot(_, K, _), F, L) :- !, dr_note_line(F, L, ['add parentheses after the \'!\' to evaluate the ', K, ' first']), dr_mnote_say, dr_note_line(F, L, ['add parentheses around left hand side expression to silence this warning']), dr_mnote_say.   % each note with its macro's, where a macro wrote the `!' (1.6.167)
 dr_warn_note(sizeof_arr(_, _, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, _), _, fail) -> dr_note_line(PF, PL, ['declared here']) ; true ).
