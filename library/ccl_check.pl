@@ -1656,6 +1656,8 @@ ck_null(cast(ptr(_, base(_, [void])), int(0))).                                 
 ck_null(int(0)).
 ck_null(cast(_, E)) :- ck_null(E).
 ck_null(nullptr).                                                                % C++
+ck_null(comma(_, X)) :- ck_null(X).   % ... after a comma, and a call's of the null pointer's type (1.6.284): `int *p = t;' over `operator decltype(nullptr)()' was `plain pointer not consumed'
+ck_null(call(F, _)) :- ccl_lang(cpp), F = id(N), atom(N), catch(ccl_declared(N, fn(R, _, _)), _, fail), ccl_nullptr_type(R).
 ck_null(long(0)).
 ck_null(uint(0)).
 ck_null(ulong(0)).

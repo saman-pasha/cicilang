@@ -1532,7 +1532,7 @@ cpp_ctor_body(L, C, B, Defaults, memberwise(S, Kind), block([]), Out) :- !,     
         cpp_memberwise_making(cpp_ctor_body(L, C, B, Defaults, Inits, block([]), Out)) ).   % its parts asked nothing: a defaulted copy whose part does not copy is deleted, no error (0.257)
 cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [id(this)|DArgs1]))|Body1])) :-
     cpp_norm_inits(Inits0, Inits), member(init(N, DRaw), Inits), atom(N), cpp_own_name(C, N), \+ cpp_init_base_path(C, Inits0, N), \+ ( catch(cpp_class_l(C, cls(_, OwnMs, _, _, _)), _, fail), is_list(OwnMs), memberchk(member(_, N, _), OwnMs) ), !, ( cpp_il_marked(DRaw, DVs) -> ( cpp_il_items(C, DVs, Its, _) -> DArgs = [init(Its)] ; DArgs = DVs ) ; DArgs = DRaw ),   % A DELEGATING CONSTRUCTOR (C++11): the other constructor over this, and nothing else initialized -- pair's piecewise constructor delegates to its private one with the index sequences
-    ( cpp_ctor(C, DArgs, DName) -> true ; length(DArgs, K), cpp_refuse(L, no_constructor(C, K)) ), cpp_fill_defaults(DName, DArgs, DArgs0), cpp_ref_args_of(DName, DArgs0, DArgs1),
+    ( cpp_ctor(C, DArgs, DName) -> true ; length(DArgs, K), cpp_refuse(L, no_constructor(C, K)) ), ( nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ '$cpp_deleg'(C, L, DName) -> assertz('$cpp_deleg'(C, L, DName)) ; true ), cpp_fill_defaults(DName, DArgs, DArgs0), cpp_ref_args_of(DName, DArgs0, DArgs1),
     ( cpp_dtor(C, Dt) -> Body1 = [eh_cleanup(L, block([expr(L, call(id(Dt), [id(this)]))]))|Body] ; Body1 = Body ).   % ... ITS BODY THAT THROWS DESTROYS THE OBJECT its target completed ([except.ctor]/4; 0.201): the class's destructor, by a cleanup only the unwinding runs
 cpp_ctor_body(L, C, B, DefaultsU, Inits00, block(Body), block(['$inits'(PreX)|Body])) :- cpp_union_dflts(C, Inits00, DefaultsU, Defaults0), cpp_dflt_unhide(Defaults0, C, Defaults1), cpp_own_braces_in(C, Inits00, Defaults1, Inits0, Defaults),   % a default member initializer names no parameter (1.6.196)
       % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
@@ -1552,6 +1552,23 @@ cpp_ctor_body(L, C, B, DefaultsU, Inits00, block(Body), block(['$inits'(PreX)|Bo
     (   '$cpp_union'(C) -> cpp_union_inits(Data0, Inits, Defaults, Data), cpp_member_inits(Data, Inits, Defaults, L, Pre2, [])
     ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, PEnd) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% a member's braces around a value of its own aggregate class (1.6.196, cpp_own_braces/3)
+%% CONSTRUCTORS THAT DELEGATE TO ONE ANOTHER IN A CYCLE ([class.base.init]/6; 1.6.284; clang's CheckDelegatingCtorCycles, an error by its default, said at the unit's end): `A() : A(1) {} A(int) : A() {}' was taken with no
+%% word. '$cpp_deleg'(Class, Line, Target) is noted where each is made, and the functions of the units give their names
+cpp_deleg_units(Us, Us) :- \+ '$cpp_deleg'(_, _, _), !.
+cpp_deleg_units(Us0, Us) :- findall(L-n(N, L, D, C), ( member(unit(Is), Us0), member(function(L, _, _, N, _, _, block([expr(_, call(id(D), [id(this)|_]))|_])), Is), '$cpp_deleg'(C, L, D) ), Ns0), keysort(Ns0, Ns1), findall(X, member(_-X, Ns1), Ns), cpp_deleg_all(Ns, Ns, [], [], Es),
+    ( Es == [] -> Us = Us0 ; cpp_deleg_said(Es, Rs), append(Us1, [unit(Js0)], Us0), append(Js0, Rs, Js), append(Us1, [unit(Js)], Us) ), !.
+cpp_deleg_units(Us, Us).
+cpp_deleg_all([], _, _, _, []).
+cpp_deleg_all([n(N, _, _, _)|Ns], All, V0, I0, Es) :- cpp_deleg_walk(N, All, V0, I0, [], V, I, E1), cpp_deleg_all(Ns, All, V, I, Es1), append(E1, Es1, Es).
+cpp_deleg_walk(N, All, V0, I0, Cur, V, I, Es) :- memberchk(n(N, L, D, C), All), Cur1 = [N|Cur],
+    (   ( \+ memberchk(n(D, _, _, _), All) ; memberchk(D, V0) ) -> append(Cur1, V0, V), I = I0, Es = []
+    ;   ( memberchk(D, Cur1) ; memberchk(D, I0) ) -> append(Cur1, I0, I), V = V0, ( memberchk(D, I0) -> Es = [] ; D == N -> Es = [e(C, L, [])] ; memberchk(n(D, L1, _, _), All), cpp_deleg_chain(D, N, All, Cs), Es = [e(C, L, [n(L1, ['it delegates to'])|Cs])] )
+    ;   cpp_deleg_walk(D, All, V0, I0, Cur1, V, I, Es) ).
+cpp_deleg_chain(X, N, _, []) :- X == N, !.
+cpp_deleg_chain(X, N, All, [n(L, ['which delegates to'])|Cs]) :- memberchk(n(X, _, D, _), All), memberchk(n(D, L, _, _), All), cpp_deleg_chain(D, N, All, Cs).
+cpp_deleg_said([], []).
+cpp_deleg_said([e(C, L, Ns)|Es], Rs) :- cpp_class_bare(C, B), W0 = fault(['constructor for \'', B, '\' creates a delegation cycle [-Wdelegating-ctor-cycles]']), ( Ns == [] -> W = W0 ; W = with_notes(W0, Ns) ),
+    ( cpp_rc_on -> nb_setval('$ir_fail_note', none), cpp_rc_err(error(not_lowered(W), where(file, line(L))), [], K), Rs = ['$refused'(L, K)|Rs1] ; cpp_refuse(L, W) ), cpp_deleg_said(Es, Rs1).
 cpp_own_braces_in(C, Is0, Ds0, Is, Ds) :- cpp_class_l(C, cls(_, Data, _, _, _)), cpp_own_inits(Is0, Data, Is), cpp_own_defaults(Ds0, Data, Ds).
 cpp_own_inits([I0|Is0], Data, [I|Is]) :- !, ( I0 = init(N, [B]), member(member(T, N, _), Data), cpp_own_braces(T, B, E) -> I = init(N, [E]) ; I = I0 ), cpp_own_inits(Is0, Data, Is).
 cpp_own_inits(Is, _, Is).

@@ -6806,8 +6806,23 @@ dr_ign_w(W, L, w(tokw(M, ' [-Wmissing-declarations]'), none, L)) :- ( ccl_lang(c
 dr_anon_records(F, Ws) :- ccl_lang(cpp), dr_tok_file(F, Ts), dr_an_scan(Ts, none, [file], Ws1), dr_literal_ops(F, Ts, Ws2), dr_cleanup_args(Ts, Ws3), dr_by_line(Ws1, Ws2, Ws4), dr_by_line(Ws4, Ws3, Ws), Ws \== [].
 %% ... A LITERAL OPERATOR'S SUFFIX AFTER A SPACE, `operator"" _km' (1.6.218; CWG 2521, clang's warn_deprecated_literal_operator_id, on by default), a declaration's, a call's
 %% and a using's: the tokens keep no space, so the source's line is asked. It said nothing
-dr_literal_ops(F, Ts, Ws) :- findall(w(tokw(M, ' [-Wdeprecated-literal-operator]'), none, L), ( append(Pre, [tok(kw, operator, _), tok(str, [], L0), tok(id, N, L)|_], Ts), integer(L), findall(x, append(_, [tok(str, [], L), tok(id, N, L)|_], Pre), Js), length(Js, J), dr_op_spaced(F, L0, L, N, J),
-    atomic_list_concat(['identifier \'', N, '\' preceded by whitespace in a literal operator declaration is deprecated'], M) ), Ws).
+dr_literal_ops(F, Ts, Ws) :- findall(W, dr_literal_op(F, Ts, W), Ws).
+dr_literal_op(F, Ts, W) :- append(Pre, [tok(kw, operator, LO), tok(str, [], L0), tok(id, N, L)|_], Ts), integer(L),
+    (   sub_atom(N, 0, 1, _, '_'), findall(x, append(_, [tok(str, [], L), tok(id, N, L)|_], Pre), Js), length(Js, J), dr_op_spaced(F, L0, L, N, J),
+    atomic_list_concat(['identifier \'', N, '\' preceded by whitespace in a literal operator declaration is deprecated'], M), W = w(tokw(M, ' [-Wdeprecated-literal-operator]'), none, L)
+    %% ... a suffix that the standard keeps ([usrlit.suffix]/1; 1.6.284), where the operator is declared
+    ;   reverse(Pre, Rs), Rs = [P|_], dr_literal_decl(P), ( sub_atom(N, 0, 1, _, '_') -> once(sub_atom(N, _, 2, _, '__')), K = 'containing \'__\'' ; K = 'not starting with \'_\'' ),
+        ( dr_suffix_valid(N) -> E = '' ; E = '; no literal will invoke this operator' ), atomic_list_concat(['user-defined literal suffixes ', K, ' are reserved', E], M1), W = w(tokw(M1, ' [-Wuser-defined-literals]'), none, LO)
+    %% ... and GNU's template of a character type and a pack of it
+    ;   reverse(Pre, Rs1), dr_literal_gnu(Rs1, L2), W = w(tokw('string literal operator templates are a GNU extension', ' [-Wgnu-string-literal-operator-template]'), none, L2) ).
+dr_literal_decl(tok(id, _, _)).
+dr_literal_decl(tok(kw, K, _)) :- \+ memberchk(K, [return, case, else, do, throw, co_return, co_yield, co_await, new, delete, sizeof, noexcept, using]).
+dr_literal_decl(tok(p, P, _)) :- memberchk(P, ['*', '&', '&&', '>', '>>', ']']).
+dr_suffix_valid(N) :- sub_atom(N, 0, 1, _, '_'), !, \+ sub_atom(N, 0, 2, _, '__').
+dr_suffix_valid(sv).
+dr_suffix_valid(N) :- ccl_std_at_least(14), memberchk(N, [h, min, s, ms, us, ns, il, i, if]).
+dr_suffix_valid(N) :- ccl_std_at_least(20), memberchk(N, [d, y]).
+dr_literal_gnu([T|Ts], L) :- ( T = tok(p, P, _), memberchk(P, [';', '{', '}']) -> fail ; T = tok(p, '...', _), Ts = [tok(id, N, L), tok(p, ',', _), tok(id, N, _), tok(kw, K, _), tok(p, '<', _), tok(kw, template, _)|_], memberchk(K, [class, typename]) -> true ; dr_literal_gnu(Ts, L) ).
 %% ... and a cleanup attribute's function that is no plain name, `cleanup(S::bye)', which GCC takes not (1.6.218; clang's warn_cleanup_ext)
 dr_cleanup_args(Ts, Ws) :- findall(w(tokw('GCC does not allow the \'cleanup\' attribute argument to be anything other than a simple identifier', ' [-Wgcc-compat]'), none, L), ( append(Pre, [tok(id, A, _), tok(p, '(', _), tok(_, X, L), T|_], Ts), memberchk(A, [cleanup, '__cleanup__']),
     last(Pre, tok(p, C, _)), memberchk(C, ['(', ',', '::']), ( X == '::' -> true ; atom(X), T = tok(p, Y, _), memberchk(Y, ['::', '<']) ) ), Ws).

@@ -1,0 +1,10 @@
+struct R { };
+ struct A { mutable int &r;
+ mutable const int c = 1;
+ mutable int *const p = 0;
+ mutable const int *q;
+ mutable R &&s;
+ mutable int f();
+ mutable int a[2];
+ mutable const R rr;
+ };

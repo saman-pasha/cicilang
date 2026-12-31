@@ -520,7 +520,7 @@ cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, Off, ThisT, _, id(E), Fs) :- cpp_f
 %% bases that each have a virtual nm() gave M2's table M1's function, by its name, and one of a class that a later base holds, J::nm of `struct Z : X, J', was passed over
 cpp_thunk_entry(L, C, _, S, M, K, Ret, Ps, V, _, ThisT, _, E, Fs) :- \+ memberchk(M, ['$dtor', '$dtor_del']), cpp_poly_hops(C, S, Hops), cpp_path_classes(C, Hops, [], Cs0), append(Up, [_], [C-[]|Cs0]),
     member(X-XH, Up), cpp_class(X, cls(_, _, XMs, _, _, _)), cpp_slot_method(X, XMs, M, K, Qs, XPs), !,
-    (   memberchk(pure, Qs) -> E = id('__cxa_pure_virtual'), Fs = []
+    (   memberchk(pure, Qs) -> ( memberchk(deleted, Qs) -> E = id('__cxa_deleted_virtual') ; E = id('__cxa_pure_virtual') ), Fs = []
     ;   cpp_mangle_q(X, M, Qs, XPs, Impl), cpp_slot_name(M, K, SN), atomic_list_concat([C, '.thunk', S, '.', SN], TN), cpp_far_adj(C, Hops, X, XH, Adj), cpp_mk_thunk(L, TN, Impl, Ret, Ps, V, ThisT, Adj, Fn), E = id(TN), Fs = [Fn] ).
 cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, Off, ThisT, DyingT, id(TN), [function(L, static, Ret, TN, [param(TT, this)|Ps1], V, Body)]) :-
     ( M == '$dtor' -> cpp_dtor(C, Impl), \+ cpp_dtor(N, Impl), TT = DyingT ; M == '$dtor_del' -> cpp_d0_name(C, Impl), \+ cpp_d0_name(N, Impl), TT = DyingT ; cpp_chain_impl(C, N, M, K, Impl), \+ cpp_slot_impl(N, M, K, Impl), \+ ( cpp_poly_hops(C, S, Hs), cpp_path_classes(C, Hs, [], _) ), TT = ThisT ), !,   % a deleting destructor's thunk moves `this' to the complete object and deletes it there (0.202)

@@ -1003,7 +1003,7 @@ cpp_args_wait(N, As) :- '$cpp_fwd_def'(_), !, member(base(_, [typedef(X)]), As),
 cpp_faults_wait(N, Name, As, Item, B) :- cpp_args_wait(N, As), assertz('$cpp_late_faults'(Name, Item, B)).   % its faults are asked as it is registered
 cpp_early_done(C) :- forall(retract('$cpp_early'(C, N, L)), ( cpp_early_members(L, N), cpp_early_done(N) )).
 cpp_early_members(L, C) :- \+ cpp_early_inst(C), cpp_class_l(C, cls(Base, _, _, Defaults, _)), !,
-    ( cpp_implicit_ctor_needed(C), cpp_in_class(C, cpp_implicit_ctor(L, C, Base, Defaults, Fs1)) -> cpp_mangle(C, C, [], ICName), cpp_instance_note(ICName, C), assertz('$cpp_implicit_ctor'(ICName)) ; Fs1 = [] ),
+    ( cpp_implicit_ctor_needed(C), cpp_in_class(C, cpp_inst_dctor(L, C, Base, Defaults, Fs1)) -> cpp_mangle(C, C, [], ICName), cpp_instance_note(ICName, C), assertz('$cpp_implicit_ctor'(ICName)) ; Fs1 = [] ),
     ( cpp_implicit_dtor_needed(C), cpp_in_class(C, cpp_implicit_dtor(L, C, Fs2)) -> cpp_nx_note_dtor(C, Fs2) ; Fs2 = [] ), append(Fs1, Fs2, Fs), cpp_add_instance_items(Fs).
 cpp_early_members(_, _).   % (another of its members' classes is still to come)
 cpp_run_deferred(C) :- retract('$cpp_deferred'(C, N, FullArgs, Item1)), !,

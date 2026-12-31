@@ -9826,6 +9826,39 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `cpp_ns_opened/2`, `cpp_global_callee/2`. (1.6.283; fixture `nsm_r9.cpp`)
 - **A range-based for finds its `begin` and `end` past a block's objects of those names** ([stmt.ranged]/1.3.3), by
   value too. `cpp_range_callee/2`. (1.6.283; fixture `nsm_r9.cpp`)
+- AN `auto` OVER AN OPERATOR OVER AN OBJECT IS THE DESUGARING'S TO DEDUCE ([over.match.oper], [dcl.type.auto.deduct]):
+  the read gives an `auto` object its initializer's type at once, and for an operator whose operand is an object of a
+  class or of an enumeration it took C's type of the operator. `ccl_auto_by_overload/1` leaves such a declaration to
+  the desugaring (`ccl_auto_opov/1` finds the operator, `ccl_auto_obj/1` and `ccl_auto_record/1` its operand). `auto r
+  = x + "a";` over `S operator+(S, const char *)` was a pointer, and `auto g = M{} < M{};` over a class's result a
+  bool. `test/c/group207/R/opr_r1.cpp`. (1.6.284)
+- THE NAMES OF std STAND BARE IN A SPECIALIZATION OF ONE OF ITS TEMPLATES ([basic.lookup.unqual]/7): `template <>
+  struct std::hash<K> { size_t operator()(const K &k) const { string t = k.s; ... } };` is in namespace std whatever
+  scope writes it. `ccl_sb_walk/7` opens the braces of a head `struct std::NAME<` as those of `namespace std`; it was
+  `unknown type name 'string'; did you mean 'std::string'?`. `opr_r8.cpp`. (1.6.284)
+- AN OPERATOR'S DECLARATION HAS ITS FORM ([over.oper.general]/7, /8, [over.inc], [over.sub]; clang's
+  CheckOverloadedOperatorDeclaration): `ccl_op_form/5` counts the operands of a variadic one too, an ellipsis is
+  `overloaded 'operator+' cannot be variadic`, a subscript of no parameter or of more than one is C++23's, and the
+  second parameter of a postfix step is an int. `ccl_op_name//1` refuses `operator?`, `operator.` and what no operator
+  is, `expected a type`. Each was taken with no word. `test/c/group207/R/opr_w2.cpp`, `opr_w3.cpp`. (1.6.284)
+- AN ALLOCATION FUNCTION'S DECLARATION HAS ITS FORM ([basic.stc.dynamic.allocation]/1,
+  [basic.stc.dynamic.deallocation]/2; clang's CheckOperatorNewDeclaration): `ccl_op_alloc/6` asks its place, its
+  result, its first parameter and that one's default, of a class's and of the file's; a second one of the implicit
+  declaration's parameters and another result has the implicit one's note. `opr_w4.cpp`, `opr_w5.cpp`. (1.6.284)
+- A LITERAL OPERATOR'S DECLARATION HAS ITS FORM ([over.literal]; clang's CheckLiteralOperatorDeclaration):
+  `ccl_lit_form/3` asks its one or two parameters by their types and refuses a default, `ccl_lit_tmpl/2` asks a
+  template's parameters, `ccl_lit_clink/3` its linkage, and none is a class's member. A literal takes only an operator
+  of its own type (`cpp_udl_taken/2`): `1.0_a` over `int operator""_a(double)` built. The string after `operator` is
+  empty and has no prefix (`ccl_op_name//1`). `dr_literal_op/3` warns of a suffix that the standard keeps,
+  [-Wuser-defined-literals], and of GNU's template of a character type and its pack. `lit_w1.cpp` to `lit_w4.cpp`.
+  (1.6.284)
+- A MEMBER'S WORDS THAT ITS KIND DOES NOT TAKE ([dcl.stc]/3, /9, [class.friend]/6, [class.conv.fct]/1,
+  [dcl.fct.def.default]/1): `ccl_cr_member_form/2` says a thread's object that is not static, a mutable function, a
+  friend's `virtual`, `static`, `explicit` or `mutable`, and a function that may not be defaulted; `ccl_mf_fault/4` a
+  mutable reference and a mutable const pointer; `ccl_conv_typed/2` a conversion function that a type is written
+  before. Each was taken with no word. `cls_w2.cpp` to `cls_w5.cpp`. (1.6.284)
+- A MEMBER FUNCTION WITH A REF-QUALIFIER IS NOT OVERLOADED WITH ONE OF ITS PARAMETERS THAT HAS NONE ([over.load]/2.3):
+  `ccl_cr_fault/5`, whatever else tells the two apart. `cls_w9.cpp`. (1.6.284)
 
 ## Includes, summaries and the store
 
@@ -14734,6 +14767,82 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   [dcl.init.aggr]/5.4), a block's union, one in a constant and one in a class too: `union U { int x = 7; char c; };`
   in a function left x with no value. Such a union is a class (`cpp_union_class_decl/1`); `cpp_union_dflts/4`,
   `cpp_agg_constant/3`. (1.6.283; fixtures `cls_r2.cpp`, `cls_r3.cpp`)
+- A CONVERSION FUNCTION'S TYPE MAY BE DEDUCED OR WRITTEN BY decltype ([class.conv.fct]/4): `cpp_conv_ct/3` reads the
+  type of `operator auto()`, `operator auto *()` and `operator const auto &()` from the function's declaration, which
+  deduced it, and each place that asks a conversion's type asks it there; a conversion to the null pointer's type
+  gives any pointer its null (`cpp_conv_fits/2`, `cpp_conv_to/4`). Each was `no viable conversion`. `opr_r4.cpp`.
+  (1.6.284)
+- AN OPERATOR FUNCTION MAY HAVE A PARAMETER OF `auto` ([dcl.fct]/22): `cpp_register_/1` makes a template of it, as of
+  a named function, and `cpp_item/2` leaves the function's own item. `int operator+(S a, auto b)` was no candidate.
+  AND ONE THAT A BLOCK DECLARES is seen from there on ([basic.scope.block]): `cpp_stmts/3` registers it and notes its
+  place. `int operator+(W, int);` in a block was a type error of Prolog. `opr_r4.cpp`, `opr_r5.cpp`. (1.6.284)
+- A THROW ARM OF A RETURNED CONDITIONAL THROWS AND RETURNS NOTHING ([expr.cond]/2.1): a return of a conditional over
+  class arms is a return of each, and `cpp_ret_arm_stmt/3` makes the arm `throw x` a statement of its own. `return b
+  == 0 ? throw 1 : S(b);` was `no viable conversion from returned value of type 'void' to function return type 'S'`.
+  `opr_r5.cpp`. (1.6.284)
+- A CLASS THAT IS BEING REGISTERED IS NOT COMPLETE ([class.pre]/2): `ccl_tag_type/4` gives its name with no members
+  while '$cpp_reg_open' holds it. `struct J { std::vector<J> a; bool operator==(const J &) const = default; };` put
+  the class as the reader wrote it into the instances that vector<J> asked, `not lowered yet: class('J')`.
+  `opr_r9.cpp`. (1.6.284)
+- A NESTED CLASS THAT IS DEFINED OUT OF ITS CLASS MAY HOLD THE ENCLOSING CLASS AND ANOTHER NESTED ONE
+  ([class.nest]/3): `cpp_qd_stays/5` keeps a definition at its place where a class that it holds is defined after the
+  enclosing one, the definitions of the same class that go into it aside, and `cpp_holder_complete/2` knows one by its
+  path. `opr_r3.cpp`. (1.6.284)
+- THE INITIALIZER-LIST CONSTRUCTOR MAY HAVE MORE PARAMETERS, EACH WITH A DEFAULT, AND ITS FIRST MAY HAVE ONE
+  ([dcl.init.list]/2): `cpp_il_ctor/2`. A LIST OF TWO ITEMS IS NO SCALAR'S ([dcl.init.list]/3):
+  `cpp_il_item_misfits/2`, a list of lists judged by the inner ones' items. `A e{{1, 2}, 7}` over
+  `A(std::initializer_list<int>, int = 0)` was `excess elements in scalar initializer`, and `P q{1, 2}` over
+  `P(std::initializer_list<int> l = {})` had no constructor. `opr_r4.cpp`. (1.6.284)
+- A REFERENCE'S INITIALIZER THAT IS AN OPERATOR OVER AN OBJECT IS JUDGED BY ITS FUNCTION'S RESULT ([over.match.oper],
+  [dcl.init.ref]): `cpp_ref_init_form/2` asks `cpp_ref_op_form/1`. `T &g(int v) { return *this, v; }` over `T
+  &operator,(int)` was `non-const lvalue reference to type 'T' cannot bind to a value of unrelated type 'int'`.
+  `opr_r2.cpp`. (1.6.284)
+- A DEFAULT MEMBER INITIALIZER THAT DOES NOT MAKE ITS MEMBER IS AN ERROR THOUGH NO CONSTRUCTOR USES IT
+  ([class.mem.general]/10): a clause of `cpp_item_fault/4` asks a declaration of the member's type with the
+  initializer in the class's words, for a member of a class with constructors. `struct O { Ex v{}; O(int t) : v(t) { }
+  };` over an Ex with no default constructor was taken with no word. `opr_w8.cpp`. (1.6.284)
+- A CONVERSION FUNCTION THAT NO CONVERSION USES IS WARNED OF ([class.conv.fct]/4; clang's ActOnConversionDeclarator):
+  `cpp_conv_unused_words/2`, to the class itself, to a base of it or to void, a reference to one too,
+  [-Wclass-conversion]; none of an instance and none that overrides a base's. `cls_w14.cpp`, `cls_r3.cpp`. (1.6.284)
+- AN OVERRIDE THAT IS STATIC, THAT IS DELETED WHERE THE OVERRIDDEN FUNCTION IS NOT OR THE OTHER WAY, OR WHOSE
+  EXCEPTION SPECIFICATION IS LAXER IS AN ERROR ([class.static.mfct]/2, [class.virtual]/18, [except.spec]/5): a clause
+  of `cpp_class_fault_/7` over `cpp_over_found/8` and `cpp_over_nx/4`, a destructor's too. Each was taken with no
+  word. `cls_w8.cpp`, `cls_w10.cpp`. (1.6.284)
+- A USING-DECLARATION OF THE CLASS'S OWN MEMBER, AND ONE OF AN OPERATOR OR A CONVERSION FUNCTION THAT THE BASE HAS NOT
+  ([namespace.udecl]/3): `cpp_ud_fault/7` and a clause of `cpp_class_fault_/7`. `cls_w6.cpp`, `cls_w7.cpp`. (1.6.284)
+- A DELETED VIRTUAL FUNCTION HAS ITS SLOT ([class.virtual]/18, Itanium 2.5.2): `cpp_norm_members_/3` keeps it with the
+  marks `pure` and `deleted`, its class is not abstract, its slot holds `__cxa_deleted_virtual` (`cpp_slot_none/4`),
+  and a deleted function of a derived class overrides it. `struct B : A { void h() override = delete; };` over A's
+  deleted `virtual void h()` was `only virtual member functions can be marked 'override'`, a valid program.
+  `cls_r12.cpp`, `cls_w10.cpp`, `cls_w11.cpp`. (1.6.284)
+- A DELETED CONVERSION FUNCTION THAT A CONVERSION CHOOSES, AND THE ADDRESS OF A DELETED MEMBER, HAVE CLANG'S WORDS
+  ([over.match]/2, [dcl.fct.def.delete]/2): `cpp_conv_del_say/3` and a clause of `cpp_expr/3`. They were `no viable
+  conversion` and `no member named 'q' in 'A'`. `cls_w12.cpp`, `cls_w13.cpp`. (1.6.284)
+- A SCOPED ENUMERATION OF A CLASS IS SCOPED ([dcl.enum]/10, [conv.prom]): `cpp_nested_names/3` notes it in the
+  enumerations' table by its class's name, where `ccl_scoped_enum/1` finds it. `int x = A::E::a;` was taken with no
+  word, in each form of a conversion, and a call of `k(int)` beside `k(E)` ranked the conversion. `cls_w19.cpp` to
+  `cls_w21.cpp`, `cls_r13.cpp`. (1.6.284)
+- CONSTRUCTORS THAT DELEGATE TO ONE ANOTHER IN A CYCLE ARE AN ERROR ([class.base.init]/6; clang's
+  CheckDelegatingCtorCycles): `cpp_ctor_body/7` notes each delegation in '$cpp_deleg'/3, and `cpp_deleg_units/2` walks
+  them at the unit's end in clang's order, with its notes. `cls_w22.cpp`. (1.6.284)
+- TWO MEMBERS OF ONE UNION ARE NOT BOTH INITIALIZED ([class.union.general]/7, [dcl.init.aggr]/20): by their own
+  initializers or by a constructor's (a clause of `cpp_class_fault_/7` over `cpp_union_scope/3`), an anonymous union's
+  too, and by designators (`cpp_desig_twice/2`). `cls_w29.cpp`. (1.6.284)
+- EMPTY BRACES THAT CHOOSE AN EXPLICIT DEFAULT CONSTRUCTOR, AND A DESIGNATED LIST FOR WHAT IS NO AGGREGATE
+  ([over.match.list]/1, [dcl.init.list]/3.1): `cpp_explicit_list/5` asks `= {}`, `return {}`, an element's and a
+  member's `{}` and those that the list leaves out, with clang's note of the field or the element; '$cpp_sdecl_line'/4
+  keeps the line of `explicit D() = default;` as `ctor0x`. A class is an aggregate by the level's rule,
+  `cpp_agg_at_level/1`. `cls_w15.cpp` to `cls_w17.cpp`. (1.6.284)
+- THE SIZE OF A CLASS IN ITS OWN CONSTANTS IS AN ERROR ([class.mem.general]/7, [expr.sizeof]/1): `cpp_self_const/4`
+  gives a static assertion, a static member's initializer, an enumerator and a bit-field's width; the last with a
+  member of the class's own type after it did not end. `cls_w27.cpp`, `cls_w28.cpp`. (1.6.284)
+- A MEMBER'S QUALIFIED NAME WITH NO OBJECT ([expr.prim.id.general]/4, [expr.unary.op]/4): `A::f;`, `(A::f)()` and
+  `&(A::f)`, whose parentheses the read keeps (`ccl_addr_paren//1`), are `call to non-static member function without
+  an object argument`; `&(A::k)` is `invalid use of non-static data member 'k'`. The first was taken with no word and
+  the last two were pointers to member. `cls_w30.cpp`, `cls_r13.cpp`. (1.6.284)
+- A PLACEMENT NEW ASKS <new> THOUGH THE FILE HAS OTHER HEADERS OF libc++ ([new.delete.placement]):
+  `cpp_placement_undeclared/3` asks the guards of <new> and of libc++ 23's own header of the function. `cls_w23.cpp`,
+  `cls_w24.cpp`. (1.6.284)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -16460,6 +16569,30 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cls_r8.cpp`)
 - **A plain struct deduced as a pointer to member's class is bound to it, and a member through a scalar's pointer is a
   substitution failure**: `T g(const C &, T C::*)`, `decltype(p->zz, 1)`. (1.6.283; fixture `cls_r7.cpp`)
+- AN AGGREGATE'S DEDUCTION CANDIDATE IS MADE OF THE ELEMENTS THAT THE ITEMS INITIALIZE
+  ([over.match.class.deduct]/1.8): `cpp_guide_params/5` lists the class template's bases, then its data members, and
+  `cpp_ctad_elems/4` gives each item its element -- a last base that is a pack expansion takes all the rest, an
+  earlier one none, and an element of no dependent type is taken apart where the item is none of it (brace elision,
+  `cpp_ctad_elided/4`). `ov o{[](int) {}, [](char) {}};` of `template <class... F> struct ov : F... { using
+  F::operator()...; };` was `variable has incomplete type 'ov'`, and so was an aggregate with fewer items than
+  members. `opr_r6.cpp`. (1.6.284)
+- A DEFAULT CONSTRUCTOR OF AN INSTANCE THAT NOTHING USES IS NEVER DEFINED ([class.default.ctor]/4, [temp.inst]/3):
+  `cpp_inst_dctor/5` keeps the error of making it, with its place, in '$cpp_dctor_bad'/4, and `cpp_dctor_said/1` says
+  it where a use asks for the constructor, with clang's notes of the initializer and of the exception specification, a
+  base's constructor's under its class's. `template <class T> struct O { T v{}; O() = default; O(int t) : v(t) {} };`
+  over a T with no default constructor was refused where the instance was made. `opr_r7.cpp`, `opr_w1.cpp`. (1.6.284)
+- A FUNCTION THAT AN UNEVALUATED OPERAND ONLY TYPES IS DECLARED IN THE UNIT ([temp.inst]/5): `cpp_unev_typed/3` puts
+  the declaration of each name that '$cpp_typed'/2 holds and that no use made before the first item that names it, a
+  class template's member's too (`cpp_lazy_typed/4`). `sizeof(f(1))` of `template <class T> int f(T t) { return
+  t.nope; }` was `not lowered yet: sizeof(call(id('f.int'),[int(1)]))`. `opr_r7.cpp`. (1.6.284)
+- A REFERENCE PARAMETER'S ARGUMENT DECAYS NOT ([temp.deduct.call]/2): a pointer pattern under a reference deduces
+  nothing from an array (`cpp_match/5`). `over("a")` over `over(const T &)` and `over(T *const &)` was the second's,
+  with no word. `opr_r6.cpp`. (1.6.284)
+- THE PARTIAL ORDERING OVER TEMPLATE-IDS BEHIND REFERENCES ([temp.deduct.partial]/5): `cpp_partial_bare/3` takes the
+  reference off the argument beside a template-id's, and `cpp_opaque_type/2` names the class of a template-id over no
+  parameter. `f(const Ex<U, int> &, const T &)` beside `f(const Ex<int, int> &, const Un<E> &)` was `call to 'f' is
+  ambiguous`, and `std::expected == std::unexpected` took the comparison with a value, a wrong answer. `opr_r7.cpp`,
+  `opr_r10.cpp`. (1.6.284)
 
 ## Concepts and constraints
 
@@ -19014,6 +19147,60 @@ is in `test/cpp/run/`.
   `int &&s = AA{{5, 6}}.a[0];`. (1.6.283; fixture `cls_r10.cpp`)
 - **A designated list that is an argument goes to the members that it names**: `f({.a = 1, .b = 4})` over `struct P {
   int a; int m = 1; int b; }` gave m the 4, with no word. `cpp_copies_/3`. (1.6.283; fixture `cls_r3.cpp`)
+- A FREE OPERATOR THAT TAKES EACH OPERAND AS IT IS IS CHOSEN BEFORE A MEMBER THAT CONVERTS ONE ([over.match.oper]/3,
+  [over.ics.rank]): `cpp_operator/5` asks the member first, and its first clause leaves the member's road where the
+  class of the left operand has several operators of the name, the best of them converts the right operand
+  (`cpp_member_by_conv/2`) and a free one takes both strictly (`cpp_free_strict/2`); the same holds of the library's
+  streams. `std::cout << i` of a class with `operator int()` and its own `operator<<(std::ostream &, In)` printed the
+  int, with no word. `opr_r2.cpp`, `opr_r3.cpp`, `opr_r8.cpp`. (1.6.284)
+- `&&`, `||` AND `!` ASK A CONTEXTUAL CONVERSION TO bool ([expr.log.and]/1, [conv.general]/4), never the built-in
+  candidates' search: `cpp_builtin_via_conv/4` leaves the first two, whose sides are converted already. `a && true` of
+  a class with `operator int()` and `explicit operator bool()` used the int. `opr_r1.cpp`. (1.6.284)
+- THE COMPARISONS OF ENUMERATIONS ARE REWRITTEN AS A CLASS'S ARE ([over.match.oper]/3.4): `cpp_enum_rewritten/4` turns
+  the operands of `==`, `!=` and the relations over the program's `operator==` and `operator<=>` of an enumeration,
+  and `cpp_enum_own_op/4` finds the program's own operator of the two types, whose `!=` is the negated `==`. `1 ==
+  Sz::m` over `bool operator==(Sz, int)` was `invalid operands to binary expression`, and `a != b` beside the
+  program's own `==` compared the numbers. `opr_r2.cpp`. (1.6.284)
+- THE ARGUMENT OF A RELATION THAT IS REWRITTEN OVER `operator<=>` IS CONVERTED AS A CALL'S IS
+  ([over.match.oper]/3.4.1): the rewritten call's arguments go through `cpp_ref_args_of/3` and `cpp_copies/2`. `a <=
+  2` over a `U(long)` and a defaulted `<=>` read the int's bytes and what lay beside them, a wrong answer with no
+  word. `opr_r5.cpp`. (1.6.284)
+- A CONVERSION TEMPLATE GIVES THE POINTER THAT STANDS BESIDE IT ([over.built]/16, [temp.deduct.conv]):
+  `cpp_conv_beside/3` converts an operand of a class with a conversion template to the other operand's pointer type in
+  a comparison. `q == p` of an `int *q` over `template <class T> operator T *() const` was `invalid operands to binary
+  expression`. `opr_r5.cpp`. (1.6.284)
+- A CONST CLASS VALUE BINDS NO RVALUE REFERENCE TO WHAT IS NOT CONST ([dcl.init.ref]/4): `cpp_const_xvalue/2` counts a
+  function's result of a const class type, a plain struct's too, and `cpp_lref_drops_cv/4` an rvalue reference over
+  one; `cpp_ref_init_words/3` has the declaration's words. `f(cmk())` over `const X cmk();` took `f(X &&)` beside
+  `f(const X &&)`, and `X &&r = cmk();` was bound. `opr_r2.cpp`, `opr_w1.cpp`. (1.6.284)
+- `A(A &)` GOES BEFORE `A(const A &)` FOR AN OBJECT THAT IS NOT CONST, WHICHEVER IS DECLARED FIRST
+  ([over.ics.rank]/3.2.6): `cpp_copy_order/3` puts the constructors of a copy in that order, and `cpp_copy_unconst/1`
+  asks the source. The first declared was called. `opr_r3.cpp`. (1.6.284)
+- THE PARAMETERS OF A TEMPLATE'S INSTANCE ARE RANKED EACH BY ITSELF, A PACK'S TOO ([over.match.best]/2):
+  `cpp_ics_ps/3` gives the ranking the instance's own list. `v(1, 2)` over `v(T, ...)` and `v(T, U...)` was the
+  first's, whose second conversion is the ellipsis's. `opr_r3.cpp`. (1.6.284)
+- A CONSTRUCTOR TEMPLATE'S `explicit(CONDITION)` IS ASKED UNDER WHAT THE VALUE DEDUCES ([dcl.fct.spec]/3,
+  [over.match.funcs]/8): `cpp_converting_ctor/2` asks it of the program's own classes, and `cpp_ctor_tmpls_none/2`
+  says that none of a class's constructor templates converts a value, so that the class's parameter is no candidate.
+  `g(x)` of an `S<int>` over `g(S<short>)` and `g(...)` was `no conversion from 'S<int>' to 'S<short>'`. `opr_r5.cpp`.
+  (1.6.284)
+- A CONVERTING CONSTRUCTOR TEMPLATE IS JUDGED BY ITS DECLARATION, NEVER BY ITS BODY ([temp.deduct]/8):
+  `cpp_converting_ctor/2` asks `cpp_ctor_holding/4` of the program's own classes. `f(3)` over `f(O<int>)` and
+  `f(O<const char *>)`, where the constructor template's `v(u)` takes no int, was the first's; it is ambiguous. The
+  word of such a body names the constructor's instance (`cpp_ctor_inst_asked/6`, `ir_inst_text/2`): `in instantiation
+  of function template specialization 'O<const char *>::O<int>' requested here`. `opr_w6.cpp`, `opr_w7.cpp`,
+  `opr_w9.cpp`, `opr_w10.cpp`. (1.6.284)
+- THE operator== THAT A REWRITTEN COMPARISON SELECTS GIVES A bool ([over.match.oper]/9): `cpp_rw_result/2`, asked
+  where `!=` is the negated `==` and where the operands are taken in the other order; an integer's or an enumeration's
+  result is clang++'s warning [-Wrewrite-not-bool], any other an error, each with the function's place
+  (`cpp_callee_place/2`, which finds a free operator too). `opr_w11.cpp`, `opr_w12.cpp`. (1.6.284)
+- THE IMPLICIT ASSIGNMENTS STAND BESIDE THE WRITTEN ONE ([over.ics.rank]/3): `cpp_assign_method/5` refuses a written
+  `operator=` that converts the value to another class where a constructor of the class itself takes the value too,
+  `use of overloaded operator '=' is ambiguous`, with the implicit candidates' notes. `x = "m"` over `U &operator=(S)`
+  and `U(const char *)` called the first with no word. `cls_w26.cpp`. (1.6.284)
+- A POINTER TO MEMBER IN ARITHMETIC, IN A STEP AND IN AN ORDERED COMPARISON IS AN ERROR ([expr.add]/1, [expr.rel]/2,
+  [expr.pre.incr]/1): `cpp_memptr_operands/3`, `cpp_bool_step/2` and `cpp_null_unary/1`. Each was taken with no word.
+  `cls_w25.cpp`. (1.6.284)
 
 ## Lambdas
 
@@ -27914,6 +28101,8 @@ in the first topic (The ccllib gate).
 - A NUMBER READ OUT OF AN OBJECT BORROWS NOTHING OF IT (1.6.214; `ck_number_read/1`, `ck_read_type/2`): `throw Err{ t.at, "expected )" };` in a member function was `a borrow stored where it
   cannot be followed: 'this'`, the int of the member's member taken for a pointer into the object, and the same through a reference parameter, an element and a sum of them. A record's
   item of an arithmetic type is asked nothing. The lists' topic `numread`. (1.6.214)
+- A NULL POINTER AFTER A COMMA AND A CALL'S VALUE OF THE NULL POINTER'S TYPE ARE NULL: `ck_null/1`. `int *p = t;` over
+  `operator decltype(nullptr)()` was `plain pointer not consumed`. `opr_r4.cpp`, `opr_r5.cpp`. (1.6.284)
 
 ## The lowering
 - A TARGET THAT HAS NO THREAD'S STORAGE (1.6.196; clang's DarwinTargetInfo; `ir_tls_target/1`): macOS below 10.7, a

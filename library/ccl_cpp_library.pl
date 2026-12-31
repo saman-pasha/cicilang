@@ -288,7 +288,7 @@ cpp_ref_array_arg(PT0, A, V) :- nb_getval('$cpp_in_lib', no), ( PT0 = ref(_, X) 
 %% `void r(int &)' over a `const int a' took the exact road, the bare types alike, and built, and so did `const int &' over a
 %% `volatile int'; the general road's misfit
 %% (cpp_lvalue_lref_pair/2) is clang++'s `no matching function for call to 'r''. The program's code alone
-cpp_lref_drops_cv(PT, R1, R2, _) :- nb_getval('$cpp_in_lib', no), PT = ref(_, _), cpp_lref_dropped(R1, R2, [_|_]), !.
+cpp_lref_drops_cv(PT, R1, R2, _) :- nb_getval('$cpp_in_lib', no), ( PT = ref(_, _) -> true ; PT = rref(_, _), cpp_rec_tag(R2, _) ), cpp_lref_dropped(R1, R2, [_|_]), !.   % (and an rvalue one no class's value of more, 1.6.284: `f(cmk())' over `const X cmk()' took `f(X &&)' beside `f(const X &&)')
 %% ... A MEMBER OF A CONST OBJECT IS CONST ([expr.ref]/6.2), which the inference's type is not: `r(p.v)' of `void r(int &)'
 %% over a `const P p' took the exact road and built (cpp_obj_const/2, as cpp_arg_type/2 reads it; a mutable member is not)
 cpp_lref_drops_cv(PT, R1, R2, A) :- nb_getval('$cpp_in_lib', no), PT = ref(_, _), ( A = member(_, _) ; A = arrow(_, _) ), \+ cpp_type_const(R2),
@@ -416,7 +416,7 @@ cpp_register_([I|Is]) :- compound(I), nb_getval('$cpp_in_lib', no), cpp_spec_mem
 %% the written ones): libc++ 18's `template <contiguous_iterator _Iterator> ... __parse_arg_id(_Iterator, _Iterator, auto
 %% &__parse_ctx)' kept its `auto' as a type, and std::format's replacement-field parser had no candidate (0.112;
 %% test/cpp/run/autohead.cpp). The abbreviated function template with no head is the clause below (0.42).
-cpp_register_([template(L, TPs0, function(FL, Sto, Ret, N, Ps, V, Body))|Is]) :- atom(N), cpp_auto_params(Ps, 0, Ps1, ATPs), ATPs \== [], !,
+cpp_register_([template(L, TPs0, function(FL, Sto, Ret, N, Ps, V, Body))|Is]) :- ( atom(N) -> true ; N = operator(_), nb_getval('$cpp_in_lib', no) ), cpp_auto_params(Ps, 0, Ps1, ATPs), ATPs \== [], !,
     append(TPs0, ATPs, TPs), cpp_register_([template(L, TPs, function(FL, Sto, Ret, N, Ps1, V, Body))|Is]).
 cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ( nb_getval('$cpp_in_lib', no), cpp_deleted_fn_item(Item0, Item1) -> Item = Item1 ; Item = Item0 ),   % the program's deleted function template or explicit specialization, a candidate (0.258)
@@ -449,6 +449,7 @@ cpp_register_([extern_template(_, I)|Is]) :- !, cpp_note_extern(I), cpp_register
 cpp_register_([declare(L, base(Q, [S]))|Is]) :- compound(S), nb_getval('$cpp_in_lib', no), cpp_qd_split(S, [_|_], T, _), atom(T), cpp_nested_def(L, Q, S), !, cpp_register_(Is).   % a nested class's definition that stands at its own place (1.6.283, cpp_qd_stays/5)
 cpp_register_([declare(L, base(_, [class(K, C0, Bases, Ms)]))|Is]) :- !,
     ( cpp_class_item_name(C0, C) -> cpp_class_encloses(C0, C), cpp_at_line(L, cpp_register_class(K, L, C, Bases, Ms)) ; true ), cpp_register_(Is).
+cpp_register_([function(L, Sto, Ret, operator(Op), Ps, V, Body)|Is]) :- nb_getval('$cpp_in_lib', no), cpp_auto_params(Ps, 0, Ps1, TPs), TPs \== [], !, cpp_register_([template(L, TPs, function(L, Sto, Ret, operator(Op), Ps1, V, Body))|Is]).   % ... and an operator function (1.6.284): `int operator+(S a, auto b)' was no candidate
 cpp_register_([function(L, _, Ret0, operator(Op), Ps, V, Body)|Is]) :- !,
     cpp_free_operator(Op, Ps, N), cpp_fn_put(N, Ps, Body, own(false)), cpp_at_line(L, cpp_fn_name(N, Ps, yes, Name)),   % A FREE OPERATOR IS AN OVERLOAD SET like a function's (0.56): noted by its word, named by its parameters where two definitions share the word -- two classes' friend inserters are both `operator<<(ostream &, ...)', and the first took the second's argument
     cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret), ccl_declare(Name, fn(Ret, Ps1, V)), cpp_note_defaults(Name, Ps),
@@ -791,7 +792,7 @@ cpp_make_lazy(Name, C, Base, Defaults, M) :-
     ->  nb_setval('$cpp_making', M0), ( nonvar(E) -> true ; cpp_instance_note(Name, C), cpp_note_unev(Lib, Name) )
     ;   nb_setval('$cpp_making', M0), cpp_refuse(0, member_not_emitted(Name)) ).
 %% ... in an unevaluated operand its declared type is all that is asked, whatever its body does (1.6.214, cpp_typed_only/3)
-cpp_lazy_typed(Name, M0, M, E) :- nonvar(E), E = error(not_lowered(_), _), cpp_only_typed(M0), \+ ( M = method(_, _, Ret, _, _, _, _), cpp_has_auto(Ret) ), ccl_declared(Name, fn(_, _, _)), !, retractall('$cpp_inst_at'(Name, _, _)), cpp_trace(typed_only(Name)).
+cpp_lazy_typed(Name, M0, M, E) :- nonvar(E), E = error(not_lowered(_), _), cpp_only_typed(M0), \+ ( M = method(_, _, Ret, _, _, _, _), cpp_has_auto(Ret) ), ccl_declared(Name, FT), FT = fn(_, _, _), !, ( '$cpp_typed'(Name, _) -> true ; assertz('$cpp_typed'(Name, FT)) ), retractall('$cpp_inst_at'(Name, _, _)), cpp_trace(typed_only(Name)).
 cpp_member_mangled(C, method(_, Qs, _, M, Ps, _, _), Name) :- cpp_mangle_q(C, M, Qs, Ps, Name).
 cpp_member_mangled(C, ctor(_, _, Ps, _, _), Name) :- cpp_mangle(C, C, Ps, Name).
 cpp_member_mangled(C, dtor(_, _, Body), Name) :- cpp_dtor_name(C, Body, Name).

@@ -767,6 +767,9 @@ ccl_type_term(T) :- compound(T), functor(T, F, _), memberchk(F, [base, ptr, arr,
 ccl_tag_type(N, Ms0, Q, base(Q, [union(N, Ms)])) :- ccl_is_union_tag(Ms0), !, ccl_tag(N, Ms).   % a UNION with constructors: a class whose members share storage
 ccl_tag_type(N, Ms0, Q, base(Q, [enum(N, Ms)])) :- ccl_is_enum_tag(Ms0), !, ccl_tag(N, Ms).
 ccl_tag_type(N, Ms, Q, base(Q, [struct(N, Ms2)])) :- ccl_class_shape(Ms), ccl_tag_struct(N, Ms2), !.   % the class desugared: its struct, noted beside the raw class
+%% ... a class whose registration runs is not complete yet (1.6.284; [class.pre]/2): `struct J { std::vector<J> a; bool operator==(const J &) const = default; };' put the class as the reader wrote it into the
+%% instances that vector<J> asked, `not lowered yet: class('J') (function forward.c1.const_J_r)'
+ccl_tag_type(N, Ms, Q, base(Q, [struct(N, none)])) :- ccl_class_shape(Ms), nb_current('$cpp_reg_open', Os), is_list(Os), memberchk(N, Os), !.
 ccl_tag_type(N, Ms, Q, base(Q, [class(class, N, [], Ms)])) :- ccl_class_shape(Ms), !.
 ccl_tag_type(N, Ms, Q, base(Q, [struct(N, Ms)])).
 %% A TAG'S MEMBERS TELL AN ENUM FROM A STRUCT: its enumerators, or the underlying type kept before them

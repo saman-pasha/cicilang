@@ -3094,6 +3094,7 @@ ccl_sb_walk([T|Ts], I, Pv, St0, Os, Os2) :- I1 is I + 1,
     ;   T = tok(p, '<', _), ccl_sb_angle(Pv) -> ( Pv = held(O) -> St = [a(O)|St0] ; St = [a(none)|St0] ), Os = Os1, Pv1 = T
     ;   T = tok(id, std, _), Pv = tok(kw, namespace, _) -> St = St0, Os = Os1, Pv1 = nsstd
     ;   T = tok(kw, W, _), memberchk(W, [struct, class]), ccl_sb_head(Ts) -> St = [head|St0], Os = Os1, Pv1 = T
+    ;   T = tok(kw, W, _), memberchk(W, [struct, class]), ( Ts = [tok(p, '::', _)|Ts9] -> true ; Ts9 = Ts ), Ts9 = [tok(id, std, _), tok(p, '::', _), tok(id, _, _), tok(p, '<', _)|_] -> St = [stdhead|St0], Os = Os1, Pv1 = T
     ;   T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ccl_sb_open(X, Pv, St0, St), Os = Os1, Pv1 = T
     ;   T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ccl_sb_shut(St0, St, Os, Os1), Pv1 = T
     ;   T = tok(p, X, _), memberchk(X, ['>', '>>']), St0 = [a(_)|_] -> ccl_sb_close(St0, St01, Os, Os01), ( X == '>>', St01 = [a(_)|_] -> ccl_sb_close(St01, St, Os01, Os1) ; St = St01, Os1 = Os01 ), Pv1 = T
@@ -3103,6 +3104,7 @@ ccl_sb_walk([T|Ts], I, Pv, St0, Os, Os2) :- I1 is I + 1,
 %% names the class's members have bare
 ccl_sb_open('{', nsstd, St, [out|St]) :- !.
 ccl_sb_open('{', _, [head|St], ['{'|St]) :- !.
+ccl_sb_open('{', _, [stdhead|St], [out|St]) :- !.   % ... and a specialization's of one of its templates (1.6.284; [basic.lookup.unqual]): `template <> struct std::hash<K> { size_t operator()(const K &k) const { string t = k.s; ... } };'
 ccl_sb_open('(', tok(id, M, _), St, [mac|St]) :- catch(pp_macro(M, _, _), _, fail), !.
 ccl_sb_open(X, _, St, [X|St]).
 ccl_sb_head([tok(id, _, _), tok(p, X, _)|_]) :- memberchk(X, [':', '<']).
