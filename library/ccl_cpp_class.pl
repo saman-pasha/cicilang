@@ -213,6 +213,7 @@ cpp_base_acc_word(A, _, A).
 cpp_base_access(C, B, A) :- '$cpp_bacc'(C, Q, A0), ( Q == B ; catch(cpp_base_name(Q, B1), _, fail), B1 == B ), !, A = A0.
 cpp_base_access(_, _, public).
 cpp_note_friend(C, friend_class(Q)) :- !, ( cpp_friend_class_name(Q, F) -> cpp_afriend_put(C, class(F)) ; cpp_afriend_put(C, any) ).
+cpp_note_friend(_, F) :- nb_getval('$cpp_in_lib', no), F = method(L, _, _, operator(Op), Ps, _, _), catch(cpp_decl_key(Ps, K, _), _, fail), cpp_decls_put([d(friend(Op), K, none, L, [])]), fail.   % (seen from its class on, 1.6.280, cpp_op_unseen/4)
 cpp_note_friend(C, F) :- cpp_friend_fn_name(F, N), !, ( cpp_friend_fn_key(C, N, K) -> true ; K = N ), cpp_afriend_put(C, fn(K)).
 cpp_note_friend(C, _) :- cpp_afriend_put(C, any).
 %% ... the function of the class's own namespace ([namespace.memdef]/3), by its key where another namespace has the name too: `friend int pn(const G &);' of the
@@ -405,7 +406,7 @@ cpp_friend_tmpl_ns(C, Fs) :- forall(( member(template(_, _, I), Fs), catch(cpp_t
 %% (cpp_note_friend_sets/1), and alone, its type in the file's table -- `auto l = [&] { return one(a); };' over a friend was
 %% `not lowered yet: lambda_result_type', and `nm(a).c_str()' over one that returns a std::string `no member named 'c_str''. A name
 %% that the friend makes an overload set has its other functions' types by their names of the set, the friends' and the file's own
-cpp_note_friend_fns(Fs) :- forall(( member(F, Fs), F = function(_, _, _, N, _, _, _), atom(N) ), cpp_note_fns([F])),
+cpp_note_friend_fns(Fs) :- forall(( member(F, Fs), F = function(_, _, _, N, _, _, _), atom(N) ), cpp_note_fns([F])), forall(member(function(LO, _, _, operator(Op), PsO, VO, _), Fs), cpp_fn_at(operator(Op), PsO, VO, LO)),   % (an operator's line, for the notes, 1.6.280)
     forall(( member(function(_, _, _, N, _, _, _), Fs), atom(N) ),
            ( ( cpp_fn_overloaded(N), catch(ccl_gdeclared(N, fn(R0, Ps0, V0)), _, fail), is_list(Ps0) -> cpp_friend_decl(N, R0, Ps0, V0) ; true ),
              forall(( '$cpp_friend_inst'(_, Gs), member(function(_, _, R, N, Ps, V, _), Gs) ), cpp_friend_decl(N, R, Ps, V)) )).

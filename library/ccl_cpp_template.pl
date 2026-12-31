@@ -1801,7 +1801,7 @@ cpp_fn_item(declaration(L, Sto, _, [var(operator(Op), fn(Ret, Ps, V), none)]), f
 %% holds) and scores it exact; any other parameter takes it not at all; and where the candidate is chosen
 %% (cpp_ref_args_) the argument becomes the instance's name, emitted as any instance is (cpp_deduce_target).
 cpp_fn_template_ref(id(F), F) :- atom(F), \+ cpp_local(F), cpp_fn_template(F), \+ cpp_member_hides(F), \+ cpp_using_object(F), !.
-cpp_fn_template_ref(scoped(Path, F), K) :- atom(F), \+ cpp_scope_class(Path, _), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(Path, F, K0) -> K = K0 ; K = F ), cpp_fn_template(K), !.
+cpp_fn_template_ref(scoped(Path, F), K) :- atom(F), \+ cpp_enum_scope(Path), \+ cpp_scope_class(Path, _), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(Path, F, K0) -> K = K0 ; K = F ), cpp_fn_template(K), !.
 cpp_fn_template(F) :- \+ \+ ( cpp_template(F, _, Item), cpp_fn_item(Item, _) ).
 cpp_fn_target(PT0, FnT) :- cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, R), ( R = ptr(_, T) ; R = ref(_, T) ; R = rref(_, T) ; ( R = ref(_, X) ; R = rref(_, X) ), ccl_resolve_type(X, ptr(_, T)) ; R = fn(_, _, _), T = R ),   % ... a reference to a pointer to one too, `int (*const &f)(long)' (1.6.214)
     ccl_resolve_type(T, FnT), FnT = fn(_, _, _), !.

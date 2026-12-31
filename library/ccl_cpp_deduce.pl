@@ -1428,7 +1428,7 @@ cpp_fold_empty(Op, _) :- cpp_refuse(0, empty_fold(Op)).
 %% ---- member templates, instantiated at a call --------------------------------------------------
 cpp_member_template_call(C, M, Explicit, As, Name) :- cpp_where(member(C, M), cpp_member_template_call_(C, M, Explicit, As, Name)).
 cpp_member_template_call_(C, M, Explicit, As, Name) :-
-    findall(TPs-Mem, '$cpp_mt'(C, M, TPs, Mem), Cands0), Cands0 \== [], nb_setval('$cpp_mt_misfit', none),
+    findall(TPs-Mem, '$cpp_mt'(C, M, TPs, Mem), Cands00), cpp_const_mcands(Cands00, C, Cands01), findall(X, ( member(X, Cands01), X = TPs1-Mem1, \+ ( Mem1 = method(_, _, _, _, Ps1, _, _), cpp_rev_barred(M, C, Ps1, TPs1, As) ) ), Cands0), Cands0 \== [], nb_setval('$cpp_mt_misfit', none),
     findall(X, ( member(X, Cands0), \+ cpp_variadic_member(X) ), Plain),      % an ELLIPSIS is C++'s worst match: `test(...)' only where nothing else fits
     findall(X, ( member(X, Cands0), cpp_variadic_member(X) ), Var), append(Plain, Var, Cands0b),
     cpp_prefer_const(Cands0b, Cands),   % THE OBJECT'S CONSTNESS ORDERS THE MEMBER TEMPLATES too (0.79's rule for the plain overloads): libc++ writes `template <class _Key> iterator find(const _Key &)' beside its const twin, and `find' inside `unordered_map::find(...) const' took the non-const one first
@@ -1467,6 +1467,10 @@ cpp_instance_thunk(C, Name, Thunk) :-
         ( ccl_resolve_type(R, base(_, [void])) -> Body = block([expr(0, call(id(Name), [nullptr|Args]))]) ; Body = block([return(0, call(id(Name), [nullptr|Args]))]) ),
         cpp_instance_note(Thunk, thunk), ccl_gdeclare([Thunk-fn(R, Ps, false)]),   % AT FILE SCOPE: the deduction that asks for it pops its frame (0.117's rule for a mangled prototype)
         ( cpp_lib_class(C) -> Lib = yes ; Lib = no ), cpp_as_lib(Lib, cpp_add_instance_items([function(0, none, R, Thunk, Ps, false, Body)])) ).
+%% A MEMBER TEMPLATE THAT IS NOT CONST IS NO CANDIDATE OF A CONST OBJECT'S CALL (1.6.280; [over.match.funcs.general]/5): `const V v; v.f(3)', `v.f<int>(3)', `v(3)', `v[3]' and
+%% `v + 3' over `template <class T> int f(T a);' and its operators called it, with no word, where clang++ has no matching member function
+cpp_const_mcands(Cs0, C, Cs) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_obj_const_now(const), !, findall(X, ( member(X, Cs0), X = _-method(_, Qs, _, _, _, _, _), ( memberchk(const, Qs) -> true ; memberchk(static, Qs) -> true ; memberchk(explicit_this(_, _), Qs) ) ), Cs).
+cpp_const_mcands(Cs, _, Cs).
 cpp_prefer_const(Cands, Sorted) :- cpp_obj_const_now(K), K \== none, !,
     findall(X, ( member(X, Cands), cpp_cand_const(X, K) ), First), findall(X, ( member(X, Cands), \+ cpp_cand_const(X, K) ), Rest), append(First, Rest, Sorted).
 cpp_prefer_const(Cands, Cands).

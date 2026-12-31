@@ -40,7 +40,7 @@ cpp_method(C, M, Args, Name, Hops) :- nb_getval('$cpp_in_lib', no), atom(C), \+ 
     ( V = word(W0, L, PN) -> cpp_param_note(PN, NW), ( W0 = with_notes(W1, Ns1) -> findall(n(P1, X1), ( member(n(P0, X1), Ns1), ( P0 == here -> P1 = in(C, L) ; P1 = P0 ) ), Ns0) ; W1 = W0, Ns0 = [] ), append(Ns0, [n(in(C, L), NW)], Ns), cpp_noted(W1, Ns, W), cpp_refuse_prog(W) ; V = best(c(plain, Ps))-Qs -> ( memberchk(static, Qs) -> Kd = function ; Kd = method ), cpp_ell_list_check(Ps, Args, Kd), cpp_mangle_q(C, M, Qs, Ps, Name), cpp_use_member(C, Name) ; V = best(_)-_ -> cpp_member_template_call(C, M, [], Args, Name) ; V = tie(Ts)-Qs -> cpp_lists_tied(member(C, M, Qs), C, Ts, Args) ; V = none-Qs, ( memberchk(static, Qs) -> Obj = no ; Obj = yes ), cpp_refuse_nomember(C, M, Args, Obj) ).
 cpp_method(C, M, Args, Name, Hops) :-
     cpp_class(C, cls(B, _, Ms, _, _, _)), length(Args, N),
-    findall(Qs-Ps, ( member(method(_, Qs, _, M, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_const_viable(Qs), cpp_method_viable(C, Qs, Ps) ), Cands00), cpp_enif_mcands(Cands00, C, Args, Cands0),   % a member whose trailing requires-clause is unmet is no candidate, nor a non-const one on a const object
+    findall(Qs-Ps, ( member(method(_, Qs, _, M, Ps, _, _), Ms), cpp_arity_fits(Ps, N), cpp_const_viable(Qs), cpp_method_viable(C, Qs, Ps), \+ cpp_rev_barred(M, C, Ps, none, Args) ), Cands00), cpp_enif_mcands(Cands00, C, Args, Cands0),   % a member whose trailing requires-clause is unmet is no candidate, nor a non-const one on a const object
     cpp_deleted_member_check(C, M, Args, Cands0),   % ... and a deleted member that the arguments choose is refused (0.257)
    
     %% IN ITS OWN CLASS: a candidate's parameter type is written in the class's words and read at the CALL SITE,
@@ -1399,12 +1399,20 @@ cpp_refuse_prog(What) :- ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_prog_
 %% template's -- has no note. Mode is copy (a class's copy-initialization, whose constructors take no user conversion) or call
 cpp_noted(W, [], W) :- !.
 cpp_noted(W, Ns, with_notes(W, Ns)).
-cpp_cand_notes(Mode, C, Cands, As, Ns) :- findall(Q, member(cand(_, _, Q, _, _), Cands), Qs), nb_setval('$cpp_note_set', s(As, Qs)), catch(cpp_cand_keyed(Cands, 1, Mode, C, As, KNs), _, KNs = []), msort(KNs, S), findall(N, ( member(_-N, S), N \== none ), Ns).
-%% ... AND OF THE CANDIDATES THAT MISFIT ALIKE THE ONE THAT IS BETTER AT MORE ARGUMENTS FIRST (1.6.251; clang's CompareConversions): `f(b, 1)' over `f(S, ...)' and `f(int *, int)' notes the
-%% second before the first, whose ellipsis takes the 1. cpp_note_wins(+Ps, +As, -W): less than 0 by the number of the set's that it goes before
-cpp_note_wins(Ps, As, W) :- ( nb_getval('$cpp_in_lib', no), As = [_, _|_], nb_current('$cpp_note_set', s(As0, Qs)), As0 == As, Qs = [_, _|_], catch(cpp_list_vector(As, Ps, V), _, fail) -> findall(x, ( member(Q, Qs), Q \== Ps, catch(cpp_list_vector(As, Q, U), _, fail), cpp_note_sum(V, U, 0, N), N > 0 ), Xs), length(Xs, K), W is -K ; W = 0 ).
-cpp_note_sum([], [], N, N).
-cpp_note_sum([R|Rs], [Q|Qs], N0, N) :- R = r(_, _, K), Q = r(_, _, K1), ( K == bad -> ( K1 == bad -> D = 0 ; D = -1 ) ; K1 == bad -> D = 1 ; catch(cpp_list_cmp(R, Q, C), _, fail) -> ( C == better -> D = 1 ; C == worse -> D = -1 ; D = 0 ) ; D = 0 ), N1 is N0 + D, cpp_note_sum(Rs, Qs, N1, N).
+cpp_cand_notes(Mode, C, Cands, As, Ns) :- catch(cpp_cand_keyed(Cands, 1, Mode, C, As, KNs), _, KNs = []), msort(KNs, S), findall(N, ( member(_-N, S), N \== none ), Ns).
+%% ... AND OF THE CANDIDATES THAT MISFIT ALIKE THE ONE WHOSE FIRST CONVERSION IS THE BETTER ONE FIRST (1.6.251, by the argument since 1.6.280; clang's CompareConversions): `f(b, 1)' over
+%% `f(S, ...)' and `f(int *, int)' notes the second before the first, whose ellipsis takes the 1. cpp_note_wins(+Ps, +As, -W): each argument's kind and rank in their order, a standard
+%% conversion's before a user's, an ellipsis's and a misfit's, the exact one's before a promotion's and that before a conversion's
+cpp_note_wins(Ps, As, W) :- ( nb_getval('$cpp_in_lib', no), As = [_, _|_], catch(cpp_list_vector(As, Ps, V), _, fail) -> findall(R, ( member(r(T, A, K), V), once(cpp_note_rank(K, T, A, R)) ), W) ; W = [] ).
+cpp_note_rank(bad, _, _, 30).
+cpp_note_rank(ell, _, _, 20).
+cpp_note_rank(4, _, _, 10).
+cpp_note_rank(item(X), T, _, R) :- cpp_note_rank(plain, T, X, R).
+cpp_note_rank(plain, T, A, R) :- catch(cpp_set_rank(T, A, K), _, fail), ( K =:= 4 -> cpp_note_conv(T, A, R) ; K =:= 1 -> R = 0 ; K < 3 -> R = 1 ; R = 2 ).
+cpp_note_rank(_, _, _, 0).
+%% ... by a class's conversion function, what its result needs to be the parameter's
+cpp_note_conv(T0, A, R) :- cpp_type_or_self(T0, T1), ccl_unref(T1, T), \+ cpp_set_class(T, _), catch(( cpp_class_of_type_of(A, D), cpp_conv_result(D, T, RC), ccl_resolve_type(T, RT) ), _, fail), !, ( cpp_conv_mode(exact, RT, RC) -> R = 10 ; cpp_conv_rank(RT, RC, X), R is 10 + X ).
+cpp_note_conv(_, _, 10).
 cpp_cand_keyed([], _, _, _, _, []).
 cpp_cand_keyed([cand(P, inh(W, N2), Ps, V, K)|Cs], I, Mode, C, As, Ns) :- !, I1 is I + 1,   % an inherited constructor, its base's, with the using-declaration's note, before the class's own (1.6.214)
     ( catch(cpp_cand_verdict(cand(P, W, Ps, V, K), I, Mode, C, As, Key, N), _, fail) -> ( Key = k(X1, X2, X3, X40) -> ( X40 > 999 -> X4 is X40 - 1100 ; X4 is X40 - 100 ), X5 is X4 + 0.5, Ns = [k(X1, X2, X3, X4)-N, k(X1, X2, X3, X5)-N2|Ns1] ; Ns = [Key-N|Ns1] ) ; Ns = Ns1 ), cpp_cand_keyed(Cs, I1, Mode, C, As, Ns1).
@@ -1718,7 +1726,9 @@ cpp_del_cands(K, N, C, D, Rs, As) :- partition(cpp_cand_viable(C, As), Rs, Vs, N
 cpp_del_worded(C, As, Cd, Cd1) :- ( cpp_cand_viable(C, As, Cd) -> Cd = cand(P, W, Ps, V, K), atom_concat(W, ' has been explicitly deleted', W1), Cd1 = cand(P, W1, Ps, V, K) ; Cd1 = Cd ).
 cpp_cand_viable(C, As, Cd) :- \+ catch(cpp_cand_verdict(Cd, 1, call, C, As, _, _), _, fail).
 %% a function's overloads by its name, each at its line ('$cpp_fn_at'/4, the program's file), and a class's member functions of a name
-cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).
+cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), ( cpp_fn_cand(F, L, Ps, V), \+ cpp_friend_elsewhere(F, L, Ps, As) ), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).
+%% ... a friend that its class alone declares is one where an argument is of that class ([basic.lookup.argdep]/4; 1.6.280)
+cpp_friend_elsewhere(F, L, Ps, As) :- findall(C, ( catch('$cpp_friend_inst'(C, Fs), _, fail), member(function(L, _, _, F, Qs, _, _), Fs), length(Qs, N), length(Ps, N) ), Cs), Cs \== [], cpp_params_key(Ps, K), \+ ( catch('$cpp_fn_at'(F, K, _, _, L2), _, fail), L2 \== L ), \+ ( member(A, As), cpp_adl_arg_class(A, C1), memberchk(C1, Cs) ).
 cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), ( nb_current('$cpp_line', At), integer(At), At > 0 -> true ; At = none ), member(K-(L-Ps1-V), Ks), \+ ( member(K-(L2-_-V2), Ks), V2 == V, cpp_cand_later(At, L, L2) ),   % (one with an ellipsis is another function)
     findall(P, ( nth1(I, Ps1, P1), ( P1 = param(T, N), member(K-(L3-Ps3-V3), Ks), V3 == V, L3 \== L, nth1(I, Ps3, param(_, _, D)) -> P = param(T, N, D) ; P = P1 ) ), Ps).   % ... with the default arguments that its other declarations give ([dcl.fct.default]/4; 1.6.214)
 %% ... at the last of its declarations that stands before the error (1.6.214): the definition after it was named

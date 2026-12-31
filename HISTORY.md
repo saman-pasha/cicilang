@@ -596,6 +596,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.277 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: seven fixtures against clang 23 and seven broken copies, each caught; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.278 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: five fixtures against clang 23 and nine broken copies, each caught; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.279 | references to a path's object, designated items that narrow, a template's inherited constructors (the Not done list) | PROBES Seven fixtures against clang 23 and ten broken copies, each caught; the flow gate GREEN (0 findings); 454 lines of the lists that the step can reach, each right, and the twelve lines that 1.6.272 to 1.6.277 had broken. THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.280 | the notes of an operator's candidates in clang++'s order, C++20's reversed candidates, arrays of no bound (the Not done list) | PROBES Twenty fixtures against clang 23, each right; 1696 lines of the lists that the step can reach: 1694 right, and two fixtures corrected (one held an older expectation, which clang's own words replace, and one had a wrong name in it) and seen right. Found and mended by them: a reversed == beside a matching != was a candidate, 3 <=> v was refused, a member template that is not const was called on a const object, an operator declared later was called, a free postfix ++ over a plain struct was refused, an array of no bound of a nested class had a wrong size, and an array new's braces were not counted. THE BROKEN COPIES, THE FLOW GATE AND THE CHAIN RUN AFTER IT |
 
 ## M5 — the C++ mode
 
@@ -46204,4 +46205,20 @@ loss"). Each rule stands in RULES.md under this number, with its fixture in `tes
 
 What was seen of it: Seven fixtures against clang 23 and ten broken copies, each caught; the flow gate GREEN (0
 findings); 454 lines of the lists that the step can reach, each right, and the twelve lines that 1.6.272 to 1.6.277
-had broken. No gate and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+had broken. No other gate and no chain ran over it, so nothing else is claimed GREEN; they run once, over the
+finished list.
+
+## 1.6.280 — the notes of an operator's candidates in clang++'s order, C++20's reversed candidates, arrays of no bound
+
+**1.6.280: the notes of an operator's candidates in clang++'s order, C++20's reversed candidates, arrays of no
+bound.** A step of the Not done list (the owner's words: "Pull cocolog, rebuild and do not done items one by one to
+prevent work loss"). Each rule stands in RULES.md under this number, with its fixture in `test/c/group207/R` and its
+reason.
+
+What was seen of it: Twenty fixtures against clang 23, each right; 1696 lines of the lists that the step can reach:
+1694 right, and two fixtures corrected (one held an older expectation, which clang's own words replace, and one had a
+wrong name in it) and seen right. Found and mended by them: a reversed == beside a matching != was a candidate, 3 <=>
+v was refused, a member template that is not const was called on a const object, an operator declared later was
+called, a free postfix ++ over a plain struct was refused, an array of no bound of a nested class had a wrong size,
+and an array new's braces were not counted. The broken copies M611 to M668 and the flow gate run after it; no chain
+ran over it, so nothing here is claimed GREEN.

@@ -5561,7 +5561,7 @@ dr_op_word(div_zero(K), dz(K)).
 dr_op_word(overflow(_, _), ov).
 dr_op_word(range_cmp(K, _, _), rc(K)).
 dr_op_word(bool_cmp(K, _, _), rc(K)).
-dr_op_word(self_cmp(_), sc).
+dr_op_word(self_cmp(R), K) :- ( atom(R), sub_atom(R, _, _, _, ordering) -> K = scs ; K = sc ).   % (a three-way comparison's by its own operator, 1.6.280)
 dr_op_word(array_cmp(_), sc).
 dr_op_word(null_cmp(_, N, _, _), nc(N)).
 dr_op_word(str_cmp, st).
@@ -5593,6 +5593,7 @@ dr_op_place(W, F, L, R) :- dr_op_word(W, Key), dr_vp_tokens(F, L, Xs), findall(o
 dr_op_answer(lc(_), LT, _, _, drop) :- \+ integer(LT), !.
 dr_op_answer(lc(_), _, _, B, drop) :- ccl_lang(cpp), \+ ( member(tok(_, _, LB), B), integer(LB) ), dr_op_const(B, V), ( V =:= 0 ; V =:= 1 ), !.   % C++'s constant of a macro: `a || NULL', `a && ONE' (1.6.214; clang asks the operand's place)
 dr_op_answer(sc, _, [tok(_, _, LA)|_], _, drop) :- \+ integer(LA), !.
+dr_op_answer(scs, _, [tok(_, _, LA)|_], _, drop) :- \+ integer(LA), !.
 dr_op_answer(nc(N), LT, A, B, R) :- !, ( dr_op_names(A, N) -> A = [tok(_, _, LA)|_] ; B = [tok(_, _, LA)|_] ),
     ( LA = b(_, _, _) -> R = drop ; dr_line_file(LA, L1), ( LA = a(_, M, BL), LT = a(_, M, BL) -> dr_arg_notes(LA, plain, Ns) ; dr_line_notes(LA, Ns) ), R = at(L1, Ns) ).
 dr_op_answer(_, LT, _, _, at(L1, Ns)) :- dr_line_file(LT, L1), ( integer(LT) -> Ns = [] ; dr_arg_notes(LT, plain, Ns) ).
@@ -5614,6 +5615,7 @@ dr_op_fits(dz(K), X, _, B) :- ( K == division -> memberchk(X, ['/', '/=']) ; mem
 dr_op_fits(ov, X, A, B) :- memberchk(X, ['+', '-', '*']), dr_op_const(A, _), dr_op_const(B, _).
 dr_op_fits(rc(K), X, A, B) :- dr_op_cmp(X), dr_value_num(K, K0), ( dr_op_const(B, V) ; dr_op_const(A, V) ), V =:= K0, !.
 dr_op_fits(sc, X, A, B) :- dr_op_cmp(X), dr_op_same(A, B).
+dr_op_fits(scs, '<=>', A, B) :- dr_op_same(A, B).
 dr_op_fits(nc(N), X, A, B) :- memberchk(X, ['==', '!=']), ( dr_op_names(A, N), dr_op_null(B) ; dr_op_names(B, N), dr_op_null(A) ), !.
 dr_op_fits(st, X, A, B) :- dr_op_cmp(X), ( member(tok(K, _, _), A) ; member(tok(K, _, _), B) ), memberchk(K, [str, wstr, u8str, u16str, u32str]), !.
 dr_op_fits(na, X, A, B) :- memberchk(X, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=']), ( dr_op_gnull(A) ; dr_op_gnull(B) ), !.

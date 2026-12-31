@@ -104,9 +104,16 @@ cpp_enif_core(Ps, K, N) :- cpp_params_key(Ps, K0), ( ccl_enif_of(Ps, Es) -> leng
 %% which no table of the reader's holds, stays
 cpp_seen_cands(F, Cs0, Cs) :- cpp_seen_later(F, Later), !, findall(C, ( member(C, Cs0), cpp_params_key(C, K), \+ memberchk(K, Later) ), Cs).
 cpp_seen_cands(_, Cs, Cs).
+cpp_seen_later(F, Later) :- atom(F), atom_concat('op.', W0, F), !, atom_concat(W1, N0, W0), atom_concat(W, '.', W1), \+ sub_atom(N0, _, _, _, '.'), cpp_op_word(Op, W), findall(K, ( '$cpp_fn'(F, K, Ps, _, _), cpp_op_unseen(Op, F, K, Ps) ), Later), Later \== [], !.
 cpp_seen_later(F, Later) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-PsL-All, CS),
     findall(K1, ( member(P1, PsL), catch(cpp_params_key(P1, K1), _, fail) ), Ks), findall(K2, ( member(P2, All), catch(cpp_params_key(P2, K2), _, fail), \+ memberchk(K2, Ks) ), Later), Later \== [],
     forall(member(K3, Later), '$cpp_fn'(F, K3, _, _, _)), !.   % each later key one of the name's
+%% ... AND AN OPERATOR THAT ONLY A LATER DECLARATION GIVES (1.6.280; [basic.lookup.unqual]/4, [basic.scope.namespace]/1): `return a < 3;' before `bool operator<(V, int)' called it, and before
+%% a better one the later one, with no word. One of a namespace or of the file is seen once its item was walked; a friend that its class declares is, and in a template's instance each is
+cpp_op_unseen(Op, F, K, Ps) :- nb_getval('$cpp_in_lib', no), \+ ( nb_current('$cpp_making', Ms), Ms \== [] ), catch('$cpp_op_ns'(F, K, _), _, fail), cpp_decl_key(Ps, K1, _), \+ cpp_decl_seen(d(operator(Op), K1, _, _, _)), \+ cpp_decl_seen(d(friend(Op), K1, _, _, _)), !.
+cpp_op_unseen_call(Op, N, F) :- nb_getval('$cpp_in_lib', no), \+ ( nb_current('$cpp_making', Ms), Ms \== [] ),
+    (   catch('$cpp_op_ns'(N, K, _), _, fail), ( F == N -> true ; atomic_list_concat([N, '.', K], F) ) -> '$cpp_fn'(N, K, Ps, _, _), cpp_op_unseen(Op, N, K, Ps)
+    ;   catch('$cpp_fninst'(F, N, TPs, _, _, Ps, _), _, fail), catch('$cpp_op_ns'(tmpl(N), L-Ps, _), _, fail), '$cpp_tmpl'(N, TPs, _), \+ cpp_decl_seen(d(tmpl(L), _, _, _, _)) ), !.
 cpp_enif_left(F) :- nb_getval('$cpp_in_lib', no), '$cpp_fn'(F, _, Ps, _, _), ccl_enif_of(Ps, _), !.
 cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-_-_, CS), !.   % ... where none that it saw takes the arguments: `no matching function'
 %% TWO OF THE PROGRAM'S OVERLOADS WHOSE PARAMETERS DIFFER ONLY BY A VALUE AND A CONST LVALUE REFERENCE OF ONE TYPE RANK ALIKE

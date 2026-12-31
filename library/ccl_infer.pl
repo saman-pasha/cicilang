@@ -990,8 +990,14 @@ ccl_literal_of(E, V) :- ccl_string_item(V), catch(ccl_resolve_type(E, R), _, fai
 ccl_elide_record(MT, Is0, Sub, Rest) :- ccl_resolve_type(MT, MT1), ccl_members_of(MT1, Ms00), ccl_base_parts(MT1, Ms00, Ms0), ccl_initialized_members(Ms0, Ms1),
     ( MT1 = base(_, [union(_, _)]), Ms1 = [M1|_] -> Ms = [M1] ; Ms = Ms1 ), ccl_elide_members(Ms, Is0, Sub, Rest).
 %% ... a C++17 aggregate's direct bases before its members (1.6.218; [dcl.init.aggr]/2, /15): `S s[] = {1, 2, 3, 4};' over `struct S : B { int b; }' had four elements where clang++ has two, and `sizeof s' was wrong with no word
-ccl_base_parts(MT1, Ms, Ns) :- ( ccl_lang(cpp), catch(ccl_record_tag(MT1, N), _, fail), atom(N), ccl_nm_get('$ccl_cls_bs', N, Bs), is_list(Bs), \+ ( member(B, Bs), \+ B = base(_, _) ), \+ ( member(member(_, BN, _), Ms), atom(BN), sub_atom(BN, 0, _, _, '$base') )
+ccl_base_parts(MT1, Ms, Ns) :- ( ccl_lang(cpp), catch(ccl_record_tag(MT1, N), _, fail), atom(N), ccl_cls_bs_of(N, Bs), is_list(Bs), \+ ( member(B, Bs), \+ B = base(_, _) ), \+ ( member(member(_, BN, _), Ms), atom(BN), sub_atom(BN, 0, _, _, '$base') )
     -> findall(member(T, '$base', none), ( member(base(_, Q), Bs), T = base([], [typedef(Q)]), \+ ( catch(( ccl_resolve_type(T, R), ccl_members_of(R, BMs) ), _, fail), ccl_base_parts(R, BMs, []) ) ), Ps), append(Ps, Ms, Ns) ; Ns = Ms ).   % (the desugared record has its base's own member; an empty base takes no item)
+%% ... THE BASES OF THE CLASS THAT THE NAME IS THERE (1.6.280): of two classes of one name, `c0::V' with none and `c3::V : B', the last one declared gave the bases of both, so that
+%% `V s[] = {1, 2, 3, 4};' of the first was `excess elements in struct initializer', a valid program. By the class's path: the reader looks from the class and the namespace that it
+%% reads outwards, the desugaring asks the class's own
+ccl_cls_bs_of(N, Bs) :- ( nb_current('$ccl_reading', [_|_]) -> ccl_cls_bs_near([], N, K) ; catch(dr_class_spelled(N, S), _, fail), atom(S), atom_concat('::', S, K) ), ccl_nm_get('$ccl_cls_bsq', K, Bs0), !, Bs = Bs0.
+ccl_cls_bs_of(N, Bs) :- ccl_nm_get('$ccl_cls_bs', N, Bs).
+ccl_cls_bs_near(P1, N, K) :- is_list(P1), \+ ( member(X, P1), \+ atom(X) ), ccl_cls_key_enc(E), ( E \== none -> atomic_list_concat(Ls, '::', E), Ls = [_|P0] ; ccl_ns_path_now(P0) ), findall(P, append(P, _, P0), Ps0), reverse(Ps0, Ps), member(P, Ps), append([''|P], P1, P2), append(P2, [N], L), atomic_list_concat(L, '::', K), ccl_nm_get('$ccl_cls_bsq', K, _), !.
 %% AN ITEM'S PLACE PASSES THE UNNAMED BIT-FIELDS (1.6.196; C17 6.7.9/9, [dcl.init.aggr]/8: the unnamed members take no part in an
 %% initialization): the first member at I0 or past it that a list's item can initialize. A local's list gave one to `int : 4' --
 %% `struct { int a; int : 4; int b; } z = { k, k + 1 };' had b zero --, and `int : 0' was `no member named 'anon''

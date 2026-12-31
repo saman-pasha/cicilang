@@ -6245,6 +6245,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   = { ... };` in the file is an array of `CSS_NPROPS` elements, and a longer list is refused (the lowering's topic of
   initializers), where the list's count was the bound, with no word -- after an `extern`, in a header or in the file,
   and after a tentative definition. `test/c/run/xmacro.c`; the driver gate. (0.104, 0.108, 0.310)
+- AN ELEMENT'S CLASS IS THE ONE THAT THE NAME IS THERE (1.6.280; [dcl.init.aggr]/13, /15; `ccl_elem_unsure/1`,
+  `ccl_elem_own/2`, `ccl_cls_bs_of/2`): `V s[] = {1, 2, 3, 4};` over `struct A { struct V { int k, j; }; ... }` had
+  four elements, so `sizeof` said 32 with no word, since the read's table does not hold a class that a class defines;
+  and of two classes of one name in two namespaces the bases of the last one were both's, `excess elements in struct
+  initializer` of a valid program. The bound comes from the members that the class's own types give, by the path of
+  the class and of the namespace around (`'$ccl_cls_bsq'`, `'$ccl_cls_qks'`), and where the read does not know them it
+  is left to the desugaring. `test/c/group207/R/opn_r4.cpp`, `opn_r5.cpp`.
 - ... AND THE BOUND OF A LATER ONE (1.6.120; C17 6.2.7/3; `ir_composite_arrays/2`, before the lowering's table): the
   program's own declarations at file scope of an array of no bound take another declaration's bound, `int a[]; int
   a[5];` one array of five -- it was `[0 x i32]`, the program's writes past its object, and `sizeof a` not lowered. A
@@ -9292,6 +9299,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_new_node/3`). `new T` and `new (p) T` with no initializer are `new_default(T)`, default-initialization, apart
   from `new T()`, `new(T, [])`, value-initialization, and `new T{}`, `new_brace(T, [])`, list-initialization (reader
   122, 224; the Constructors topic says what each does). (0.61, 0.71, 0.86, 0.127, 1.6.62)
+- AN ARRAY NEW TAKES ITS BOUND FROM ITS LIST (1.6.280; [expr.new]/9, P1009; `ccl_new_bound//1`, `cpp_new_counted/2`):
+  `new int[]{1, 2, 3}`, `new V[](V{1, 2})`, `new char[]{"abc"}` and `new int[][2]{{1, 2}, {3}}` were `could not read
+  this item`. The items are counted as a declaration's are, a literal's characters with its zero, and with no
+  initializer the words are `array size must be specified in new expression with no initializer`. An array of
+  characters and a row of one take their literal (`cpp_new_fill/5`: `new char[2][4]{"abc", "de"}` was `assigning to
+  'char' from incompatible type`), a plain struct's elided braces are its elements', `new V[2]{1, 2, 3, 4}`, and a
+  literal or a list that the array does not hold is refused in the words of a declaration.
+  `test/c/group207/R/opn_r6.cpp`, `opn_w14.cpp`.
 - A braced list stands as an argument (`ccl_args`), an assignment's right side ([expr.ass]/9; `ccl_assign_right`), a
   default argument (`ccl_param_default`), a subscript `a[{1, 2}]`, a designator's value `.b{2}` (`ccl_init_item`) and
   `return {a, b}`. (0.79, 0.84, 0.88, 0.93)
@@ -13283,7 +13298,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`cpp_note_friend_sets/1`), since an instance is made after other functions of the name are named. ITS SYMBOL is by
   its class's namespace and its parameters resolved in the class (`cpp_friend_itas/0`): a nested class's and a template
   instance's, `_Z4areaRK1WIdE`, kept this compiler's name, one name in every unit. A CALL THAT NO ARGUMENT'S CLASS GIVES
-  THE FRIEND is clang++'s `use of undeclared identifier 'one'` ([basic.lookup.argdep]/4; `cpp_friend_unfound/2`), where
+  THE FRIEND is clang++'s `use of undeclared identifier 'one'` ([basic.lookup.argdep]/4; `cpp_friend_elsewhere/2`), where
   no other function, template, local, member or library function has the name (`cpp_note_friend_only/0`): `one(5)` over
   `friend int one(const A &)` handed 5 as the reference with no word. Fixtures `friends1.cpp` to `friends7.cpp`.
 - A FRIEND TEMPLATE THAT ITS CLASS ALONE DEFINES IS OF THE CLASS'S NAMESPACE ([namespace.memdef]/3; 1.6.214;
@@ -15792,6 +15807,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A member template called BARE with explicit arguments is found in the class, then in each base
   ([class.member.lookup]; `cpp_member_template_of`), and checked in its declaring class; `this` goes through the base
   hops, null for a static. Fixture: `basetmpl.cpp`. (0.79, 0.93)
+- A MEMBER TEMPLATE THAT IS NOT CONST SERVES NO CONST OBJECT (1.6.280; [over.match.funcs]/4; `cpp_const_mcands/3`,
+  `cpp_const_no_mt/3`): `v.f(3)`, `v(3)`, `v[3]`, `v + 3`, `p->f(3)` and a bare `f(3)` in a const member function over
+  `template <class T> int f(T)` of a const v were built; each is `no matching member function for call to 'f'` with
+  the note `candidate function template not viable: 'this' argument has type 'const V', but method is not marked
+  const` (`cpp_rc_this_tmpl/4`), a static one and one of an explicit object parameter excepted. `opn_w4.cpp`,
+  `opn_r7.cpp`.
+- A CALL WITH WRITTEN TEMPLATE ARGUMENTS THAT NO MEMBER TEMPLATE TAKES HAS CLANG++'S WORDS (1.6.280;
+  `cpp_mt_unfit/2`): `f<int>(3)` in a member function and `V::g<int>(4)` over `template <class T> int f(T *)` were
+  `not lowered yet: template_without_body(f)` and `no_member_template(g)`; the plain functions of the name are no
+  candidates of such a call, a template's count is asked before its arguments (`cpp_rc_written/2`), and of several
+  classes with the name the candidates are the call's own class's (`cpp_rc_cls/2`). `opn_w7.cpp`.
 - `X::f<U>(args)` goes to `cpp_member_template_call` (`cpp_call`'s `scoped(Path, tmpl(M, TArgs))` clause), with a null
   `this` for a static. (0.72)
 - A member ALIAS template: `C::template _Select<A, B>` resolves through `cpp_member_alias_of`, a clause before
@@ -17438,6 +17464,20 @@ is in `test/cpp/run/`.
   (`cpp_logic_side/4`, `both(_, _)`), and an object compared with itself has its `self-comparison always evaluates to
   true` before the error (`cpp_self_cmp_warn/3`). A library's body keeps its terms. Fixtures `classop1.cpp` and
   `classop4.cpp` to `classop6.cpp`.
+- C++: AN OPERATION'S CANDIDATES STAND IN CLANG'S ORDER, THE TEMPLATES AND C++20'S REWRITTEN ONES AMONG THEM (1.6.280;
+  [over.match.oper]/3; clang's CompareOverloadCandidatesForDisplay; `cpp_op_notes/4`, `cpp_op_sources/4`,
+  `cpp_op_member_note/5`, `cpp_op_free_fn/6`, `cpp_op_free_tmpl/6`, `cpp_op_key/7`): the misfits first, those that a
+  `&` or a `*` mends before the others, then by the first conversion that differs -- each argument's kind and rank in
+  their order, a standard conversion's before a user's, an ellipsis's and a misfit's (`cpp_note_wins/3`) --, then by
+  their lines; then the templates whose deduction failed, by clang's rank of the reason (`cpp_rc_rank/2`); then the
+  wrong counts. A member's count is asked before its object. From C++20 on `!=` and the orderings note the `==` and
+  the `<=>` that they are rewritten to, and each function of two unlike parameters a second time, `candidate function
+  (with reversed parameter order)`, whose operand for a member is the `object argument`. The free functions are those
+  that the lookup finds there (`cpp_op_found/5`): of the nearest namespace around that declares one, of a
+  using-directive's, of an operand's class's and of its bases', a friend that its class alone declares where an
+  operand is of that class, none that a later line declares; a call's notes leave out another class's friend too
+  (`cpp_friend_elsewhere/4`). Before it the templates had no note, the reversed ones none, and an unrelated namespace's
+  operator had one. `test/c/group207/R/opn_w1.cpp` to `opn_w5.cpp`, `opn_w8.cpp`, `opn_w9.cpp`, `opn_w13.cpp`.
 - C++: OVER A CONST OBJECT OF A CLASS OR A STRUCT THE OPERATORS DECIDE, NOT THE PLACE (1.6.214; [over.match.oper]/2,
   [over.match.funcs]/5; `cpp_record_place/1`, `cpp_const_object_check/3`): `p += 4`, `++p`, `p++` and `p = 7` over a
   `const P p` whose operators are const member functions -- a proxy's assignment, C++23's `vector<bool>::reference`'s
@@ -18057,6 +18097,24 @@ is in `test/cpp/run/`.
   order, `operator==(y, x)` is tried, once per pair (`'$cpp_reversing'`); `x != y` is then `!(y == x)`, a class on
   either side. Why: libc++ 18 writes `operator==(const _CharT *, __nul_terminator)` alone, and `sentinel_for` asks
   `__nul_terminator == p`. `reversedeq.cpp`. (0.115)
+- A MATCHING `operator!=` TAKES THE REVERSED `==` AWAY (1.6.280; [over.match.oper]/4; `cpp_rev_barred/5`,
+  `cpp_rev_free_barred/3`, `cpp_rev_ne/3`): `3 == v` over a class with `bool operator==(int) const` and `bool
+  operator!=(int) const`, or over the same two of a namespace, is clang++'s `invalid operands to binary expression
+  ('int' and 'V')`; the `==` was called with no word. The class of the reversed call's object and its bases are
+  searched for a `!=` of the same parameters, the namespace of a free one for one that is no hidden friend alone, and
+  a template's match is one of the same parameters by their places. `opn_w10.cpp`, `opn_r1.cpp`.
+- `3 <=> v` IS `0 <=> (v <=> 3)` (1.6.280; [over.match.oper]/3.4.4, /9; `cpp_rev_ordering/3`): over
+  `std::strong_ordering operator<=>(int) const`, a free one, a template and an int's it was `not lowered yet:
+  three_way_comparison_of_a_class`, a valid program refused. Two operands that no candidate takes have clang++'s words
+  and notes, and an ordering whose <compare> is not included the note of the function that the comparison was
+  rewritten to. `opn_r2.cpp`, `opn_w9.cpp`.
+- AN OPERATOR THAT ONLY A LATER LINE DECLARES IS NO CANDIDATE (1.6.280; [basic.lookup.unqual]/4; `cpp_op_unseen/4`,
+  `cpp_op_unseen_call/3`, `cpp_seen_later/2`): `int f(V a) { return a < 3; }` before `bool operator<(V, int)` called
+  it, and beside an earlier `operator<(V, long)` the later one was the better, a wrong value with no word. An operator
+  is seen once its item was walked (`cpp_item_seen/1`, a template's by its line); a friend that its class declares is,
+  and in a template's instance each is, by argument-dependent lookup. `opn_w13.cpp`, `opn_r3.cpp`.
+- A FREE POSTFIX STEP SERVES A PLAIN STRUCT (1.6.280; [over.inc]): `V operator++(V &a, int)` over `struct V { int k;
+  };` was not asked, `cannot increment value of type 'V'`, a valid program refused. `opn_r3.cpp`.
 - `a <=> b` of a class calls its `operator<=>`, member or free (a hidden friend among them, 0.113), else refuses
   `three_way_comparison_of_a_class(C)`; a plain struct with none refuses too, never the scalar rule. An `auto` operator
   deduces its result as a plain function does (`cpp_item`). `friendreq.cpp`. Of scalars it is
@@ -18477,6 +18535,11 @@ is in `test/cpp/run/`.
 - AN OPERATOR TEMPLATE'S DEPENDENT PARAMETER IS ASKED NOTHING at its declaration (`cpp_no_class_param/2`,
   `ccl_op_free/4`): `template <unsigned N> int operator&(const Bits<N> &, int);` before Bits is defined made the class
   `Bits<N>` of the parameter itself, and the build failed without saying why. Fixture `tmplop1.cpp`. (1.6.214)
+- AN OPERATOR FUNCTION NEEDS A PARAMETER OF A CLASS OR AN ENUMERATION, A POINTER TO ONE IS NONE (1.6.280;
+  [over.oper.general]/7; `ccl_op_no_class/1`, `ccl_op_said/2`): `bool operator<(int, W *)`, one over a typedef of a
+  pointer, an array, a pointer to a member and a friend's were taken with no word; each is `overloaded 'operator<'
+  must have at least one parameter of class or enumeration type`, a later declaration of the same one once, and a
+  parameter that names a template's parameter is not asked. `opn_w6.cpp`.
 - A POINTER RETURNED AS A TRUTH VALUE LEAVES NO BORROW BEHIND (C17 6.3.1.2, [conv.bool]; `ck_ret_truth/1`): `bool
   f(int n) { return &n; }` and `return ar;` of a local array were refused, `a borrow leaves the function`; new memory
   returned so is a leak, which built. Fixtures `boolret1.c`, `boolret2.c`. (1.6.214)
@@ -18630,8 +18693,8 @@ is in `test/cpp/run/`.
   a temporary. An aggregate with a default member initializer or a base, given in braces to a parameter, narrows not. Since
   1.6.249 a class's one member of a name was `no matching member function`: it says `cannot initialize a parameter of type
   'void *' with an lvalue of type 'const int *'` again, and of a class's value `no viable conversion from 'C1' to 'void *'`
-  with its conversion functions' notes. The notes of candidates that misfit alike stand by the arguments that each is
-  better at (`cpp_note_wins/3`). mm_be2.cpp, mm_bf1.cpp to mm_bf4.cpp, mm_bg1.cpp, mm_bg2.cpp, mm_bg4.cpp, mm_bg5.cpp.
+  with its conversion functions' notes. The notes of candidates that misfit alike stand by their first
+  conversion that differs (`cpp_note_wins/3`, clang's CompareConversions, 1.6.280). mm_be2.cpp, mm_bf1.cpp to mm_bf4.cpp, mm_bg1.cpp, mm_bg2.cpp, mm_bg4.cpp, mm_bg5.cpp.
   (1.6.251)
 - EVERY OVERLOAD SET OF THE PROGRAM'S IS RANKED AS A WHOLE FIRST (1.6.252; [over.match.best]/2; `cpp_lists_ranked/3`,
   `cpp_member_lists/4`, `cpp_ctor_lists/3`): the functions, the instances of the templates that hold and the ellipses are
@@ -28681,6 +28744,8 @@ in the first topic (The ccllib gate).
   operand (`cpp_src_words/1`, `cpp_src_asked/2`); an initialized variable and a parameter are named where the words are
   made (`cpp_src_var_type/3` in `ir_init_src/2`, `cpp_passing/6`), and the driver's as-written name is not taken where the
   words' type has another scope.
+  A NAME THAT A using-directive OR A using-declaration LETS STAND BARE is written so (1.6.280; `cpp_src_opened/2`): `W w;
+  w < 3;` under `using namespace n;` was `('n::W' and 'int')`, `opn_w11.cpp`.
   THE FILE'S TYPEDEFS HAVE THEIR AKA AT EACH OPERAND TOO, in C and in C++ (`ir_val_text/3`, `ir_opnd_text/3`): `-f`,
   `*n`, `n % 2.0`, `switch (x)`, `(int *)x` and `delete n` named the canonical type. Fixtures `srctype1.cpp` to
   `srctype10.cpp`.
@@ -28811,7 +28876,9 @@ in the first topic (The ccllib gate).
   number of parameters (2 vs 1)`, then `type mismatch at 1st parameter ('int' vs 'double')` for the first parameter
   whose type differs, its top-level qualifiers aside, then `different return type ('void' vs 'int')`, and none where an
   ellipsis alone differs -- at an initializer, an assignment, a return and a call. An overload set named as the source,
-  bare, qualified or by its address, is its target's to choose ([over.over]; `cpp_fn_set_src/1`), and a declaration's
+  bare, qualified or by its address, is its target's to choose ([over.over]; `cpp_fn_set_src/1`; a name of an
+  enumeration's or a class's scope is none, 1.6.280: `F::f1` of `enum class F { f1 };` beside two functions `f1` was
+  `address of overloaded function 'f1' does not match required type 'F'`, `opn_r3.cpp`), and a declaration's
   attribute that rides in its result's qualifiers, `unavailable(L, M, N)`, is no difference (`cpp_top_unqual/2`): the
   chain's first run met both, `int (*pd)(double) = &n::h;` beside `n::h(int)` and `[[clang::unavailable]] int q(int)`'s
   `different return type ('int' vs 'int')`. A MEMBER FUNCTION'S ARGUMENT that is a function or a pointer to one for its
@@ -36817,9 +36884,8 @@ gate's do.
   done in 1.6.186, 1.6.187 and 1.6.188: an enumerator's notes before its error, `_Alignof(foo_t *)`'s GNU word and `_Alignof(bar_t)`'s
   after its error in a function.)
 - WHAT 1.6.270 TO 1.6.279 LEAVE, each against clang++ 23. WORDS: `new K{.a = 2.5}` has no conversion warning after its narrowing error;
-  `std::cin`, `std::cout` and their kin are `'std::istream'`, where clang++ writes `'istream'`; an operator that no member takes has no
-  note of the class's member template; `std::vector<int> w = v;` of a vector of strings names its target `'std::string' (aka
-  'std::vector<int>')`; a `std::function` called with a wrong argument is `not lowered yet: call(id(f))`; an instance's enumerator
+  `std::cin`, `std::cout` and their kin are `'std::istream'`, where clang++ writes `'istream'`; `std::vector<int> w = v;` of a vector of
+  strings names its target `'std::string' (aka 'std::vector<int>')`; a `std::function` called with a wrong argument is `not lowered yet: call(id(f))`; an instance's enumerator
   is at the class's line; `if (a > 3) goto M; if (1) return a; else { M: a++; }` has no -Wreturn-type; a library header that the
   program includes inside a namespace says `unused attribute` of its own `#pragma clang attribute`. TIME: ZiguratIP's `basepage.cpp`,
   `httpresponse.cpp`, `x509.cpp`, `types.cpp` and `test_cryptography.cpp` did not end in 500 s. A profile of `loadlibrary.cpp`
