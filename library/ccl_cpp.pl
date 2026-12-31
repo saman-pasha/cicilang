@@ -119,7 +119,7 @@ cpp_opaque_put([A|As], N, B, As1) :- !, cpp_opaque_puts([A|As], N, B, As1).
 cpp_opaque_put(E, N, B, E1) :- compound(E), E =.. [F|As], cpp_opaque_puts(As, N, B, As1), E1 =.. [F|As1].
 cpp_opaque_puts([A|As], N, B, [A1|As]) :- cpp_opaque_put(A, N, B, A1), !.
 cpp_opaque_puts([A|As], N, B, [A|As1]) :- cpp_opaque_puts(As, N, B, As1).
-ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_outs_note(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0q), cpp_ool_dargs(Units0q, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_outs_note(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0v), cpp_vt_outs(Units0v, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0q), cpp_ool_dargs(Units0q, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     cpp_td_outer(Units1, Units1o), catch(( cpp_redef_lib_drops(Units1o, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_rc_ndsts(Units2), cpp_units(Units2, Units10z), cpp_rc_asserts_left(Units10z, Units10), cpp_late_end, cpp_unev_units(Units10, Units10a), cpp_slk_units(Units10a, Units11), cpp_tc_used(Units11, Units8), cpp_rc_defs_in(Units8, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), nb_setval('$cpp_bef_cls', []), cpp_auto_protos(Units9, Units9a), cpp_tls_units(Units9a, Units).   % ... and each template's own text, for its words (1.6.196)
 %% (a thread's objects through their accessors (1.6.196))
 %% ... and a declaration of a function whose result is deduced is no declaration for the passes after this one, the definition's is
@@ -289,6 +289,37 @@ cpp_qual_defs([], []).
 cpp_qual_defs([unit(Is)|Us], [unit(Js)|Vs]) :- !, findall(P, cpp_qd_nspath(Is, [], P), Ps0), sort(Ps0, Ps), findall(d(P, T, L), cpp_qd_tagdecl(Is, [], P, T, L), Ds),
     cpp_qd_items(Is, c(Ps, Ds, Is), Js0), cpp_qd_faults(Js0, Js0, []), cpp_qd_nested(Js0, Js), cpp_qual_defs(Us, Vs).
 cpp_qual_defs([U|Us], [U|Vs]) :- cpp_qual_defs(Us, Vs).
+%% A MEMBER VARIABLE TEMPLATE DEFINED OUT OF ITS CLASS (1.6.282; [temp.mem]/1, [temp.expl.spec]/2), `struct B { template <class T> static T tv; };' then `template <class T> T B::tv = T(3);' and `template <> long B::tv<long> = 9;', is defined
+%% where its class declares it, its parameters by the class's names: the class's declaration alone had no value, and a use ended the build with a `type_error'
+cpp_vt_outs(Us, Vs) :- findall(D, ( member(unit(Is), Us), cpp_vt_out(Is, [], D) ), Ds), ( Ds == [] -> Vs = Us ; cpp_vt_out_units(Us, Ds, Vs) ).
+cpp_vt_out_units([], _, []).
+cpp_vt_out_units([U|Us], Ds, [V|Vs]) :- ( U = unit(Is) -> cpp_vt_out_items(Is, [], Ds, Js), V = unit(Js) ; V = U ), cpp_vt_out_units(Us, Ds, Vs).
+cpp_vt_out(Is, P0, D) :- member(I, Is), nonvar(I),
+    (   I = namespace(_, N0, Js), is_list(Js), cpp_qd_seg(N0, N) -> cpp_vt_seg(N, N1), append(P0, [N1], P1), cpp_vt_out(Js, P1, D)
+    ;   I = template(L, TPs0, X), nonvar(X), ( X = template(_, TPs, Y) -> CT = TPs0 ; Y = X, TPs = TPs0, CT = [] ), nonvar(Y), Y = declaration(_, _, _, [var(scoped(Q, N), T, Init)]), Init \== none, is_list(Q), findall(S, ( member(S0, Q), cpp_vt_seg(S0, S) ), Q1), \+ memberchk(global, Q1),
+        ( CT == [] -> forall(member(S1, Q), atom(S1)) ; true ), D = vd(P0, Q1, N, CT, TPs, T, Init, L) ).
+cpp_vt_seg(S, N) :- ( S = tmpl(N0, _) -> N = N0 ; S = inline(N0) -> N = N0 ; N = S ).
+cpp_vt_out_items([], _, _, []).
+cpp_vt_out_items([I|Is], P, Ds, [J|Js]) :-
+    (   I = namespace(L, N0, Ks), is_list(Ks), cpp_qd_seg(N0, N) -> cpp_vt_seg(N, N1), append(P, [N1], P1), cpp_vt_out_items(Ks, P1, Ds, Ks1), J = namespace(L, N0, Ks1)
+    ;   I = declare(L, base(Q, [C])), cpp_vt_out_class(C, P, [], Ds, C1) -> J = declare(L, base(Q, [C1]))
+    ;   I = template(L, CT, declare(L1, base(Q, [C]))), cpp_vt_out_class(C, P, CT, Ds, C1) -> J = template(L, CT, declare(L1, base(Q, [C1])))
+    ;   J = I ), cpp_vt_out_items(Is, P, Ds, Js).
+cpp_vt_out_class(class(K, C, Bs, Ms), P, CT, Ds, class(K, C, Bs, Ms1)) :- atom(C), is_list(Ms), append(P, [C], P1), member(vd(P0, Q, _, _, _, _, _, _), Ds), cpp_vt_out_at(P0, Q, P1, Rest), ( Rest == [] -> true ; Rest = [_|_] ), !, cpp_vt_out_members(Ms, P1, CT, Ds, Ms1).
+%% the class of the path P1 is the definition's Q as the namespace P0 sees it, or holds it, Rest the segments after
+cpp_vt_out_at(P0, Q, P1, Rest) :- append(Pre, _, P0), append(Pre, Q, A), append(P1, Rest, A), !.
+cpp_vt_out_members([], _, _, _, []).
+cpp_vt_out_members([M|Ms], P, CT, Ds, Js) :-
+    (   M = template(L, TPs, member(MT, N, none)), atom(N), findall(D, ( member(D, Ds), D = vd(P0, Q, N0, _, _, _, _, _), ( N0 == N -> true ; N0 = tmpl(N1, _), N1 == N ), cpp_vt_out_at(P0, Q, P, []) ), Us), Us \== []
+    ->  ( member(vd(_, _, N2, CT2, TPs2, _, I2, _), Us), N2 == N, cpp_vt_out_params(TPs, TPs2, TPs3, Map1), cpp_vt_out_params(CT, CT2, _, Map2) -> append(Map1, Map2, Map), ( Map == [] -> I3 = I2 ; cpp_rename_names(I2, Map, I3) ), J = template(L, TPs3, member(MT, N, vt_init(I3))) ; J = M ),
+        findall(template(L4, TPs4, member(T4, tmpl(N, Pat), vt_init(I4))), ( member(vd(_, _, tmpl(N3, Pat), _, TPs4, T3, I4, L4), Us), N3 == N, cpp_vt_out_static(T3, T4) ), Ss), append([J|Ss], Js1, Js)
+    ;   M = nested(base(Q5, [C])), cpp_vt_out_class(C, P, [], Ds, C1) -> Js = [nested(base(Q5, [C1]))|Js1]
+    ;   Js = [M|Js1] ), cpp_vt_out_members(Ms, P, CT, Ds, Js1).
+%% the class's parameters, one of no name with the definition's, and the names of the definition's that differ
+cpp_vt_out_params([], [], [], []).
+cpp_vt_out_params([tparam(K, N, D)|Ps], [tparam(_, N2, _)|Qs], [tparam(K, N1, D)|Rs], Map) :- ( N == anon -> N1 = N2, Map = Map1 ; N2 == N -> N1 = N, Map = Map1 ; N2 == anon -> N1 = N, Map = Map1 ; N1 = N, Map = [N2-N|Map1] ), cpp_vt_out_params(Ps, Qs, Rs, Map1).
+cpp_vt_out_static(base(Q, S), base([static|Q], S)) :- !.
+cpp_vt_out_static(T, T1) :- T =.. [F, X, T0], memberchk(F, [ptr, arr, ref, rref]), cpp_vt_out_static(T0, T2), T1 =.. [F, X, T2].
 cpp_qd_nspath(Is, P0, P) :- member(namespace(_, N0, Js), Is), is_list(Js), cpp_qd_seg(N0, N), append(P0, [N], P1), ( P = P1 ; cpp_qd_nspath(Js, P1, P) ).
 %% a path's segment: a named namespace's name, an inline one's inline(Name)
 cpp_qd_seg(N, N) :- atom(N), N \== anon, !.
@@ -300,7 +331,7 @@ cpp_qd_match([Q|Qs], [S|P]) :- ( S == Q -> true ; S == inline(Q) ), cpp_qd_match
 cpp_qd_items([], _, []).
 cpp_qd_items([I|Is], C, [J|Js]) :- ( cpp_qd_item(I, C, J0) -> J = J0 ; J = I ), cpp_qd_items(Is, C, Js).
 cpp_qd_item(declare(L, base(Q, [S])), c(Ps, Ds, _), J) :- compound(S), cpp_qd_split(S, Qs, T, S1), is_list(Qs), Qs \== [], atom(T), member(P, Ps), cpp_qd_match(Qs, P), !,
-    ( member(d(Pd, T, Ld), Ds), cpp_qd_match(Qs, Pd), integer(Ld), integer(L), ccl_line_before(Ld, L) -> cpp_qd_wrap(Pd, L, declare(L, base(Q, [S1])), J), cpp_qd_note(S1)
+    ( member(d(Pd, T, Ld), Ds), cpp_qd_match(Qs, Pd), integer(Ld), integer(L), ( ccl_line_before(Ld, L) -> true ; Ld =:= L ) -> cpp_qd_wrap(Pd, L, declare(L, base(Q, [S1])), J), cpp_qd_note(S1)
     ; cpp_qd_key(S, K), atomic_list_concat(Qs, '::', NsN), throw(error(not_lowered(qual_def_undeclared(K, T, NsN)), where(file, line(L)))) ).   % before the walk, whose trace is not open
 cpp_qd_item(declare(L, base(Q, [S])), c(Ps, _, Is), J) :- compound(S), cpp_qd_split(S, Qs, T, _), is_list(Qs), atom(T),
     findall(N-P-Rest, ( append(Q1, Rest, Qs), Q1 \== [], Rest = [A|_], member(P, Ps), cpp_qd_match(Q1, P), length(Q1, N0), ( cpp_qd_class_at(Is, P, A, _) -> N = N0-1 ; N = N0-0 ) ), Cs),

@@ -27,7 +27,7 @@ cpp_builtin_word(W) :- memberchk(W, [void, char, short, int, long, float, double
 %% the overload an argument list names: one whose parameters take it EXACTLY (C++ prefers such a non-template
 %% to any template), else the one whose parameters fit best (cpp_pick, the methods')
 cpp_fn_exact(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
-    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_exact_count(Ps0, N, O, Ps1), \+ cpp_raw_params(Ps0), cpp_exact_params(Ps1, As) ), Cs00), cpp_seen_cands(F, Cs00, Cs01), cpp_enif_cands(Cs01, As, Cs), Cs = [C1|Cs1],   % ... of those the call saw (1.6.72)   % AMONG THE EXACT OVERLOADS an rvalue argument takes the `T &&' one (0.122; [over.ics.rank]/3.2.3): `f(const S &)' beside `f(S &&)' for `f(S{2})' and `f(std::move(s))' -- the first declared won
+    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_exact_count(Ps0, N, O, Ps1), \+ cpp_raw_params(Ps0), cpp_exact_params(Ps1, As) ), Cs00), cpp_seen_cands(F, As, Cs00, Cs01), cpp_enif_cands(Cs01, As, Cs), Cs = [C1|Cs1],   % ... of those the call saw (1.6.72)   % AMONG THE EXACT OVERLOADS an rvalue argument takes the `T &&' one (0.122; [over.ics.rank]/3.2.3): `f(const S &)' beside `f(S &&)' for `f(S{2})' and `f(std::move(s))' -- the first declared won
     ( cpp_exact_ranked(F, As, Cs, Ps1) -> Ps = Ps1 ; cpp_prefer_rvalue(Cs1, C1, As, Ps) ), cpp_fn_defined(F, As, Ps, D), !.
 %% A PLAIN OVERLOAD'S PARAMETERS NAME NO FREE TEMPLATE PARAMETER (0.136): a template's raw signature among the noted
 %% overloads of a name (`duration<_Rep, _Period> abs(duration<_Rep, _Period>)' beside `int abs(int)') is the template's
@@ -85,7 +85,7 @@ cpp_ics_ref(T0, K, R) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T
     ( T = ref(_, R0) -> K = ref ; T = rref(_, R0) -> K = rref ), catch(once(ccl_resolve_type(R0, R)), _, fail).
 cpp_cv_fewer(Q1, Q2) :- forall(member(Q, Q1), memberchk(Q, Q2)), member(Q, Q2), \+ memberchk(Q, Q1), !.
 cpp_fn_best(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
-    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands00), cpp_seen_cands(F, Cands00, Cands01), cpp_enif_cands(Cands01, As, Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
+    findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands00), cpp_seen_cands(F, As, Cands00, Cands01), cpp_enif_cands(Cands01, As, Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
     cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_rank_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, As, Ps, D).
 %% ... THOSE THAT CLANG'S `enable_if' LEAVES (1.6.196; clang's Attributes in Clang, Sema's compareEnableIfAttrs): one whose
 %% conditions do not hold over the arguments is none, and of two of the same parameters the one of the more conditions
@@ -102,12 +102,13 @@ cpp_enif_core(Ps, K, N) :- cpp_params_key(Ps, K0), ( ccl_enif_of(Ps, Es) -> leng
 %% ... THE DECLARATIONS THAT THE CALL SAW (1.6.72; [basic.lookup.unqual]/4, ccl_call_seen/2): where the reader kept the call at this
 %% line, the overloads that only a later declaration gives, by their parameters' keys, are no candidates of it; a hidden friend,
 %% which no table of the reader's holds, stays
-cpp_seen_cands(F, Cs0, Cs) :- cpp_seen_later(F, Later), !, findall(C, ( member(C, Cs0), cpp_params_key(C, K), \+ memberchk(K, Later) ), Cs).
-cpp_seen_cands(_, Cs, Cs).
-cpp_seen_later(F, Later) :- atom(F), atom_concat('op.', W0, F), !, atom_concat(W1, N0, W0), atom_concat(W, '.', W1), \+ sub_atom(N0, _, _, _, '.'), cpp_word_op(W, Op), findall(K, ( '$cpp_fn'(F, K, Ps, _, _), cpp_op_unseen(Op, F, K, Ps) ), Later), Later \== [], !.
-cpp_seen_later(F, Later) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), memberchk(F-L-PsL-All, CS),
+cpp_seen_cands(F, As, Cs0, Cs) :- cpp_seen_later(F, D, Later), \+ ( D == dep, cpp_adl_reaches_own(F, As) ), !, findall(C, ( member(C, Cs0), cpp_params_key(C, K), \+ memberchk(K, Later) ), Cs).
+cpp_seen_cands(_, _, Cs, Cs).
+cpp_seen_later(F, Later) :- cpp_seen_later(F, call, Later).
+cpp_seen_later(F, call, Later) :- atom(F), atom_concat('op.', W0, F), !, atom_concat(W1, N0, W0), atom_concat(W, '.', W1), \+ sub_atom(N0, _, _, _, '.'), cpp_word_op(W, Op), findall(K, ( '$cpp_fn'(F, K, Ps, _, _), cpp_op_unseen(Op, F, K, Ps) ), Later), Later \== [], !.
+cpp_seen_later(F, D, Later) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), ( memberchk(F-L-PsL-All, CS), D = call ; memberchk(dep(F)-L-PsL-All, CS), D = dep ),
     findall(K1, ( member(P1, PsL), catch(cpp_params_key(P1, K1), _, fail) ), Ks), findall(K2, ( member(P2, All), catch(cpp_params_key(P2, K2), _, fail), \+ memberchk(K2, Ks) ), Later), Later \== [],
-    forall(member(K3, Later), '$cpp_fn'(F, K3, _, _, _)), !.   % each later key one of the name's
+    forall(member(K3, Later), ( '$cpp_fn'(F, K3, _, _, _) -> true ; '$cpp_fn'(G, K3, _, _, _), G \== F, atom(G), cpp_bare_name(G, F) )), !.   % each later key one of the name's, or of a namespace's function of the name (1.6.282)
 %% ... AND AN OPERATOR THAT ONLY A LATER DECLARATION GIVES (1.6.280; [basic.lookup.unqual]/4, [basic.scope.namespace]/1): `return a < 3;' before `bool operator<(V, int)' called it, and before
 %% a better one the later one, with no word. One of a namespace or of the file is seen once its item was walked; a friend that its class declares is, and in a template's instance each is
 cpp_op_unseen(Op, F, K, Ps) :- nb_getval('$cpp_in_lib', no), \+ ( nb_current('$cpp_making', Ms), Ms \== [] ), catch('$cpp_op_ns'(F, K, _), _, fail), cpp_decl_key(Ps, K1, _), \+ cpp_decl_seen(d(operator(Op), K1, _, _, _)), \+ cpp_decl_seen(d(friend(Op), K1, _, _, _)), !.

@@ -263,8 +263,8 @@ cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
         ;   ccl_resolve_type(T, base(_, [struct(_, SMs)])) -> findall(M-MT-W, ( member(member(MT, M, W), SMs), M \== anon ), Ms)
         ;   cpp_refuse(L, bindings_of(T)) ),
         ( length(Ms, K) -> true ; cpp_refuse(L, bindings_count(K)) ),
-        findall(Dc, ( nth1(I, Ns, N), nth1(I, Ms, M-MT-W), N \== '_', ( W \== none, ( TT = ref(_, _) ; TT = rref(_, _) ) -> Dc = '$bind_bit'(N, MT, member(id(Tmp), M)) ; cpp_binding_vt(MT, W, Qs, VTn), Dc = declaration(L, none, base([], [auto]), [var(N, VTn, member(id(Tmp), M))]) ) ), Decls),
-        findall(N-RT, ( nth1(I, Ns, N), nth1(I, Ms, _-MT-_), N \== '_', cpp_binding_rt(MT, T, Qs, RT) ), RTs) ),   % A BINDING TO A REFERENCE MEMBER IS A REFERENCE ([dcl.struct.bind]: its type is the tuple element's, `B &'): libc++'s __find_equal answers `pair<__end_node_pointer, __node_base_pointer &>', and `auto [__parent, __child]' then STORES THE NEW NODE THROUGH __child -- copied, the pointer went nowhere and the tree balanced a null root
+        findall(Dc, ( nth1(I, Ns, N), nth1(I, Ms, M-MT-W), N \== '_', ( W \== none, ( TT = ref(_, _) ; TT = rref(_, _) ) -> Dc = '$bind_bit'(N, MT, member(id(Tmp), M)) ; cpp_bind_quals(T, M, Qs, QsM, _), cpp_binding_vt(MT, W, QsM, VTn), Dc = declaration(L, none, base([], [auto]), [var(N, VTn, member(id(Tmp), M))]) ) ), Decls),
+        findall(N-RT, ( nth1(I, Ns, N), nth1(I, Ms, M-MT-_), N \== '_', cpp_bind_quals(T, M, Qs, QsM, TM), cpp_binding_rt(MT, TM, QsM, RT) ), RTs) ),   % A BINDING TO A REFERENCE MEMBER IS A REFERENCE ([dcl.struct.bind]: its type is the tuple element's, `B &'): libc++'s __find_equal answers `pair<__end_node_pointer, __node_base_pointer &>', and `auto [__parent, __child]' then STORES THE NEW NODE THROUGH __child -- copied, the pointer went nowhere and the tree balanced a null root
     ( TT \= ref(_, _), TT \= rref(_, _), cpp_bind_array_copy(E, T, TI0) -> TI = TI0 ; TT = rref(_, _), E = move(Em) -> TI = '$cpp_walked'(Em) ; TI = '$cpp_walked'(E) ),   % AN ARRAY COPIED ELEMENT BY ELEMENT, its rows too (1.6.214) (1.6.185; [dcl.struct.bind]/1, [dcl.init]/17.5's array of the copy): the hidden object was initialized from the array's place, LLVM's `invalid cast opcode'
     ( T = base(_, [AS]), compound(AS), ( AS =.. [_, anon, _] ; AS = class(_, anon, _, _) ) -> BT = base([], [auto]) ; BT = TT ),   % AN UNNAMED CLASS'S OBJECT (1.6.214): `struct { int b; } pl; ... auto [x] = pl;' declared the hidden object with the class's text, which a block takes for a class of its own (`no viable conversion')
     cpp_stmts(Ctx, [declaration(L, none, BT, [var(Tmp, TT, TI)])|Decls], Ss), cpp_mark_bindings(Ns, RTs), S = '$splice'(Ss).   % THE INITIALIZER WALKED ONCE (0.132): handed on desugared and walked again, its temporary's declaration was default-constructed before its constructor ran, and `const auto [b, e] = ranges::subrange{sv};' asked subrange for a constructor from the whole statement expression
@@ -798,6 +798,9 @@ cpp_cv_top(_, T, T).
 %% object's qualifiers and the head's where it is no reference; the tuple protocol's tuple_element<i, E>::type. decltype named the
 %% reference that a name is, `int &' of `auto &[a, b] = s;' and of `auto [u, v] = pair;', where clang++'s is `int'
 cpp_binding_rt(MT, T, Qs, RT) :- ( T = base(Q0, _) -> true ; Q0 = [] ), union(Q0, Qs, Q1), ( Q1 == [] -> RT = MT ; cpp_cv_top(Q1, MT, RT) ).   % a pointer's and an array's too (1.6.214): `const auto &[a, p] = s;''s are `const int[3]' and `int *const'
+%% ... a mutable member is const in no object (1.6.282; [dcl.stc]/9): `const auto [a, b] = S{1, 2}; a = 5;' over a mutable a was `cannot assign to variable 'a''
+cpp_bind_quals(T, M, Qs, QsM, TM) :- cpp_class_of_type(T, C), cpp_bind_class(C, 16, C1), cpp_class(C1, cls(_, _, Ms, _, _, _)), memberchk(mutable(M), Ms), !, subtract(Qs, [const], QsM), ccl_strip_quals(T, TM).
+cpp_bind_quals(T, _, Qs, Qs, T).
 %% the hidden object of `auto [a, b] = arr;', each element from the array's own, a row's elements too (1.6.214; [dcl.struct.bind]/1): `int m[2][3];' made its rows of pointers
 cpp_bind_array_copy(E, T, init(Is)) :- catch(( ccl_resolve_type(T, arr(NA0, ET)), ccl_const_eval(NA0, NA) ), _, fail), integer(NA), NA > 0, NA1 is NA - 1,
     findall(item([], V), ( between(0, NA1, I), ( cpp_bind_array_copy(index(E, int(I)), ET, V0) -> V = V0 ; V = index(E, int(I)) ) ), Is).
@@ -1284,7 +1287,7 @@ cpp_stmts(Ctx, [typedef(L, Vs0)|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_td
 cpp_stmts(Ctx, [typedef(L, Vs)|Ss], Ts) :- !,
     ( nb_getval('$cpp_in_lib', no), member(var(N, T0, _), Vs), atom(N), cpp_type_unknown(T0, W) -> cpp_refuse(L, W) ; true ),   % A BLOCK'S TYPEDEF AND ALIAS OF A NAME THAT NAMES NO TYPE (1.6.64): `using A = x;' was substituted away unasked
     cpp_where(stmt(typedef, L), cpp_vars(none, Vs, Vs1)),
-    cpp_block_typedefs(Vs1, B0), cpp_blktd_named(L, B0, B), ( B == [] -> Ss1 = Ss ; cpp_td_subst(Ss, B, Ss1) ),
+    cpp_block_typedefs(Vs1, B0), cpp_blktd_named(L, B0, B), ( B == [] -> Ss1 = Ss ; cpp_td_objects(Ss, B, Ss0, B1), cpp_td_subst(Ss0, B1, Ss1) ),
     cpp_td_shadows(Vs1, B, Vs2), cpp_scoped_typedefs(Vs2, cpp_stmts(Ctx, Ss1, Ts)).
 %% A USING-DECLARATION IN A BLOCK that names a class of a namespace whose items were indexed apart (cpp_ns_key) is that class under the short name for the
 %% statements that follow (0.121), as a block typedef is: libc++ 18's std::visit opens with `using __variant_detail::__visitation::__variant;' and calls
@@ -1354,7 +1357,7 @@ cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [class(K, ano
 %% ('$cpp_blkfns', cpp_blk_hidden/2 in the overload searches), and the name's own again where the block ends
 cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- S = declaration(L, _, _, Vs), cpp_block_fn_decls(Vs, Ds), !,
     cpp_where(stmt(declaration, L), cpp_stmt(Ctx, S, S1)),
-    ( nb_current('$cpp_blkfns', B0) -> true ; B0 = [] ), append(Ds, B0, B1), nb_setval('$cpp_blkfns', B1),
+    ( nb_current('$cpp_blkfns', B0) -> true ; B0 = [] ), cpp_blk_outer_off(Ds, B0, B9), append(Ds, B9, B1), nb_setval('$cpp_blkfns', B1),
     ( catch(cpp_stmts(Ctx, Ss, Ts), E, ( nb_setval('$cpp_blkfns', B0), throw(E) )) -> nb_setval('$cpp_blkfns', B0) ; nb_setval('$cpp_blkfns', B0), fail ).
 cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- S = bindings(L, _, Ns, _), memberchk(pack(_), Ns), !,   % a structured binding pack (0.198, cpp_binding_names): the statements after it name its elements
     nb_setval('$cpp_bindpack', none), cpp_where(stmt(bindings, L), cpp_stmt(Ctx, S, S1)), nb_getval('$cpp_bindpack', PB), nb_setval('$cpp_bindpack', none),
@@ -1390,6 +1393,9 @@ cpp_member_enums_check(L, S) :- nb_getval('$cpp_in_lib', no), compound(S), ( S =
 cpp_block_enum_vals(Es, Ctx, L) :- member(enumerator(M, X), Es), X \== none, \+ catch(ccl_const_eval(X, _), _, fail), nb_setval('$cpp_eval_why', none), \+ ( catch(cpp_unevaluated(cpp_expr(Ctx, X, X2)), _, fail), catch(cpp_watched_value(X2, V), _, fail), integer(V) ),
     ( catch(cpp_unevaluated(cpp_expr(Ctx, X, X3)), _, fail), cpp_eval_asked(X3) -> true ; true ), nb_current('$cpp_eval_why', why(_, _, _)), ( nb_current('$ccl_src_file', F), catch(dr_enum_value_line(F, M, L, L2), _, fail) -> true ; L2 = L ), cpp_eval_said(L2, ENs), !, ( nb_current('$cpp_enum_fixed', yes) -> EW = enumerator_not_constant(fixed(M)) ; EW = enumerator_not_constant(M) ), cpp_refuse(L2, with_notes(EW, ENs)).
 cpp_label_type(S0, S1, D) :- compound(S0), ( S0 = label(L, N, S), S1 = label(L, N, S2) ; S0 = case(L, E, S), S1 = case(L, E, S2) ; S0 = default(L, S), S1 = default(L, S2) ), !, compound(S), ( ( S = typedef(_, _) ; S = using(_, _) ) -> D = S, S2 = empty ; cpp_label_type(S, S2, D) ).
+%% ... and an inner block's hide those of the blocks around it (1.6.282; [basic.scope.block]): '$cpp_blkfns'' own block of a name is the number of its frames, '$cpp_blkdep'
+cpp_blk_outer_off(Ds, B0, B) :- ccl_locals(Fs), length(Fs, D), ( nb_current('$cpp_blkdep', L0) -> true ; L0 = [] ), findall(N, ( member(N-_, Ds), memberchk(N-D0, L0), D0 =\= D ), Ns), findall(N-Ps, ( member(N-Ps, B0), \+ memberchk(N, Ns) ), B),
+    findall(N-D, member(N-_, Ds), L1), append(L1, L0, L), nb_setval('$cpp_blkdep', L).
 cpp_block_fn_decls(Vs, Ds) :- is_list(Vs), Vs \== [], findall(N-Ps, ( member(V, Vs), V = var(N, fn(_, Ps, _), none), atom(N) ), Ds), length(Ds, K), length(Vs, K).
 %% AN OBJECT IS IN SCOPE IN ITS OWN INITIALIZER ([basic.scope.pdecl]/1; 1.6.196): `std::function<int(int)> fact = [&](int n) { return n < 2 ? 1 : n * fact(n - 1); };' was `use of undeclared identifier 'fact'',
 %% the closure made before its name was declared
@@ -1460,6 +1466,12 @@ cpp_td_subst_parts([], _, []).
 cpp_td_subst_parts([A|As], B, [C|Cs]) :- cpp_td_subst_part(A, B, C), cpp_td_subst_parts(As, B, Cs).
 cpp_td_hides(X, B) :- compound(X), ck_sub_term(typedef(_, Vs), X), is_list(Vs), member(var(N, _, _), Vs), atom(N), memberchk(N-_, B), !.
 cpp_td_unbind(B, Vs, B1) :- findall(N-T, ( member(N-T, B), \+ memberchk(var(N, _, _), Vs) ), B1).
+%% ... AND AN INNER SCOPE'S OBJECT OF THE NAME HIDES IT (1.6.282; [basic.scope.scope]/4): `typedef int I; { int I = 2; int z = I * y; }' was `unexpected type name 'I': expected expression'. The typedef's own uses, which the walk of
+%% the scopes finds (cpp_hid_list/3), take a name apart, and that name the type
+cpp_td_objects(Ss, B, Ss1, B1) :- nb_getval('$cpp_in_lib', no), findall(N, ( member(N-_, B), atom(N), cpp_td_object(Ss, N) ), Ns), Ns \== [], !,
+    findall(Y, ( member(N, Ns), atom_concat('$td:', N, K), ( Y = N-K ; Y = utag(N)-K ) ), M), cpp_hid_list(Ss, M, Ss1), findall(K-T, ( member(N-T, B), ( memberchk(N, Ns) -> atom_concat('$td:', N, K) ; K = N ) ), B1).
+cpp_td_objects(Ss, B, Ss, B).
+cpp_td_object(Ss, N) :- ck_sub_term(X, Ss), nonvar(X), ( X = declaration(_, _, _, Vs), is_list(Vs), memberchk(var(N, _, _), Vs) ; X = decl(_, Vs), is_list(Vs), memberchk(var(N, _, _), Vs) ; X = param(_, N) ; X = param(_, N, _) ; X = bindings(_, _, Ns, _), memberchk(N, Ns) ), !.
 %% ... A NAME THAT AN OUTER TYPE HAS IS NOT NOTED, SINCE THE STATEMENTS HAVE ITS TARGET (1.6.214; [basic.scope.block]/1): an object of the outer type keeps its name for its type, so with
 %% `typedef vector<int> V; V v; { typedef string V; v.push_back(1); }' the call was string's over v, WITH NO WORD, and with `U u; { typedef U *U; U q = &u; }' the look at u had no end
 cpp_td_shadows([], _, []).
@@ -2524,6 +2536,7 @@ cpp_ref_class_unrelated(T, I, ref_unrelated_bind('non-const', RS, AS)) :-
 cpp_ref_scoped_type(scoped(P, _), base(Q, [typedef(X)]), T) :- atom(X), is_list(P), catch(cpp_type(base(Q, [typedef(scoped(P, X))]), T), _, fail), T \== base(Q, [typedef(X)]), cpp_class_of_type(T, _), !.
 cpp_ref_scoped_type(cond(_, A, B), T0, T) :- ( X = A ; X = B ), nonvar(X), cpp_ref_scoped_type(X, T0, T), T \== T0, !.   % (an arm's)
 cpp_ref_scoped_type(comma(_, A), T0, T) :- nonvar(A), cpp_ref_scoped_type(A, T0, T), T \== T0, !.
+cpp_ref_scoped_type(_, base(Q, [typedef(X)]), T) :- compound(X), catch(cpp_type(base(Q, [typedef(X)]), T), _, fail), !.   % (a cast's type by a path, 1.6.282: `a::S &r = static_cast<b::Q &>(u);')
 cpp_ref_scoped_type(_, T, T).
 %% a class with a conversion function to an lvalue reference, written so or through the class's own alias of a reference type
 %% ... its own, a base's ([class.conv.fct]/1; [class.member.lookup]) or a conversion template of either, which may give one (1.6.214): `S &r = d;' over a D

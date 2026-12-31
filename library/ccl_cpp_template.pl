@@ -293,6 +293,7 @@ cpp_member_vt_id(tmpl(N, Args), MN, Args) :- atom(N), cpp_nested_template(N, MN)
 cpp_member_vt(Path, N, MN) :- catch(cpp_scope_class(Path, C), _, fail), atom(C), cpp_nested_template_of(C, N, MN), cpp_variable_template(MN), !.
 %% every type the walk meets goes through here: a template-id becomes its instance's name
 cpp_type(T0, T) :- \+ compound(T0), !, T = T0.
+cpp_type(T0, _) :- nb_current('$cpp_amb_any', yes), cpp_amb_in(T0, SN), !, cpp_amb_refuse(SN).   % (1.6.282)
 %% A SCOPED NAME AN EXPRESSION WALK TURNED INTO `id(N)' IS THE TYPEDEF N (0.93): a builtin trait's `type(...)' argument goes
 %% through the expression walk, which makes `typename add_const<int>::type' the name `add_const.int.type' wrapped in `id',
 %% and the type-call road unwrapped that by hand (cpp_type_call's caller) where `__is_same' and `__is_constructible' did not
@@ -895,7 +896,11 @@ cpp_inst_base_fault(base(_, Q0), _, base(_, Q1), _) :- Q0 \=@= Q1, cpp_inst_held
 cpp_inst_made(T0, _, _) :- cpp_inst_own_arg(T0), !, fail.
 cpp_inst_made(T0, T, W) :- catch(cpp_type(T0, T), error(not_lowered(W0), P0), true), ( nonvar(W0) -> ( cpp_inst_fault_placed(error(not_lowered(W0), P0)) -> throw(error(not_lowered(W0), P0)) ;   % (an instance's own that the type names, at its own line, 1.6.276)
         W0 = no_type_in_class(_, _) -> W = W0 ; W0 = no_member_type(T1, _), compound(T1), cpp_inst_prior(T1, W) ) ; true ), !.
-cpp_inst_own_arg(T) :- nb_current('$cpp_reg_open', [C|_]), ck_sub_term(S, T), compound(S), S = tmpl(_, As), ck_sub_term(X, As), X == C, !.
+cpp_inst_own_arg(T) :- nb_current('$cpp_reg_open', Cs), Cs = [_|_], ck_sub_term(S, T), compound(S), ( S = tmpl(_, As), ck_sub_term(X, As) ; S = scoped(P, _), is_list(P), member(X, P) ), nonvar(X), cpp_inst_own_is(X, S, Cs), !.
+%% ... the class by its name, by its template-id and, in a path, by its injected name (1.6.282): `int lt(typename Mup<K>::type a);' in Mup itself was `no type named 'type' in 'Mup<int>'' of a valid program, since 1.6.276 asks a function's
+%% types by a path, and `typedef typename Tr<Box<T>>::pointer pointer;' in Box the same
+cpp_inst_own_is(X, S, Cs) :- member(C, Cs), ( X == C -> true ; ( X = tmpl(N1, Bs), is_list(Bs) ; atom(X), S = scoped(_, _), N1 = X, Bs = [] ), catch('$cpp_inst'(C, inst(N, As)), _, fail), N == N1, cpp_inst_same_args(As, Bs) ), !.
+cpp_inst_same_args(As, Bs) :- length(As, K), length(Bs, J), J =< K, \+ ( nth1(I, Bs, B), nth1(I, As, A), A \== B, \+ catch(cpp_same_type(A, B), _, fail), \+ catch(cpp_same_value(A, B), _, fail) ).
 cpp_inst_prior(T, fault(['type \'', A, '\' cannot be used prior to \'::\' because it has no members'])) :- ir_type_aka(T, A).
 cpp_inst_no_base(T, W) :- catch(cpp_inc_class(T, C), _, fail), !, ( C = undef(_) -> W = C ; C = fwd(X), W = incomplete_base(X) ).
 cpp_inst_no_base(T, final_base(X)) :- catch(cpp_class_of_type(T, X), _, fail), !, '$cpp_final'(X).
@@ -1082,8 +1087,9 @@ cpp_mdef_nested_of(Front, N, C) :- nb_getval('$cpp_in_lib', no), \+ ( member(S, 
 cpp_mdefn_item(template(_, TPs, I), H, N, HPat, TPs, Pat, M) :- TPs = [_|_],
     (   I = ctor_def(L, scoped(Fr, N), Qs0, Ps, Is, B), Pth = none, cpp_take_pattern(Qs0, Pat, Qs), M = ctor(L, Qs, Ps, Is, B)
     ;   I = dtor_def(L, scoped(Fr, N), Qs0, B), Pth = none, cpp_take_pattern(Qs0, Pat, Qs), M = dtor(L, Qs, B)
-    ;   ( I = function(L, _, _, scoped(Pth, _), _, _, _) ; I = declaration(L, _, _, [var(scoped(Pth, _), _, _)]) ), append(Fr, [tmpl(N, Pat)], Pth), ( cpp_mdef_item(I, _, _, M) -> true ; cpp_static_noinit_item(I, _, _, M) ) ),
-    atom(N), Pat = [_|_], ccl_last(Fr, tmpl(H, HPat)), !.
+    ;   ( I = function(L, _, _, scoped(Pth, _), _, _, _) ; I = declaration(L, _, _, [var(scoped(Pth, _), _, _)]) ), append(Fr, [tmpl(N, Pat)], Pth), ( cpp_mdef_item(I, _, _, M) -> true ; cpp_static_noinit_item(I, _, _, M) )
+    ;   I = template(L, TPs3, I3), I3 = function(_, _, _, scoped(Pth, _), _, _, _), append(Fr, [tmpl(N, Pat)], Pth), cpp_mdef_item(I3, _, _, M3), M = template(L, TPs3, M3) ),   % (a function template of the member class template, 1.6.282)
+    atom(N), Pat = [_|_], ccl_last(Fr, tmpl(H0, HPat)), ( append(Fr0, [_], Fr), Fr0 \== [], atom(H0), cpp_mdef_nested_of(Fr0, H0, H1) -> H = H1 ; H = H0 ), !.   % (a holder that is a member template itself, by its class's name, 1.6.282)
 cpp_nested_mdefs(C, N, MN) :- atom(N), '$cpp_iname'(H, HArgs, C), !,
     forall(( '$cpp_mdefn'(H, N, HTPs, HPat, TPs, Pat, M), cpp_mdef_bind(HPat, HArgs, HTPs, B) ), ( cpp_subst(M, B, M1), ( M1 = spec(L, K, Bs, Ms) -> cpp_nested_template_put(C, L, TPs, K, tmpl(N, Pat), Bs, Ms) ; cpp_mdef_put(MN, TPs, Pat, M1) ) )).
 cpp_nested_mdefs(_, _, _).
@@ -1598,7 +1604,7 @@ cpp_instantiate_variable_(N, Args, Obj, E) :-
     ( cpp_class_template(N, TPs, declaration(L0, Sto0, DB0, [var(_, VT, Init)])) -> true ; cpp_refuse(0, template_without_body(N)) ),
     cpp_bind_targs(TPs, Args, B), cpp_full_args(TPs, B, FullArgs),
     ( cpp_pick_spec(N, FullArgs, SB, declaration(L1, Sto1, DB1, [var(_, SVT, SInit)])) -> cpp_subst(SInit, SB, I1), VB = SB, VT1 = SVT, L = L1, DB = DB1, ( SB == [], Sto1 == none -> Sto = none ; Sto1 == static -> Sto = static ; Sto = inline )
-    ; cpp_subst(Init, B, I1), VB = B, VT1 = VT, L = L0, DB = DB0, ( Sto0 == static, \+ catch('$cpp_nested_tmpl'(_, _, N), _, fail) -> Sto = static ; Sto = inline ) ),
+    ; cpp_subst(Init, B, I1), VB = B, VT1 = VT, L = L0, DB = DB0, ( Init == none, Sto0 == static, catch('$cpp_nested_tmpl'(_, _, N), _, fail) -> Sto = extern ; Sto0 == static, \+ catch('$cpp_nested_tmpl'(_, _, N), _, fail) -> Sto = static ; Sto = inline ) ),
     (   Obj \== raw, cpp_vt_object_type(N, VT1, VB, I1, Obj, OT) -> cpp_vt_object(N, TPs, B, d(L, Sto, DB, OT, I1), E)
     ;   catch(cpp_vt_value(N, Args, VT1, VB, I1, E), Ex, true), ( var(Ex) -> true ; Ex = error(not_lowered(variable_template_not_constant(_)), _), Obj \== raw, cpp_vt_object_type(N, VT1, VB, I1, yes, OT) -> cpp_vt_object(N, TPs, B, d(L, Sto, DB, OT, I1), E) ; throw(Ex) ) ).   % ... and a constant one that has no value of its own, `constexpr Q qv{N};' over a constructor
 cpp_vt_value(N, Args, VT1, VB, I1, E) :-
@@ -1617,7 +1623,7 @@ cpp_vt_address(X, E) :- nb_getval('$cpp_in_lib', no), ( X = tmpl(N, As) ; X = sc
 cpp_vt_const(base(Q, _)) :- ( memberchk(const, Q) ; memberchk(constexpr, Q) ), !.
 cpp_vt_const(ptr(Q, _)) :- ( memberchk(const, Q) ; memberchk(constexpr, Q) ), !.
 cpp_vt_const(ref(_, _)).
-cpp_vt_const(rref(_, _)).
+cpp_vt_const(rref(_, X)) :- ( nb_getval('$cpp_in_lib', yes) -> true ; cpp_type_const(X) ).   % (a temporary that the instance names is an object, 1.6.282)
 %% ... the declaration's base of an instance, whose `constexpr' lets a constant expression read it
 cpp_vt_base(DB, T, B) :- ( ( T = ptr(_, X) ; T = arr(_, X) ) -> cpp_vt_base(DB, X, B) ; DB = base(DQ, _), memberchk(constexpr, DQ), T = base(Q, S) -> B = base([constexpr|Q], S) ; B = T ).
 cpp_vt_object(N, TPs, B, d(L, Sto0, DB, T, I), id(Name)) :- cpp_instance_name(N, TPs, B, Name),
@@ -1639,6 +1645,8 @@ cpp_vt_typed_value(_, _, _, V, int(V)).
 cpp_vt_type(VT0, B, I2, T) :- cpp_subst(VT0, B, VT1), cpp_storage_off(VT1, VT2),
     (   VT2 = base(Q0, [auto]) -> ( memberchk(decltype_auto, Q0) -> Q = [] ; Q = Q0 ), ccl_type_of(I2, IT), IT \== unknown, ccl_resolve_type(IT, R),
         ( R = base(_, Sp) -> R1 = base([], Sp) ; R = ptr(_, PE) -> R1 = ptr([], PE) ; R1 = R ), ccl_add_quals(Q, R1, T)
+    ;   ( VT2 = ref(QR, base(Q0, [auto])) -> K = l ; VT2 = rref(QR, base(Q0, [auto])), K = r ) -> cpp_expr(none, I2, I3), cpp_arg_type(I3, IT0), IT0 \== unknown, ccl_unref(IT0, IT1), ( Q0 == [] -> X = IT1 ; ccl_add_quals(Q0, IT1, X) ),   % a reference's, `template <int I> auto &nth = o[I];' (1.6.282)
+        ( K == r, \+ cpp_lvalue(I3) -> T = rref(QR, X) ; T = ref(QR, X) )
     ;   \+ cpp_has_auto(VT2), cpp_type(VT2, T) ).
 %% A FLOATING VALUE (0.201): <numbers>' `template <floating_point _Tp> inline constexpr _Tp pi_v<_Tp> = 3.141592653589793238462643383279502884L;'
 %% -- the evaluator holds no floating value, so the instance is its initializer converted to the variable's type, a constant the lowering folds

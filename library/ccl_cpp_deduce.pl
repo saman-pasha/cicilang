@@ -154,7 +154,7 @@ cpp_param_types([_|Ps], Ts) :- cpp_param_types(Ps, Ts).
 cpp_deduce_types([], [], _, B, B).
 cpp_deduce_types([P|Ps], [A|As], TPs, B0, B) :- cpp_match(P, A, TPs, B0, B1), cpp_deduce_types(Ps, As, TPs, B1, B).
 cpp_all_bound(TPs, Ts, B) :- \+ ( member(tparam(_, P, _), TPs), cpp_names_in(Ts, P), \+ memberchk(P-_, B) ).
-cpp_path_dependent(Path, TPs) :- member(tparam(_, P, _), TPs), cpp_names_in(Path, P), !.
+cpp_path_dependent(Path, TPs) :- member(tparam(_, P, _), TPs), atom(P), ( memberchk(P, Path) -> true ; cpp_names_in(Path, P) ), !.   % (a parameter as the path's first name, `typename T::tag', 1.6.282: `struct F<T, typename T::tag>' was never taken)
 cpp_signature_holds(F, TPs, Ps, Explicit, As, B) :- cpp_signature_holds(F, TPs, Ps, false, Explicit, As, B).
 cpp_signature_holds(F, TPs, Ps0, Var, Explicit, As, B) :- cpp_params_own(tmpl, Ps0, Ps), cpp_where(sig(F), cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B)).
 %% TWO ARGUMENTS THAT DEDUCE TWO TYPES FOR ONE PARAMETER ARE NO CALL OF THE TEMPLATE (1.6.196; [temp.deduct.type]/2): `t2(1, 2.5)' over

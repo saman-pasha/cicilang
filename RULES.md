@@ -9775,6 +9775,52 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A TYPE DECLARED IN AN ANONYMOUS UNION IS SAID AND THE CLASS STANDS (`ccl_member_faults/2`): each such type has its
   word, and a use of the class was `unknown type name 'W'` beside it. Fixture `test/c/group207/R/anontypes1.cpp`.
   (1.6.129, 1.6.219)
+- THE FUNCTIONS THAT SEVERAL USING-DIRECTIVES BRING ARE ONE SET, AND ANOTHER NAME OF TWO IS AMBIGUOUS (1.6.282;
+  [namespace.udir]/6, [basic.lookup.general]/1; `cpp_dir_sets/6`, `cpp_dir_own_uses/5`, `cpp_dir_block/7`,
+  `cpp_dir_verdict/3`, `cpp_dir_use/5`): `using namespace a; using namespace b; f(1);` over an f of each named a's
+  alone. The functions have one name, `$uj+...`, whose keys `'$cpp_using_join'/2` holds, as two using-declarations'
+  have; a class, an object or an enumerator of two namespaces has the name `$amb+...` (`'$cpp_amb'/3`), and its use is
+  clang++'s `reference to 'S' is ambiguous` with the note of each candidate (`cpp_amb_refuse/1`). What a nearer scope
+  declares hides both. Fixtures `nsm_r1.cpp`, `nsm_w1.cpp` in `test/c/group207/R`.
+- A PATH INTO A NAMESPACE LOOKS THROUGH ITS USING-DIRECTIVES AND ITS USING-DECLARATIONS (1.6.282; [namespace.qual]/2;
+  `cpp_qual_set/5`, `cpp_qual_path/3`): `z::f(1)` of a z that declares no f and nominates two namespaces is asked of
+  both, and `s::pr(1, 9)` of `namespace s { using f::pr; int pr(double); }` of f's and of s's own; each asked one
+  alone, `too many arguments` of a valid program or the wrong function with no word. The set of a namespace's
+  using-declaration keeps the function's own key, never its `$bare.` one. Fixtures `nsm_r1.cpp`, `nsm_r3.cpp`.
+- A CLASS IS DEFINED IN ITS NAMESPACE BY ITS PATH, a template too, and on the declaration's own line (1.6.282;
+  [class.pre]/3, [namespace.memdef]/2; `cpp_qual_item/4`, `cpp_qd_item/3`): `namespace a { template <class T> struct
+  W; } template <class T> struct a::W { ... };` was `implicit instantiation of undefined template`, and `struct a::W {
+  ... };` on one line with the namespace `no struct named 'W' in namespace 'a'`. A base that its path defined, `struct
+  A::B::C : B` after `struct A::B { ... };`, is complete (`ccl_base_fault/6`). Fixtures `nsm_r2.cpp`, `nsm_r5.cpp`.
+- A NAMESPACE'S ALIAS OF A CLASS OF ITS OWN NAME IS THE CLASS (1.6.282; [namespace.alias], [dcl.typedef]/2;
+  `ccl_td_of_tag/2`, `ccl_collect_typedefs/7`): `namespace n { using M = m::M; }` and `using K = ::K;` named
+  themselves in the one table of the names, the first `member reference base type 'int'`, the second a build with no
+  end. Fixture `nsm_r2.cpp`.
+- A PATH THAT BEGINS WITH `decltype` IS A TYPE'S WITH NO `typename` (1.6.282; [expr.prim.id.qual]/1;
+  `ccl_decltype_path_ahead//0`): `decltype(m)::I i;` in a block was a syntax error; a declarator's name after the path
+  tells it from a value's, `decltype(m)::v * i`. Fixture `nsm_r2.cpp`.
+- A CLASS'S using-DECLARATION OF AN ENUMERATOR IS THE ENUMERATOR'S CONSTANT (1.6.282; [namespace.udecl]/8;
+  `ccl_member_decl//2`, `ccl_ue_path/2`, `ccl_ue_once/3`): `struct L { using C::G; };` had no `L::G`. It is read as a
+  using enum's each is, and an enumerator that the class brought before is that one. Fixture `nsm_r2.cpp`.
+- A MEMBER'S PATH AFTER A `.` IS LOOKED UP IN THE OBJECT'S CLASS FIRST (1.6.282; [basic.lookup.qual.general]/2;
+  `cpp_object_base_class/3`): `p.P::f()` over a `q::P` derived from `::P` is its own, by the nearest injected name;
+  `p.::P::f()` is the file's, and a member type names its class, `v.Base::b()`. Fixture `nsm_r2.cpp`.
+- A STATEMENT THAT BEGINS WITH A CLASS'S FUNCTION BY ITS PATH IS A CALL (1.6.282; [stmt.ambig]/1; `ccl_cpp_type//3`
+  asks `ccl_qname_value/2` of a name that the reader holds for a type too): `Q::set(&r);` declared a reference r. AND
+  `Q::T(z);` OF A TYPE DECLARES z (`ccl_qname_type_at/1`, `ccl_paren_name_ahead//0`), a class's member type or one
+  that the program's namespace declares, before `;`, `=`, `[` or `{`. Fixture `nsm_r4.cpp`.
+- A CONDITION'S AND AN INIT-STATEMENT'S NAMES END WITH THEIR STATEMENT (1.6.282; [stmt.pre]/7;
+  `ccl_head_decl_ahead//0`, `ccl_statement//2`): the read left the variable of `if (int I = 2)`, `while`, `switch` and
+  `if (init; c)` in the block around, so a typedef I after it was no type, a syntax error, and an outer object's type
+  was the condition's to what the read types. The first two tokens after the parenthesis say whether a declaration may
+  stand there; the scope is closed again where the statement is not read. Fixture `nsm_r4.cpp`.
+- AN INNER SCOPE'S OBJECT HIDES A BLOCK'S TYPEDEF (1.6.282; [basic.scope.scope]/4; `cpp_td_objects/4`): `typedef int
+  I; { int I = 2; int z = I * y; }` was `unexpected type name 'I'`. Where an object, a parameter or a binding of the
+  name stands in the statements after the typedef, the walk of the scopes (`cpp_hid_list/3`) gives the typedef's own
+  uses a name apart, and that name takes the type. Fixture `nsm_r4.cpp`.
+- `auto` OVER A TYPE WHOSE NAME TWO SCOPES DECLARE IS THE DESUGARING'S TO DEDUCE (1.6.282; `ccl_auto_shadow/1`, over
+  the read's tables of the names by scope, `'$ccl_nsh_t'`): `auto x = b::go(4);` of b's Q beside the file's Q declared
+  x the file's, `no viable conversion`. Fixture `nsm_r3.cpp`.
 
 ## Includes, summaries and the store
 
@@ -14617,6 +14663,16 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   destroyed object (`lt_c1.cpp`). AND THE CLOSURE CALLED IN A REFERENCE'S INITIALIZER IS DESTROYED WITH THE STATEMENT
   (`cpp_lambda_again/2`): `const T &r = [=] { return a; }();` never destroyed the captured a, since a check of the declaration had
   walked the lambda first with no list of temporaries. mm_na1.cpp, mm_na2.cpp, mm_nb1.cpp. (1.6.260, 1.6.272)
+- A BASE OF THE CLASS'S OWN BARE NAME IN ANOTHER SCOPE IS NOT THE CLASS (1.6.282; [class.base.init]/2,
+  [namespace.udecl]; `cpp_init_base_path/3`, `cpp_fwd_global/3`, `cpp_using_path/3`): `namespace c { struct A : p::A {
+  A(int v) : p::A(v * 2) { } }; }` was a delegating constructor that calls itself, a crash at the run, and a
+  using-declaration's forwarding function called its own class. The base that a path wrote is the base; the forwarder
+  names it by its file-scope path. Fixture `nsm_r3.cpp`.
+- A MUTABLE MEMBER'S BINDING IS NOT CONST (1.6.282; [dcl.stc]/9, [dcl.struct.bind]/5; `cpp_bind_quals/5`): `const auto
+  [a, b] = S{1, 2}; a = 5;` over a mutable a was refused, `cannot assign to variable 'a'`. Fixtures `nsm_r2.cpp`,
+  `nsm_w1.cpp`.
+- A CLASS'S INJECTED NAME IS ITS TEMPLATE'S (1.6.282; `cpp_injected_up/4`): the key of `T1<B>` ends in B, and `using
+  T::f;` in it made a forwarding function that calls itself, a crash at the run. Fixture `nsm_r8.cpp`.
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -16310,6 +16366,28 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A MEMBER THAT AN INSTANCE'S CLASS HAS NOT IS TOLD FROM A CLASS NESTED IN IT: `typename It<T>::Node *` and `typename
   L<int>::Node n;` name the instance's own nested class, which is no data member and no typedef of it
   (`cpp_inst_own_nested/2`, asked by the rule that refuses a name that the instance lacks). `nestinst1.cpp`. (1.6.214)
+- A NAME AFTER A TEMPLATE'S PARAMETER IS NOT DEDUCED, `typename T::tag` (1.6.282; [temp.deduct.type]/5.1;
+  `cpp_path_dependent/2`): `template <class T> struct F<T, typename T::tag>` was never taken, with no word: the
+  parameter as the path's first name was not seen in it. Fixture `nsm_r3.cpp`.
+- A CLASS TEMPLATE'S FUNCTION NAMES THE MEMBER TYPES OF ITS OWN CLASS BY A PATH (1.6.282; [temp.dep.type]/1;
+  `cpp_inst_own_arg/1`, `cpp_inst_own_is/3`): `int lt(typename Mup<K>::type a);`, `typename Map::Pair` by the injected
+  name and `typedef typename Tr<Box<T>>::pointer pointer;` in the class itself were `no type named 'type' in
+  'Mup<int>'`, valid programs of the commonest form, since 1.6.276 asks each type of a member function by a path
+  (`cpp_inst_scoped_fault/2`): the class that is being made has its types when it is made, and is asked nothing
+  before. Fixture `test/c/group207/R/nsm_r7.cpp`.
+- A MEMBER VARIABLE TEMPLATE IS DEFINED OUT OF ITS CLASS (1.6.282; [temp.mem]/1, [temp.expl.spec]/2; `cpp_vt_outs/2`):
+  `struct B { template <class T> static T tv; };` then `template <class T> T B::tv = T(3);`, a class template's with
+  both lists, a specialization's `template <> long B::tv<long> = 9;`, in a namespace and in a nested class. A pass
+  over the units gives the class's declaration the definition's value, its parameters by the class's names; the
+  declaration alone had none, and a use ended the build with a `type_error`. One with no definition is an extern
+  object, whose link names it. Fixture `nsm_r6.cpp`.
+- A VARIABLE TEMPLATE OF REFERENCE TYPE BINDS ITS INITIALIZER'S OBJECT (1.6.282; [dcl.type.auto.deduct];
+  `cpp_vt_type/4`): `template <int I> auto &nth = o[I];` was `variable_template_not_constant`. `auto &&` is an
+  lvalue's or an rvalue's reference, whose temporary is an object of the instance. Fixture `nsm_r6.cpp`.
+- A MEMBER OF A MEMBER TEMPLATE OF A MEMBER TEMPLATE IS DEFINED OUT OF ITS CLASS (1.6.282; [temp.mem.class]/1;
+  `cpp_mdefn_item/7`): `template <class T> template <class U> int A::R<T>::Q<U>::s() { ... }` was kept by the bare
+  `R`, which no instance has, an undefined symbol at the link; the holder is `A.R`. A function template of the member
+  class template has its three lists. Fixture `nsm_r6.cpp`.
 
 ## Concepts and constraints
 
@@ -18835,6 +18913,19 @@ is in `test/cpp/run/`.
   (`ccl_cond_cv/5`): `auto &r = y ? z : w;` over two `const int` was `binds_const(r)`, a valid program refused.
   `ov_s2.cpp`. THE GUARDS THAT THE WHOLE RANKING HAS SUPERSEDED ARE GONE, 31 of 1.6.236 to 1.6.261: no line, no random
   set and no case written for them told their broken copies from the code. (1.6.272)
+- AN ARGUMENT'S NAMESPACE'S FUNCTION THAT THE ARGUMENT DOES NOT CONVERT TO IS NO CANDIDATE (1.6.282;
+  [over.match.viable]/4; `cpp_adl_fit/4`): `r(u::D{})` beside the file's `template <class T> int r(const T &)` called
+  u's `r(const C &)` with a D, with no word. Where none fits and the bare name has no template, the set stands, whose
+  words are the call's. Fixture `nsm_r3.cpp`.
+- A NAME IN PARENTHESES, A BLOCK'S OWN DECLARATION OF THE FUNCTION AND A NAME THAT NO ARGUMENT'S NAMESPACE FINDS HAVE
+  NO ARGUMENT-DEPENDENT LOOKUP (1.6.282; [basic.lookup.argdep]/1, /3; `ccl_use_call/3`, `ccl_call_seen/2`,
+  `cpp_nsh_adl/1`, `cpp_adl_missed/3`): an enumeration brings its namespace, a call that nothing finds is `use of
+  undeclared identifier 'g'` with clang++'s correction, and a function that a later line declares is found for a
+  template's dependent call alone (`cpp_seen_cands/4`). Fixtures `nsm_r1.cpp`, `nsm_w1.cpp`.
+- A CALL BY ITS CLASS'S PATH IN A CONST MEMBER FUNCTION TAKES THE CONST OVERLOAD (1.6.282;
+  [over.match.funcs.general]/4; `cpp_qual_method/5`): `S::f()` in `int h() const` called the f that is not const, with
+  no word. AND A CALL OF AN OBJECT THAT A CONDITIONAL, AN ASSIGNMENT OR A COMMA NAMES, `(x ? d : c)(4)`, is that
+  object's `operator()` (`cpp_addressable/1`). Fixture `nsm_r2.cpp`.
 
 ## Lambdas
 

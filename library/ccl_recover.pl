@@ -2933,7 +2933,7 @@ cpp_nsh_tab(t, '$ccl_nsh_t').
 cpp_nsh_tab(v, '$ccl_nsh_v').
 cpp_nsh_tab(m, '$ccl_nsh_p').
 cpp_nsh_tab(s, '$ccl_nsh_s').
-cpp_nsh_open :- ccl_nm_open('$ccl_nsh_tf'), ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), ccl_nm_open('$ccl_nsh_f'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
+cpp_nsh_open :- nb_setval('$ccl_nsh_adl', []), ccl_nm_open('$ccl_nsh_tf'), ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), ccl_nm_open('$ccl_nsh_f'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
 cpp_nsh_text :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_prog_text.
 cpp_nsh_put(_, N, _) :- sub_atom(N, 0, _, _, '$'), !.   % (the read's own, `$rc_num')
 cpp_nsh_put(K, N, P) :- cpp_nsh_tab(K, T), ( ccl_nm_get(T, N, Ps) -> true ; Ps = [] ), ( memberchk(P, Ps) -> true ; ccl_nm_put(T, N, [P|Ps]), nb_getval('$ccl_nsh_any', A), ( memberchk(N, A) -> true ; nb_setval('$ccl_nsh_any', [N|A]) ) ).
@@ -3003,10 +3003,19 @@ cpp_nsh_member([_|S], N, L, E) :- \+ nb_current('$ccl_in_trail', yes), \+ nb_cur
     cpp_nsh(v, N, Ps), \+ ( member(P, Ps), \+ memberchk(c(_), P) ), \+ ccl_tab_find('$ccl_gscope', N, _), \+ nb_current('$ccl_ue_any', yes),
     cpp_nsh_fix(N, Ps, X), ( X = at(_), Ps = [P1|_] -> cpp_nsh_plain(P1, Pp), E = scoped(Pp, N), cpp_nsh_add(value, X, N, L) ; atom_concat(N, '-@late', N1), E = id(N1) ).
 %% ... a value's or a call's
-cpp_nsh_value(K, N, As, L) :- cpp_nsh(v, N, Ps), \+ ( member(Pc, Ps), memberchk(c(_), Pc) ), ( K == call -> \+ cpp_nsh_adl(As) ; true ), ( ( K == braced ; ccl_nm_get('$ccl_nsh_p', N, _), \+ ccl_nm_get('$ccl_nsh_v', N, _) ) -> X = none ; cpp_nsh_fix(N, Ps, X) ), cpp_nsh_add(value, X, N, L).
+cpp_nsh_value(K, N, As, L) :- cpp_nsh(v, N, Ps), \+ ( member(Pc, Ps), memberchk(c(_), Pc) ), ( K == call -> ( cpp_nsh_adl(As) -> cpp_nsh_fix(N, Ps, X9), nb_getval('$ccl_nsh_adl', Ad), nb_setval('$ccl_nsh_adl', [adl(N, L, Ps, X9)|Ad]), fail ; true ) ; true ), ( ( K == braced ; ccl_nm_get('$ccl_nsh_p', N, _), \+ ccl_nm_get('$ccl_nsh_v', N, _) ) -> X = none ; cpp_nsh_fix(N, Ps, X) ), cpp_nsh_add(value, X, N, L).
 %% ... a base's name, its own and one that a class inherits from it, `Q' in `struct S : n::R' over `struct R : Q'
 cpp_nsh_base(Q, S0) :- ( cpp_nsh(t, Q, Ps), S0 = [tok(_, _, L)|_] -> cpp_nsh_fix(Q, Ps, X), cpp_nsh_add(base, X, Q, L) ; true ), ( ( Q = scoped(_, N) -> true ; N = Q ), atom(N), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_b', N, yes) ; true ).
-cpp_nsh_adl(As) :- member(A, As), \+ ccl_use_lit_arg(A), \+ ( catch(ccl_type_of(A, T0), _, fail), nonvar(T0), catch(once(ccl_resolve_type(T0, T)), _, fail), ccl_is_arith(T) ), !.
+%% ... A CALL THAT AN ARGUMENT'S NAMESPACE MAY FIND IS ASKED WITH ITS TYPES AT HAND (1.6.282; [basic.lookup.argdep]/3, /4): `boost(g)' of an `app::E' found `app::d::boost', a nested
+%% namespace's, and `h(x)' another namespace's, with no word
+cpp_adl_missed(F, As, W) :- atom(F), nb_current('$ccl_nsh_adl', Ds), Ds \== [], nb_getval('$cpp_in_lib', no), \+ ( nb_current('$cpp_making', Ms), Ms \== [] ), nb_current('$cpp_line', L), cpp_bare_name(F, N), memberchk(adl(N, L, Ps, X), Ds), \+ cpp_local(N),
+    \+ ( member(A, As), ( A = init(_) ; cpp_fn_set_src(A) ; \+ ( catch(cpp_arg_type(A, T), _, fail), T \== unknown ) ; cpp_adl_arg_class(A, C), cpp_adl_brings(C, N, Ps) ) ), !,
+    cpp_nsh_say(value, N, W0), ( X = at(Q) -> atomic_list_concat([W0, '; did you mean ''', Q, '''?'], W1), ( nb_current('$ccl_src_file', Fl), cpp_nsh_place(Fl, Q, N, L, DL) -> Ns = [n(DL, ['''', Q, ''' declared here'])] ; Ns = [] ) ; W1 = W0, Ns = [] ), cpp_noted(fault([W1]), Ns, W).
+cpp_adl_brings(C, _, _) :- cpp_lib_class(C), !.
+cpp_adl_brings(C, _, Ps) :- cpp_own_class_path(C, P0), ccl_ns_open_path(P0, P), member(Q0, Ps), ccl_ns_open_path(Q0, Q), Q == P, !.
+cpp_adl_brings(C, N, _) :- catch('$cpp_friend_inst'(C, Fs), _, fail), member(function(_, _, _, F, _, _, _), Fs), atom(F), cpp_bare_name(F, N), !.
+cpp_adl_brings(C, N, _) :- catch('$cpp_afriend'(C, fn(K)), _, fail), atom(K), cpp_bare_name(K, N), !.
+cpp_nsh_adl(As) :- member(A, As), \+ ccl_use_lit_arg(A), \+ ( catch(ccl_type_of(A, T0), _, fail), nonvar(T0), catch(once(ccl_resolve_type(T0, T)), _, fail), ccl_is_arith(T), \+ cpp_enum_type(T, _) ), !.   % (an enumeration brings its namespace, 1.6.282; [basic.lookup.argdep]/3.3: `to(s::B)' over `int to(E)' of s was `use of undeclared identifier 'to'')
 %% ... the first name of a path and a template's name before its arguments: a class's or a namespace's of a namespace, `Q::s', and a template's; a variable template's name has no correction
 cpp_nsh_tmpl(I, N) :- cpp_nsh_note(m, N), ( I = declaration(_, _, _, [var(_, T, _)|_]), T \= fn(_, _, _), atom(N), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_x', N, yes) ; true ), ( atom(N), ccl_tmpl_is_fn(I), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_tf', N, yes) ; true ).
 ccl_tmpl_is_fn(I) :- functor(I, function, _), !.
