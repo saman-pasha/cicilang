@@ -528,7 +528,7 @@ cpp_ita_fn(Ret, Ps, V0, Subs0, Canon, Text, Subs) :- cpp_fn_q(V0, V, Qs),
     ( memberchk(noexcept, Qs) -> DO = 'Do' ; DO = '' ),   % a noexcept function type (0.198): `[V][K] Do F ... E', `PDoFvvE' for `void (*)() noexcept'
     ( catch(ccl_gattr_of(Ret, cc(CK)), _, fail), memberchk(CK-VQ, [ms_abi-'U6ms_abi', swiftcall-'U9swiftcall', swiftasynccall-'U14swiftasynccall']) -> true ; VQ = '' ),   % a calling convention, the vendor's qualifier of the function type (1.6.196): `_Z2cbPU6ms_abiFiiEi'; clang spells these three
     atomic_list_concat([VQ, CV, DO, 'F', RC, PC, RQ, 'E'], Canon), atomic_list_concat([VQ, CV, DO, 'F', RT, PT, RQ, 'E'], Text).
-cpp_ita_refq(Qs, R) :- ( ( memberchk('&&', Qs) ; memberchk(refq(rvalue), Qs) ) -> R = 'O' ; ( memberchk('&', Qs) ; memberchk(refq(lvalue), Qs) ) -> R = 'R' ; R = '' ).   % a function type's words and a method's own refq/1 (1.6.146)
+cpp_ita_refq(Qs, R) :- ( memberchk(explicit_this(_, _), Qs) -> R = 'H' ; ( memberchk('&&', Qs) ; memberchk(refq(rvalue), Qs) ) -> R = 'O' ; ( memberchk('&', Qs) ; memberchk(refq(lvalue), Qs) ) -> R = 'R' ; R = '' ).   % a function type's words and a method's own refq/1 (1.6.146)
 %% a function type's parameters: each as the function's own would be -- an array or a function is the pointer it
 %% decays to and a by-value parameter has no top-level const ([dcl.fct]/5) -- the canonical spelling beside the text
 cpp_ita_fparams([], false, Subs, v, v, Subs) :- !.

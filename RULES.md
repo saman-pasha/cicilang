@@ -15807,6 +15807,27 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A member template called BARE with explicit arguments is found in the class, then in each base
   ([class.member.lookup]; `cpp_member_template_of`), and checked in its declaring class; `this` goes through the base
   hops, null for a static. Fixture: `basetmpl.cpp`. (0.79, 0.93)
+- A MEMBER IS HELD TO ITS OBJECT'S VALUE CATEGORY (1.6.281; [over.match.funcs.general]/4 and /5; `cpp_this_misfit/2` in
+  `cpp_const_viable/1`): one with `&` is no candidate on an rvalue, but for a `const &` one, and one with `&&` none on an
+  lvalue. The category ranked the candidates alone, so that `V{}.f()` of `int f() &` and `v.h()` of `int h() &&` were built with
+  no word. The one member of the name has clang++'s `'this' argument to member function 'f' is an rvalue, but function has
+  non-const lvalue ref-qualifier` (`cpp_this_alone/4`), and of several each has its note `expects an lvalue for object argument`
+  (`'$cpp_rc_obj'`, the object of the last call that no member took). So are the operators, `()` of a temporary
+  (`cpp_temp_method/5`) and `->`, whose words are `no viable overloaded 'operator->'`. The `&&` member that a using-declaration
+  brings calls the base's on `std::move(*this)`. refq_w1.cpp.
+- A CONDITION OVER AN OBJECT THAT NO CONVERSION FUNCTION OF ITS CLASS FITS IS REFUSED (1.6.281; `cpp_conv_unfit/2`): `if (c)`,
+  `!c`, `c && d` and a loop's test over a const object of `operator bool()`, or over an rvalue of `operator int() &`, were taken
+  with no word, the object's bytes the condition. They are clang++'s `no viable conversion from 'const Y' to 'bool'` with a note
+  a function, and `!c` is `invalid argument type`. refq_w1.cpp.
+- AN EXPLICIT OBJECT PARAMETER IS THE FUNCTION'S FIRST PARAMETER, AND THE OBJECT ITS ARGUMENT (C++23; 1.6.281; [dcl.fct]/6 and
+  /7; `explicit_this(N, T)` in the qualifiers): `cpp_xobj_misfit/4` holds the object to it, with a reference's own words where the
+  class has one member of the name; the object converts to a parameter of another type (`cpp_xobj_converts/3`); two members of
+  one name are ranked by it, and each has a name of its own, `.x.` and its type, and its Itanium symbol the mark `H`,
+  `_ZNH1V1fERS_`. `&V::f` is a pointer to a function. The body is in its class's scope with no `this`
+  (`cpp_static_body_now/1`, `cpp_xobj_body_now/0`), so that a member's name, `this` and a call with no object have clang++'s
+  words. A conversion function and a definition out of the class take it. It stands in no virtual, static or free function and in
+  no constructor, first, with no default argument, and its function has no qualifier (`ccl_this_fault/3`). xobj_w1.cpp,
+  xobj_w2.cpp, xobj_r1.cpp to xobj_r3.cpp.
 - A MEMBER TEMPLATE THAT IS NOT CONST SERVES NO CONST OBJECT (1.6.280; [over.match.funcs]/4; `cpp_const_mcands/3`,
   `cpp_const_no_mt/3`): `v.f(3)`, `v(3)`, `v[3]`, `v + 3`, `p->f(3)` and a bare `f(3)` in a const member function over
   `template <class T> int f(T)` of a const v were built; each is `no matching member function for call to 'f'` with
@@ -18108,11 +18129,36 @@ is in `test/cpp/run/`.
   three_way_comparison_of_a_class`, a valid program refused. Two operands that no candidate takes have clang++'s words
   and notes, and an ordering whose <compare> is not included the note of the function that the comparison was
   rewritten to. `opn_r2.cpp`, `opn_w9.cpp`.
+- A DEFAULTED COMPARISON THAT ITS PARTS DELETE IS NO FUNCTION, AND NO ERROR (1.6.281; [class.compare.default]/3,
+  [class.eq]/2, [class.spaceship]/3; clang's DefaultedComparisonAnalyzer; `cpp_cmp_gone/4`, `cpp_cmp_fault/5`,
+  `cpp_cmp_viable/4`): the one of a union or of a class with an anonymous union, over a reference member, or over a base or a
+  member whose own comparison is not there, deleted, ambiguous or out of reach. `struct D { A a; bool operator==(const D &)
+  const = default; };` over an A with no `==` was `invalid operands to binary expression`, a valid program refused. Its
+  declaration has clang++'s warning `explicitly defaulted equality comparison operator is implicitly deleted
+  [-Wdefaulted-function-deleted]` with the reason and the candidates' notes, and a use of it is `object of type 'D' cannot be
+  compared because its 'operator==' is implicitly deleted` (`cpp_cmp_used/3`). The parts are asked at the class's line, by what
+  stands before the class (`cpp_cmp_seen/2`). The facts are `'$cpp_cmpdef'/6`, the class, the operator, the line and what it
+  compares, `self` of a secondary one and `implicit` for the `==` that a `<=>` brings, and `'$cpp_cmpgone'/4`, the answer.
+  cmp_w1.cpp, cmp_r1.cpp.
+- `!=`, `<`, `>`, `<=` AND `>=` CAN BE DEFAULTED (1.6.281; [class.compare.secondary]; `cpp_cmp_secondary/4`): `!=` is
+  `!(*this == b)` and the others `(*this <=> b) < 0` and its kin, as a member and as a friend, at C++20. They were dropped, so
+  that no program could take the address of one. cmp_r1.cpp.
+- A DEFAULTED `<=>` COMPARES A PART OF CLASS TYPE BY THE PART'S OWN `<=>` (1.6.281; [class.spaceship]/1 to /4; the statement
+  `'$cpp_cmp_step'`): the result is returned where it is no equal one. With a result that the declaration names, a part with no
+  `<=>` is compared by its `==` and its `<`. `auto` is the common category of the parts, a class's by its own `<=>`
+  (`cpp_cmp_common/2`): over a part whose `<=>` is a partial_ordering it was a strong_ordering, and two unordered objects were
+  `greater`. AN EMPTY BASE'S `==` IS CALLED TOO. cmp_r2.cpp.
+- A DEFAULTED COMPARISON'S FORM IS CHECKED AT ITS CLASS'S END (1.6.281; [class.compare.default]/1; `ccl_cmp_dflts/1`), `==` and
+  `<=>` before the others, as clang does: a member is const and has no `&&`, its parameter is `const C &`; a friend has two of
+  it or two of C; the result is bool, and a `<=>`'s placeholder `auto` alone; a template cannot be defaulted. AN OPERATOR
+  FUNCTION THAT IS A MEMBER IS NOT STATIC, but for `()` and `[]` ([over.oper.general]/7). Each was taken with no word.
+  cmp_w2.cpp.
 - AN OPERATOR THAT ONLY A LATER LINE DECLARES IS NO CANDIDATE (1.6.280; [basic.lookup.unqual]/4; `cpp_op_unseen/4`,
   `cpp_op_unseen_call/3`, `cpp_seen_later/2`): `int f(V a) { return a < 3; }` before `bool operator<(V, int)` called
   it, and beside an earlier `operator<(V, long)` the later one was the better, a wrong value with no word. An operator
-  is seen once its item was walked (`cpp_item_seen/1`, a template's by its line); a friend that its class declares is,
-  and in a template's instance each is, by argument-dependent lookup. `opn_w13.cpp`, `opn_r3.cpp`.
+  is seen once its item was walked (`cpp_item_seen/1`, a template's by its line); a friend that its class declares
+  from its class's item on (`cpp_item_friends/1`, 1.6.281; it was from the registration on, before every item), and in a
+  template's instance each is, by argument-dependent lookup. `opn_w13.cpp`, `opn_r3.cpp`, cmp_w1.cpp.
 - A FREE POSTFIX STEP SERVES A PLAIN STRUCT (1.6.280; [over.inc]): `V operator++(V &a, int)` over `struct V { int k;
   };` was not asked, `cannot increment value of type 'V'`, a valid program refused. `opn_r3.cpp`.
 - `a <=> b` of a class calls its `operator<=>`, member or free (a hidden friend among them, 0.113), else refuses

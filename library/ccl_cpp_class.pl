@@ -82,7 +82,7 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 %% class as a lazy function of the header (noted by its word for an operator, emitted where it is called), a plain
 %% one in the PROGRAM's class declared as a file-scope function is and EMITTED WITH THE CLASS ('$cpp_friends').
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
-cpp_register_class(K, L, C, Bases, Ms9) :- cpp_called_decltypes(Ms9, Ms0), cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_access_at(K, L, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_note_cmp_parts(C, Bases, Ms0), nb_setval('$cpp_norm_bases', Bases), cpp_split_friends(Ms0, Ms1, Friends),
+cpp_register_class(K, L, C, Bases, Ms9) :- cpp_called_decltypes(Ms9, Ms0), cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_access_at(K, L, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_note_cmp_parts(C, Bases, Ms0), nb_setval('$cpp_norm_bases', Bases), nb_setval('$cpp_cmp_cls', C), cpp_split_friends(Ms0, Ms1, Friends),
     cpp_registering(C, ( ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
     cpp_register_friends(C, Friends), ( Friends == [] -> true ; cpp_nested_walk_later ), cpp_declare_later(C) )).
 %% A DATA MEMBER'S decltype OF A CALL IS ITS TYPE BEFORE THE CLASS'S FUNCTIONS ARE DECLARED (1.6.219): `struct It { decltype(static_cast<const R *>(nullptr)->begin()) i; auto &operator*() const {
@@ -213,7 +213,8 @@ cpp_base_acc_word(A, _, A).
 cpp_base_access(C, B, A) :- '$cpp_bacc'(C, Q, A0), ( Q == B ; catch(cpp_base_name(Q, B1), _, fail), B1 == B ), !, A = A0.
 cpp_base_access(_, _, public).
 cpp_note_friend(C, friend_class(Q)) :- !, ( cpp_friend_class_name(Q, F) -> cpp_afriend_put(C, class(F)) ; cpp_afriend_put(C, any) ).
-cpp_note_friend(_, F) :- nb_getval('$cpp_in_lib', no), F = method(L, _, _, operator(Op), Ps, _, _), catch(cpp_decl_key(Ps, K, _), _, fail), cpp_decls_put([d(friend(Op), K, none, L, [])]), fail.   % (seen from its class on, 1.6.280, cpp_op_unseen/4)
+%% ... the friend operators of a class's item, seen from it on (1.6.280, cpp_op_unseen/4; 1.6.281: they were put when the class was registered, before every item)
+cpp_item_friends(I) :- ( nb_getval('$cpp_in_lib', no), functor(I, F0, _), \+ memberchk(F0, [function, namespace, linkage]), \+ I = template(_, _, function(_, _, _, _, _, _, _)) -> forall(( ck_sub_term(X, I), nonvar(X), X = friend(_, Fs), is_list(Fs), member(F, Fs), nonvar(F), F = method(L, _, _, operator(Op), Ps, _, _), catch(cpp_decl_key(Ps, K, _), _, fail) ), cpp_decls_put([d(friend(Op), K, none, L, [])])) ; true ).
 cpp_note_friend(C, F) :- cpp_friend_fn_name(F, N), !, ( cpp_friend_fn_key(C, N, K) -> true ; K = N ), cpp_afriend_put(C, fn(K)).
 cpp_note_friend(C, _) :- cpp_afriend_put(C, any).
 %% ... the function of the class's own namespace ([namespace.memdef]/3), by its key where another namespace has the name too: `friend int pn(const G &);' of the
@@ -329,7 +330,7 @@ cpp_with_fn(N, Goal) :- ( nb_current('$cpp_cur_fn', N0) -> true ; N0 = none ), n
 %% (cpp_friend_faults/1)
 cpp_friends_items(C, Fs, []) :- nb_getval('$cpp_in_lib', no), catch('$cpp_inst'(C, inst(_, As)), _, fail), \+ cpp_lib_class(C), member(base(_, [typedef(X)]), As), atom(X), \+ '$cpp_cls'(X, _), catch(ir_incomplete_type(base([], [typedef(X)]), _), _, fail), !, forall(member(F, Fs), assertz('$cpp_friends_never'(F))).
 cpp_friends_items(C, Fs, Is) :- nb_getval('$cpp_in_lib', no), catch('$cpp_inst'(C, _), _, fail), \+ cpp_lib_class(C), !, cpp_friends_tried(Fs, Is).
-cpp_friends_items(_, Fs, Is) :- cpp_friend_items(Fs, Is).
+cpp_friends_items(_, Fs0, Is) :- cpp_cmp_fns_left(Fs0, Fs), cpp_friend_items(Fs, Is).
 %% ... AND ONE OF AN INSTANCE OVER A CLASS THAT THE UNIT NEVER DEFINES IS WALKED WHERE THE UNIT NAMES IT ALONE (1.6.270): `class Ch; struct Req { Vec<Ch> all(); };' over a Vec whose friend
 %% `<<' walks a std::vector<T> was `arithmetic on a pointer to an incomplete type 'Ch'', the error of a member of the library that the body had asked for
 cpp_never_friends(Is, Is) :- \+ catch('$cpp_friends_never'(_), _, fail), !.
@@ -337,6 +338,7 @@ cpp_never_friends(Is0, Is) :- findall(N, ( member(I, Is0), I = function(_, _, _,
     retract('$cpp_friends_never'(F)), cpp_friends_tried([F], Is1), cpp_note_inline_defs(Is1), cpp_flush_instances(Is1, Is2), append(Is0, Is2, Is3), cpp_never_friends(Is3, Is).
 cpp_never_friends(Is, Is).
 cpp_friends_tried([], []).
+cpp_friends_tried([F|Fs], Is) :- cpp_cmp_fn_gone(F), !, cpp_friends_tried(Fs, Is).
 cpp_friends_tried([F|Fs], Is) :- ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), catch(cpp_isolated(cpp_item(F, Is1)), E, true),
     ( var(E) -> true ; E = error(not_lowered(_), _), cpp_friend_named(F, N) -> assertz('$cpp_friend_fault'(N, E)), nb_setval('$cpp_warns', Ws), Is1 = [] ; throw(E) ), cpp_friends_tried(Fs, Is2), append(Is1, Is2, Is).
 cpp_friend_named(function(_, _, _, M, Ps, _, _), N) :- ( M = operator(Op) -> cpp_free_operator(Op, Ps, N) ; atom(M), N = M ).
@@ -362,15 +364,19 @@ cpp_friend_item(method(L, _, _, operator('=='), [P1, P2], V, default), All, func
     cpp_friend_param(P1, '$a', T1, A), cpp_friend_param(P2, '$b', T2, B),
     findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_type(MT, _), cpp_cmp_pieces(MT, member(id(A), N), member(id(B), N), Pcs), member(Pc, Pcs) ), Pieces1),
     ( nb_current('$cpp_norm_bases', Bases) -> true ; Bases = [] ), cpp_cmp_base_pieces(Bases, id(A), id(B), Pieces0), append(Pieces0, Pieces1, Pieces),
-    cpp_eq_conj(Pieces, Cond).
+    cpp_cmpdef_put('==', L, [param(T1, A), param(T2, B)], Pieces, base([], [bool])), ( cpp_cmp_ill('==', L) -> Cond = bool(true) ; cpp_eq_conj(Pieces, Cond) ).
+%% ... AND THE OTHER FOUR AND `!=' (1.6.281; [class.compare.secondary]): `friend bool operator<(const A &, const A &) = default' is `(a <=> b) < 0', and `!=' is `!(a == b)'
+cpp_friend_item(method(L, _, _, operator(Op), [P1, P2], V, default), _, function(L, none, base([], [bool]), operator(Op), [param(T1, A), param(T2, B)], V, block([return(L, E)]))) :- memberchk(Op, ['!=', '<', '>', '<=', '>=']), !,
+    cpp_friend_param(P1, '$a', T1, A), cpp_friend_param(P2, '$b', T2, B), cpp_cmpdef_put(Op, L, [param(T1, A), param(T2, B)], self, base([], [bool])), ( cpp_cmp_ill(Op, L) -> E = bool(true) ; cpp_cmp_secondary(Op, id(A), id(B), E) ).
 %% ... AND A DEFAULTED FRIEND `operator<=>' (1.6.196; [class.compare.default]/1, /4): the members' first difference, as a defaulted member's
 %% answers, and with it the `==' that a class with no `==' of its own is given, a friend too. It was dropped, and `a < b' was
 %% `no_operator(==)'
+cpp_friend_item(method(L, _, _, operator('<=>'), [P1, P2], V, default), _, function(L, none, base([], [int]), operator('<=>'), [P1, P2], V, block([return(L, int(0))]))) :- cpp_cmp_ill('<=>', L), !.
 cpp_friend_item(method(L, _, Ret0, operator('<=>'), [P1, P2], V, default), All, F) :- !,
     cpp_friend_param(P1, '$a', T1, A), cpp_friend_param(P2, '$b', T2, B), Ps = [param(T1, A), param(T2, B)],
     findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_type(MT, _), cpp_cmp_pieces(MT, member(id(A), N), member(id(B), N), Pcs), member(Pc, Pcs) ), Pieces),
-    (   cpp_at_line(L, cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC)), cpp_ordering_body(L, Pieces, RetC, Body), F = function(L, none, Ret, operator('<=>'), Ps, V, Body)
-    ;   \+ ( ( member(X, All) ; member(friend(_, Fs), All), member(X, Fs) ), X = method(_, _, _, operator('=='), _, _, _) ), cpp_eq_conj(Pieces, Cond), F = function(L, none, base([], [bool]), operator('=='), Ps, V, block([return(L, Cond)])) ).
+    (   cpp_cmpdef_put('<=>', L, Ps, Pieces, Ret0), cpp_at_line(L, cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC)), cpp_ordering_body(L, Pieces, RetC, Body), F = function(L, none, Ret, operator('<=>'), Ps, V, Body)
+    ;   \+ ( ( member(X, All) ; member(friend(_, Fs), All), member(X, Fs) ), X = method(_, _, _, operator('=='), _, _, _) ), cpp_cmpdef_put('==', L, Ps, Pieces, implicit), cpp_eq_conj(Pieces, Cond), F = function(L, none, base([], [bool]), operator('=='), Ps, V, block([return(L, Cond)])) ).
 cpp_friend_item(method(L, Qs, Ret, M, Ps, V, Body), _, function(L, Sto, Ret, M, Ps, V, Body)) :- Body \== none, Body \== default,   % a friend DECLARED only names a function defined elsewhere: nothing here
     ( memberchk(noexcept, Qs) -> Sto = nxif(bool(true), none) ; memberchk(noexcept(E), Qs) -> Sto = nxif(E, none) ; Sto = none ),   % ITS NOEXCEPT KEPT (0.199): `friend void swap(A &, A &) noexcept' was dropped, and `noexcept(swap(a, b))' answered false
     ( Sto = nxif(E1, _) -> assertz('$cpp_nxsrc'(M, Ps, E1)) ; true ), cpp_friend_word(L, Qs, M, Ps).
@@ -630,7 +636,7 @@ cpp_fwd_member(Base, N, Ms0, L, F) :-
     findall(Q, ( member(Q, Qs0), ( Q == const ; Q == 'volatile' ; Q == 'static' ; Q == noexcept ; Q = noexcept(_) ; Q = refq(_) ; Q = trailing(_) ) ), Qs1),
     ( memberchk(closure, Qs0), \+ memberchk(const, Qs1) -> Qs = [const|Qs1] ; Virt == yes -> Qs = [forwarded|Qs1] ; Qs = Qs1 ),   % a lambda's operator() is const unless mutable, which the closure mark stands for
     cpp_fwd_params(Ps0, TNs, 1, Ps, As),
-    ( memberchk(static, Qs) -> Call = call(scoped([Base], N), As) ; Virt == yes -> findall(X, ( member(X, [const, volatile]), memberchk(X, Qs) ), Cv), Call = call(arrow(cast(ptr([], base(Cv, [typedef(Base)])), this), N), As) ; Call = call(arrow(this, scoped([Base], N)), As) ),
+    ( memberchk(static, Qs) -> Call = call(scoped([Base], N), As) ; Virt == yes -> findall(X, ( member(X, [const, volatile]), memberchk(X, Qs) ), Cv), Call = call(arrow(cast(ptr([], base(Cv, [typedef(Base)])), this), N), As) ; memberchk(refq(rvalue), Qs) -> Call = call(member(move(deref(this)), scoped([Base], N)), As) ; Call = call(arrow(this, scoped([Base], N)), As) ),   % (a `&&' one on an rvalue, 1.6.281)
     ( Ret = base(_, [void]) -> Stmt = expr(L, Call) ; Stmt = return(L, Call) ),
     M = method(L, Qs, Ret, N, Ps, V, block([Stmt])),
     ( TPs == none -> F = M ; F = template(L, TPs, M) ).

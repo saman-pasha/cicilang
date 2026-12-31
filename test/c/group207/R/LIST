@@ -794,3 +794,13 @@ mended|r|opn_r4.cpp|-std=c++17 -w
 mended|r|opn_r5.cpp|-std=c++17 -w
 mended|r|opn_r7.cpp|-std=c++23 -w
 mended|w|opn_w11.cpp|-std=c++17 -ferror-limit=0 -Wno-unused-value
+mended|w|cmp_w1.cpp|-std=c++20 -stdlib=libc++ -ferror-limit=0
+mended|w|cmp_w2.cpp|-std=c++20 -ferror-limit=0
+mended|w|refq_w1.cpp|-std=c++20 -ferror-limit=0 -w
+mended|w|xobj_w1.cpp|-std=c++23 -ferror-limit=0 -w
+mended|w|xobj_w2.cpp|-std=c++23 -ferror-limit=0
+mended|r|cmp_r1.cpp|-std=c++20
+mended|r|cmp_r2.cpp|-std=c++20
+mended|r|xobj_r1.cpp|-std=c++23
+mended|r|xobj_r2.cpp|-std=c++23
+mended|r|xobj_r3.cpp|-std=c++23

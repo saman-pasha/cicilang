@@ -1469,8 +1469,11 @@ cpp_instance_thunk(C, Name, Thunk) :-
         ( cpp_lib_class(C) -> Lib = yes ; Lib = no ), cpp_as_lib(Lib, cpp_add_instance_items([function(0, none, R, Thunk, Ps, false, Body)])) ).
 %% A MEMBER TEMPLATE THAT IS NOT CONST IS NO CANDIDATE OF A CONST OBJECT'S CALL (1.6.280; [over.match.funcs.general]/5): `const V v; v.f(3)', `v.f<int>(3)', `v(3)', `v[3]' and
 %% `v + 3' over `template <class T> int f(T a);' and its operators called it, with no word, where clang++ has no matching member function
-cpp_const_mcands(Cs0, C, Cs) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_obj_const_now(const), !, findall(X, ( member(X, Cs0), X = _-method(_, Qs, _, _, _, _, _), ( memberchk(const, Qs) -> true ; memberchk(static, Qs) -> true ; memberchk(explicit_this(_, _), Qs) ) ), Cs).
+cpp_const_mcands(Cs0, C, Cs) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_obj_const_now(const), !, findall(X, ( member(X, Cs0), X = _-method(_, Qs, _, _, _, _, _), ( memberchk(const, Qs) -> true ; memberchk(static, Qs) -> true ; memberchk(explicit_this(_, _), Qs) ) ), Cs1), cpp_this_mcands(Cs1, Cs).
+cpp_const_mcands(Cs0, C, Cs) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), !, cpp_this_mcands(Cs0, Cs).
 cpp_const_mcands(Cs, _, Cs).
+%% ... nor one that the object's category does not fit (1.6.281), an explicit object parameter of the template's own type by its deduction
+cpp_this_mcands(Cs0, Cs) :- findall(X, ( member(X, Cs0), X = TPs-method(_, Qs, _, _, _, _, _), \+ ( \+ ( memberchk(explicit_this(_, T), Qs), member(tparam(_, N, _), TPs), atom(N), ck_sub_term(N1, T), N1 == N ), cpp_this_misfit(Qs, _) ) ), Cs).
 cpp_prefer_const(Cands, Sorted) :- cpp_obj_const_now(K), K \== none, !,
     findall(X, ( member(X, Cands), cpp_cand_const(X, K) ), First), findall(X, ( member(X, Cands), \+ cpp_cand_const(X, K) ), Rest), append(First, Rest, Sorted).
 cpp_prefer_const(Cands, Cands).

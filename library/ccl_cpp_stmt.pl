@@ -205,6 +205,12 @@ cpp_class_glvalue(X) :- ( cpp_lvalue(X) -> true ; cpp_xvalue_object(X) ).
 %% a glvalue's kind (1.6.245): a member of a call's value is an xvalue, which cpp_lvalue/1 takes as a place. `c ? mk(1).a : q' is a prvalue, made of the arm
 %% by a move; it was the member itself, copied, and a `const S &' to it named an object that was destroyed
 cpp_glvalue_kind(X, K) :- ( cpp_xvalue_object(X) -> K = xvalue ; K = lvalue ).
+%% A CLASS'S PART OF A DEFAULTED `<=>' (1.6.281; [class.spaceship]/1, /3): what its own `<=>' answers, returned where it is not equal; and of a class with none, whose result the declaration
+%% names, the `==' and the `<' give it. The part was compared by its `>' and its `<' alone
+cpp_stmt_(Ctx, '$cpp_cmp_step'(L, RetC, A, B), S) :- !,
+    (   catch(cpp_quiet_walk(Ctx, bin('<=>', A, B), _), _, fail) -> ccl_gensym('$ci', N), Au = base([], [auto]), S0 = block([declaration(L, none, Au, [var(N, Au, bin('<=>', A, B))]), if(L, bin('!=', id(N), int(0)), return(L, id(N)), none)])
+    ;   ( RetC == partial_ordering -> G = cond(bin('<', B, A), int(1), int(-127)) ; G = int(1) ), cpp_ordering_ret(RetC, id('$c'), RV), S0 = if(L, bin('!=', assign('=', id('$c'), cond(bin('==', A, B), int(0), cond(bin('<', A, B), int(-1), G))), int(0)), return(L, RV), none) ),
+    cpp_stmt_(Ctx, S0, S).
 cpp_stmt_(_, '$in_class'(C, B), B1) :- !, cpp_in_class(C, cpp_stmt(C, B, B1)).   % a friend template's body in its class (0.115; cpp_friend_tmpl_words)
 %% THE READ'S DROP OF AN OBJECT WHOSE STRUCT IS A CLASS HERE IS THE CLASS'S DESTRUCTOR'S (1.6.214, library(ccl_syntax)'s ccl_promoted/2): a struct that a class
 %% names as its base after the function that declares the object, and one with a member of a library's class
@@ -929,9 +935,14 @@ cpp_cond_bool(E, _) :- nb_getval('$cpp_in_lib', no), cpp_scoped_enum_typed(E, S)
 cpp_cond_bool(E, E1) :- cpp_to_bool(E, E0), ( E0 == E, \+ nb_current('$cpp_in_lib', yes), cpp_class_of_type_of(E, _), \+ cpp_truth_converts(E), cpp_src_words(cpp_arg_words(E, S)) -> cpp_refuse_stmt(not_contextually_bool(S)) ; E1 = E0 ), ( E1 == E -> cpp_no_bool_check(E) ; true ).
 %% ... AND OVER A CLASS WITH CONSTRUCTORS THAT CONVERTS TO NOTHING (1.6.214): `if (v)', `while (s)' over a std::string and `v ? 1 : 2' built, the object's bytes the
 %% condition; a class that converts to another class alone is `no viable conversion from 'S' to 'bool''. A closure and a class with a conversion template are asked not
-cpp_no_bool_check(E) :- ( cpp_no_bool(E, K, T) -> ( K == none -> cpp_refuse_stmt(not_contextually_bool(T)) ; cpp_refuse_stmt(cpp_no_conversion(initializing, T, bool)) ) ; true ).
-cpp_no_bool(E, K, T) :- \+ nb_current('$cpp_in_lib', yes), cpp_class_of_type_of(E, C), atom(C), \+ sub_atom(C, 0, _, _, 'lambda.'), \+ cpp_generic_closure(C), catch(cpp_class(C, _), _, fail), \+ cpp_conv_any(C, scalar),
-    ( cpp_conv_any(C, class) -> K = class ; K = none ), catch(( ccl_type_of(E, T0), ccl_unref(T0, T1), ir_src_aka(E, T1, T) ), _, fail).
+cpp_no_bool_check(E) :- ( cpp_no_bool(E, K, T) -> ( K == none -> cpp_refuse_stmt(not_contextually_bool(T)) ; cpp_conv_unfit(E, Ns) -> cpp_noted(cpp_no_conversion(initializing, T, bool), Ns, W), cpp_refuse_stmt(W) ; cpp_refuse_stmt(cpp_no_conversion(initializing, T, bool)) ) ; true ).
+cpp_no_bool(E, K, T) :- \+ nb_current('$cpp_in_lib', yes), cpp_class_of_type_of(E, C), atom(C), \+ sub_atom(C, 0, _, _, 'lambda.'), \+ cpp_generic_closure(C), catch(cpp_class(C, _), _, fail), ( cpp_conv_any(C, scalar) -> cpp_conv_unfit(E, _), K = class ; cpp_conv_any(C, class) -> K = class ; K = none ), ( cpp_obj_const(E, const), cpp_src_words(cpp_arg_words(E, T)) -> true ; catch(( ccl_type_of(E, T0), ccl_unref(T0, T1), ir_src_aka(E, T1, T) ), _, fail) ).
+%% ... AND OVER AN OBJECT THAT NONE OF ITS CLASS'S CONVERSION FUNCTIONS FITS (1.6.281; [over.match.funcs.general]/4): `if (c)', `while (W{})', `!c' and `c && d' over a const object of `operator bool()' and over
+%% an rvalue of `operator int() &' were taken with no word, the object's bytes the condition
+cpp_conv_unfit(E, Ns) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), atom(C), \+ cpp_lib_class(C), cpp_obj_const(E, K), cpp_obj_cat(E, Cat), ( K == const -> true ; Cat \== none ),
+    findall(D, ( D = C ; catch(cpp_conv_base(C, D), _, fail) ), Ds0), sort(Ds0, Ds), \+ ( member(D1, Ds), ( cpp_lib_class(D1) ; catch('$cpp_mt'(D1, operator(conv(_)), _, _), _, fail) ) ),
+    findall(Qs, ( member(D2, Ds), cpp_class_method(D2, operator(conv(_)), Qs, _, _, _) ), Qss), Qss \== [], cpp_with_obj_expr(E, cpp_with_obj_cat(Cat, cpp_with_obj_const(K, \+ ( member(Q, Qss), cpp_const_viable(Q) )))),
+    nb_setval('$cpp_rc_obj', o(operator(conv(_)), Cat, E)), ccl_type_of(E, T0), ccl_unref(T0, T1), ( K == const -> ccl_add_quals([const], T1, T2) ; T2 = T1 ), ( catch(ir_conv_fn_notes(C, base([], [bool]), T2, Ns), _, fail) -> true ; Ns = [] ).
 %% ... whether a class or a base of it has a conversion function to a scalar, or one that is not known, a template's (scalar), or to a class (class)
 cpp_conv_any(C, K) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), nonvar(M),
     ( M = method(_, Qs, _, operator(conv(CT0)), _, _, _) -> \+ ( cpp_is_explicit(C, Qs), \+ catch(( cpp_in_class(C, cpp_type_or_self(CT0, CTb)), ccl_resolve_type(CTb, base(_, [bool])) ), _, fail) ),   % an explicit one to another type converts no condition (1.6.214)
@@ -942,8 +953,11 @@ cpp_logic_bool(Op, A, B, A2, B2) :- nb_getval('$cpp_in_lib', no), \+ ( cpp_class
 cpp_logic_bool(_, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2).
 cpp_logic_notes(Xs, Ns) :- ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(n(L, ['no implicit conversion for scoped enum; consider casting to underlying type']), ( member(X, Xs), cpp_scoped_enum_typed(X, _) ), Ns).
 %% ... which clang++ says twice, the operand that is no truth value and then the operator's two (1.6.214)
-cpp_logic_side(X, A, B, X2) :- catch(cpp_cond_bool(X, X2), error(not_lowered(not_contextually_bool(S)), P),
-    ( cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )) -> cpp_logic_notes([A, B], Ns), cpp_noted(binary_operands(TA, TB), Ns, W2), cpp_refuse_stmt(both(not_contextually_bool(S), W2)) ; throw(error(not_lowered(not_contextually_bool(S)), P)) )).
+cpp_logic_side(X, A, B, X2) :- catch(cpp_cond_bool(X, X2), error(not_lowered(W1), P),
+    ( cpp_logic_word(W1), cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )) -> cpp_logic_notes([A, B], Ns), cpp_noted(binary_operands(TA, TB), Ns, W2), cpp_refuse_stmt(both(W1, W2)) ; throw(error(not_lowered(W1), P)) )).
+cpp_logic_word(not_contextually_bool(_)).
+cpp_logic_word(cpp_no_conversion(initializing, _, bool)).   % (1.6.281)
+cpp_logic_word(with_notes(cpp_no_conversion(initializing, _, bool), _)).
 %% A SCALAR DIRECT-INITIALIZED FROM A CLASS'S VALUE TAKES AN EXPLICIT CONVERSION FUNCTION TOO (1.6.214; [over.match.conv]/1.1): `bool b(v);' and `int n{v};'
 %% were refused, `no viable conversion from 'V' to 'bool'', as `bool b = v;' is; the value is cast
 cpp_direct_conv(Ctx, T, I, X) :- nb_getval('$cpp_in_lib', no), ( I = ctor([X]) ; I = init([item([], X)]) ), !, nonvar(X), X \= init(_), catch(( cpp_type(T, T1), once(ccl_resolve_type(T1, R)), cpp_ncast_kind(R, K), memberchk(K, [int, enum, float, ptr]) ), _, fail),

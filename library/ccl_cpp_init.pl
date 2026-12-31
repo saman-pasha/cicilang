@@ -573,7 +573,7 @@ cpp_sub_conv_call(T) :- compound(T), ( T = call(id(F), _), atom(F), sub_atom(F, 
 %% at file scope built, the first member's bytes taken, with no word; a function's value was asked
 cpp_global_record_scalar(L, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(N, T, I), Vs), atom(N), nonvar(I), compound(I), I \= init(_), I \= ctor(_), catch(cpp_dyn_scalar_type(T), _, fail),
         catch(( ccl_type_of(I, IT0), IT0 \== unknown, ccl_unref(IT0, IT), ( cpp_class_of_type(IT, C0) -> ( cpp_closure_class(C0) -> true ; \+ cpp_converts_out(C0) ) ; ccl_record_type(IT) ) ), _, fail), \+ ( nonvar(C0), cpp_closure_class(C0), catch(ccl_resolve_type(T, TR), _, fail), ( TR = base(_, [bool]) ; TR = ptr(_, TF), catch(ccl_resolve_type(TF, fn(_, _, _)), _, fail) ) )
-    ->  ( cpp_class_of_type(IT, C), catch(cpp_closure_spelled(C, A0), _, fail) -> A = A0 ; ir_src_aka(I, IT, A) ), ir_type_aka(T, B), ( catch(ir_conv_notes(IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_refuse(L, with_notes(cpp_no_conversion(initializing, A, B), Ns)) ; true ).
+    ->  ( cpp_class_of_type(IT, C), catch(cpp_closure_spelled(C, A0), _, fail) -> A = A0 ; ir_src_aka(I, IT, A) ), ir_type_aka(T, B), ( catch(ir_conv_notes_of(I, IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_refuse(L, with_notes(cpp_no_conversion(initializing, A, B), Ns)) ; true ).
 cpp_dyn_record_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), !.
 %% ... AND A CLASS OF PLAIN DATA THAT NO CONSTRUCTOR MAKES (1.6.172; [dcl.init.aggr]/1, [basic.start.dynamic]/1): a class with a member
 %% function, a base, or one that another class derives from is a class to the desugaring and no record of C's, and `Pt g = {f(), 3};'
@@ -656,7 +656,7 @@ cpp_dynamic_assign(L, Ctx, Sto, N, E) :-
 %% type 'P''. A class that has a conversion function goes on, its conversion the assignment's
 %% ... AND A RECORD'S VALUE FOR A GLOBAL OF ANOTHER PLAIN RECORD (1.6.214), `Q q = s;' at file scope: `no viable conversion from 'S' to 'Q'' with the implicit constructors' notes; it had the assignment's words
 cpp_dyn_init_fits(T, E) :- nb_getval('$cpp_in_lib', no), catch(( cpp_rec_tag(T, C), \+ cpp_lib_class(C), \+ cpp_has_ctors(C), \+ cpp_class_ctor_any(C), ccl_type_of(E, ET0), ET0 \== unknown, ccl_unref(ET0, ET), cpp_rec_tag(ET, D) ), _, fail), D \== C, \+ cpp_derives(D, C), \+ cpp_conv_any(D, class), !,
-    ir_src_aka(E, ET, AS), ir_type_aka(T, TS), ( cpp_src_type(E, ET1) -> true ; ET1 = ET ), ( catch(ir_conv_notes(ET1, T, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_prog(W).
+    ir_src_aka(E, ET, AS), ir_type_aka(T, TS), ( cpp_src_type(E, ET1) -> true ; ET1 = ET ), ( catch(ir_conv_notes_of(E, ET1, T, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_prog(W).
 cpp_dyn_init_fits(T, E) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(E, ET0), ET0 \== unknown, ccl_unref(ET0, ET) ), _, fail), cpp_record_type(ET),
     \+ ( catch(cpp_class_of_type(ET, C), _, fail), cpp_converts_implicitly(C) ),   % an explicit conversion is no copy-initialization's (1.6.100)
     catch(ccl_resolve_type(T, R), _, fail), \+ cpp_record_type(T), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = arr(_, _),
@@ -996,7 +996,7 @@ cpp_var_item_fits(N, T0, T1, I, I10) :- ( cpp_direct_null_bool(I, T1) -> true ; 
 %% ... a scalar for a class that has no constructor of it, `Q w = 3;' at file scope (1.6.214; [dcl.init.general]/16.6.3): it built, the value taken for the first member
 cpp_record_scalar(T, I, I1, W) :- nb_getval('$cpp_in_lib', no), I \== none, I \= init(_), I \= ctor(_), I \= '$raw'(_), catch(cpp_rec_tag(T, C), _, fail), \+ cpp_lib_class(C), \+ catch(cpp_has_ctors(C), _, fail), \+ catch(cpp_class_ctor_any(C), _, fail),
     catch(( cpp_arg_type(I1, IT0), IT0 \== unknown, ccl_unref(IT0, IT), ccl_resolve_type(IT, IR), ( ccl_is_arith(IR) ; IR = ptr(_, _) ; IR = arr(_, _) ), cpp_arg_words(I1, A), ir_type_aka(T, B) ), _, fail), !,
-    ( cpp_string_literal(I1, IL) -> true ; IL = IT ), ( catch(ir_conv_notes(IL, T, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, A, B), Ns, W).
+    ( cpp_string_literal(I1, IL) -> true ; IL = IT ), ( catch(ir_conv_notes_of(I1, IL, T, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, A, B), Ns, W).
 %% ... AND A STATIC DATA MEMBER'S IS HELD TO ITS TYPE AS A NAMESPACE'S OBJECT'S IS (1.6.214; [class.static.data], [dcl.init]): `int *B::w = 3;' and `static inline int *w = 3;' built with no word
 cpp_static_fits(L, C, Name, T0, T, I, I1) :- nb_getval('$cpp_in_lib', no), I \== none, atom(Name), !, cpp_at_line(L, cpp_in_class(C, ( cpp_scalar_ctor(I1, T, I2), ( I = init(_) -> cpp_var_item_fits(Name, T0, T, I, I2), cpp_static_items_fit(T, I2) ; cpp_var_fits(Name, T0, T, I, I2, _) ) ))).   % (a list's narrowing is cpp_static_narrows/4's)
 cpp_static_fits(_, _, _, _, _, _, _).
@@ -1302,10 +1302,11 @@ cpp_member_early(Qs, F) :- ( nb_current('$cpp_in_lib', no), ( memberchk(constexp
 cpp_member_fns([], _, _, _, []).
 cpp_member_fns([M|Ms], C, B, Ds, Fs) :- nb_current('$cpp_rec', item), \+ nb_current('$cpp_rc_mfn', yes), !, cpp_rc_member_fn(M, C, B, Ds, Fs0), cpp_member_fns(Ms, C, B, Ds, Fs1), append(Fs0, Fs1, Fs).   % each member function a unit of recovery (1.6.214)
 cpp_member_fns([method(_, Qs, _, _, Ps, _, _)|Ms], C, B, Ds, Fs) :- memberchk(requires(_), Qs), \+ cpp_method_viable(C, Qs, Ps), !, cpp_member_fns(Ms, C, B, Ds, Fs).   % its constraints unmet: not instantiated
+cpp_member_fns([method(L, _, _, operator(Op), _, _, _)|Ms], C, B, Ds, Fs) :- nb_getval('$cpp_in_lib', no), catch('$cpp_cmpdef'(C, Op, L, _, _, _), _, fail), cpp_cmp_gone(C, Op, L, _), !, cpp_member_fns(Ms, C, B, Ds, Fs).   % a defaulted comparison that its parts delete is no function (1.6.281)
 cpp_member_fns([method(L, Qs, Ret0, M, Ps, V, Body)|Ms], C, B, Ds, [F|Fs]) :- memberchk(explicit_this(N, T0), Qs), !,     % C++23: the object parameter as declared; the body has no implicit this
     cpp_mangle_q(C, M, Qs, Ps, Name), cpp_plain_params(Ps, Ps1), cpp_self_param(L, C, N, T0, Self), Params = [Self|Ps1],
     cpp_fsig_own(M, fsig(member, C, M, Ret0, Ps, V, Qs, none), Sig), cpp_with_fsig(Sig, cpp_method_ret(C, Ret0, Params, Body, Ret)),
-    ( memberchk(closure, Qs) -> Ctx = self(C, N) ; Ctx = none ),                                                           % a lambda's captures are reached through it
+    ( memberchk(closure, Qs) -> Ctx = self(C, N) ; Ctx = C ),                                                           % a lambda's captures are reached through it
     (   Body == none -> F = declaration(L, none, Ret, [var(Name, fn(Ret, Params, V), none)])
     ;   cpp_with_fsig(Sig, cpp_method_body(Ctx, Ret, Params, Body, Body1)), F = function(L, none, Ret, Name, Params, V, Body1) ),
     cpp_note_nce(C, Qs, Body, Name), cpp_note_fnword(C, M, Qs, Body, Name),

@@ -84,7 +84,7 @@ cpp_hides_base(C, operator('=')) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cp
 cpp_hides_base(C, M) :- nb_getval('$cpp_in_lib', no), atom(M), atom(C), \+ cpp_lib_class(C), catch('$cpp_acc'(C, M, _), _, fail), \+ ( catch('$cpp_cls_use'(C, U), _, fail), ( U == any ; U == M ) ), \+ ( nb_current('$cpp_unhidden', H), H == M ), !.
 cpp_hides_base(C, M) :- cpp_method_hides(C, M).
 %% ... a call of a base's member that no argument, count or object fits, asked of the base's part of the object; its words name the object's class
-cpp_home_call(Ctx, C, D, X, M, As, E0) :- ( cpp_obj_const(X, const) -> Q = [const] ; Q = [] ), catch(cpp_call_member_(Ctx, deref(cast(ptr([], base(Q, [typedef(D)])), addr(X))), M, As, E0), E, true), ( var(E) -> true ; E = error(not_lowered(W), Wh), nonvar(W), ( W = const_this(M, D) ; W = const_this_as(M, _) ) -> throw(error(not_lowered(const_this(M, C)), Wh)) ; throw(E) ).
+cpp_home_call(Ctx, C, D, X, M, As, E0) :- ( cpp_obj_const(X, const) -> Q = [const] ; Q = [] ), Y0 = deref(cast(ptr([], base(Q, [typedef(D)])), addr(X))), ( cpp_obj_cat(X, rvalue) -> Y = move(Y0) ; Y = Y0 ), catch(cpp_call_member_(Ctx, Y, M, As, E0), E, true), ( var(E) -> true ; E = error(not_lowered(W), Wh), nonvar(W), ( W = const_this(M, D) ; W = const_this_as(M, _) ) -> throw(error(not_lowered(const_this(M, C)), Wh)) ; throw(E) ).
 %% A MEMBER FUNCTION OF A VIRTUAL BASE THAT ANOTHER BASE HIDES ([class.member.lookup]/6; 1.6.214): `o.cost()' of `struct Bot : Mid, Oth' over a virtual Base, whose `cost' Oth declares
 %% again, was the Base's, found down the first base, with its default arguments and with no word: the class whose declaration hides every other one's is looked in
 cpp_dominating(C, M, D) :- nb_getval('$cpp_in_lib', no), \+ \+ '$cpp_vbase'(_), \+ cpp_lib_class(C), catch(cpp_vbases_of(C, Vs), _, fail), Vs = [_|_], \+ cpp_declares_name(C, M),
@@ -741,6 +741,7 @@ cpp_best_q([Q-Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S1), cpp_const_
 %% __sentinel the range-for's `__e' could not hold beside `__b'
 %% ... AND BY THE OBJECT'S VALUE CATEGORY ([over.match.funcs]/5): an lvalue takes `&' (never `&&'), an rvalue `&&' (never `&'); an unqualified member takes both
 cpp_ref_bonus(Qs, B) :- cpp_obj_cat_now(Cat), Cat \== none, memberchk(refq(R), Qs), !, ( R == Cat -> B = 1 ; R == lvalue, memberchk(const, Qs), \+ memberchk(volatile, Qs), nb_getval('$cpp_in_lib', no) -> B = 0 ; B = -100 ).   % (`const &' binds an rvalue too, after `&&', 1.6.247)
+cpp_ref_bonus(Qs, 1) :- memberchk(explicit_this(_, T0), Qs), nb_getval('$cpp_in_lib', no), cpp_obj_cat_now(rvalue), cpp_type_or_self(T0, rref(_, _)), !.   % (1.6.281; [over.ics.rank]/3.2.3)
 cpp_ref_bonus(_, 0).
 cpp_obj_cat_now(K) :- ( nb_current('$cpp_obj_cat', K0) -> K = K0 ; K = none ).
 cpp_with_obj_cat(K, Goal) :- cpp_obj_cat_now(K0), nb_setval('$cpp_obj_cat', K),
@@ -760,9 +761,21 @@ cpp_obj_cat(_, none).
 %% scored lower (cpp_const_bonus), so a class whose const member's requires-clause is unmet still answered through
 %% the non-const one: `range<const transform_view<filter_view<...>>>' held by transform_view's `begin()', and
 %% take_view's `end() const requires range<const _View>' was walked and refused no_constructor (0.113). `constmember.cpp'.
-cpp_const_viable(Qs) :- ( cpp_obj_const_now(const) -> ( memberchk(const, Qs) ; memberchk(static, Qs) ; memberchk(explicit_this(_, _), Qs) ; memberchk(closure, Qs) ), ! ; true ), cpp_vol_viable(Qs).   % a closure's operator() is const unless `mutable' ([expr.prim.lambda.closure]/5), which this compiler does not mark (`mutable' is read and dropped)
-cpp_const_bonus(Qs, 1) :- cpp_obj_const_now(K), K \== none, ( K == const -> memberchk(const, Qs) ; \+ memberchk(const, Qs) ), !.
+cpp_const_viable(Qs) :- ( cpp_obj_const_now(const) -> ( memberchk(const, Qs) ; memberchk(static, Qs) ; memberchk(explicit_this(_, _), Qs) ; memberchk(closure, Qs) ), ! ; true ), cpp_vol_viable(Qs), \+ cpp_this_misfit(Qs, _).   % a closure's operator() is const unless `mutable' ([expr.prim.lambda.closure]/5), which this compiler does not mark (`mutable' is read and dropped)
+%% ... NOR ONE WHOSE REF-QUALIFIER, OR WHOSE EXPLICIT OBJECT PARAMETER, THE OBJECT DOES NOT FIT (1.6.281; [over.match.funcs.general]/4 and /5, [over.ics.ref]/3): `V{}.f()' of `int f() &', `v.h()' of
+%% `int h() &&', `v.f()' of `int f(this V &)' over a const v and `V{}.f()' each built, with no word, where the category only ranked the candidates. What the object should be: const, lvalue or rvalue
+cpp_this_misfit(Qs, K) :- nb_getval('$cpp_in_lib', no), ( memberchk(explicit_this(_, T), Qs) -> \+ memberchk(closure, Qs), cpp_obj_expr_now(O), cpp_xobj_misfit(T, O, K, _) ; memberchk(refq(R), Qs), cpp_obj_cat_now(Cat), ( R == lvalue -> Cat == rvalue, \+ ( memberchk(const, Qs), \+ memberchk(volatile, Qs) ), K = lvalue ; Cat == lvalue, K = rvalue ) ), !.
+cpp_xobj_misfit(T0, O, K, X) :- cpp_type_or_self(T0, T), ( T = ref(_, X), R = lvalue ; T = rref(_, X), R = rvalue ), !, catch(once(ccl_resolve_type(X, RX)), _, fail), ( RX = base(Q, _) -> true ; Q = [] ),
+    ( memberchk(const, Q) -> R == rvalue, cpp_obj_cat(O, lvalue), K = rvalue ; cpp_obj_const(O, const) -> K = const ; cpp_obj_cat(O, C), C \== none, C \== R, K = R ).
+%% ... the one member of the name in the object's class, whose words are of the object
+cpp_this_alone(O, C, M, W) :- nb_getval('$cpp_in_lib', no), atom(C), atom(M), \+ cpp_lib_class(C), findall(m(Qs, Ps, L), ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, Qs, _, M, Ps, _, _), Ms) ), [m(Q, Ps1, L1)]), \+ catch('$cpp_mt'(C, M, _, _), _, fail),
+    cpp_obj_const(O, Kc), \+ ( Kc == const, \+ memberchk(const, Q), \+ memberchk(explicit_this(_, _), Q) ), cpp_obj_cat(O, Cat), cpp_with_obj_expr(O, cpp_with_obj_cat(Cat, cpp_with_obj_const(Kc, cpp_this_misfit(Q, K)))), !,
+    (   memberchk(explicit_this(N, T), Q) -> cpp_xobj_misfit(T, O, _, X), ir_type_aka(X, R), cpp_src_words(cpp_arg_words(O, A)),
+        ( K == const -> W0 = ref_drops_bind(R, A, const, qualifier) ; K == rvalue -> W0 = rref_lvalue_bind(R, A) ; cpp_lref_word(X, V), W0 = ref_temp_bind(V, R, A) ), cpp_out_shown(C, M, L1, Ps1, L, _), cpp_param_note(N, Nw), W = with_notes(W0, [n(in(C, L), Nw)])
+    ;   W = ref_this(M, K) ).
+cpp_const_bonus(Qs, 1) :- cpp_obj_const_now(K), K \== none, ( K == const -> cpp_takes_const(Qs) ; \+ cpp_takes_const(Qs) ), !.
 cpp_const_bonus(_, 0).
+cpp_takes_const(Qs) :- ( memberchk(const, Qs) -> true ; memberchk(explicit_this(_, T0), Qs), nb_getval('$cpp_in_lib', no), cpp_type_or_self(T0, T), ( T = ref(_, X) ; T = rref(_, X) ), catch(once(ccl_resolve_type(X, base(Q, _))), _, fail), memberchk(const, Q) ), !.   % (an explicit object parameter's, 1.6.281)
 %% ... AND A NON-VOLATILE MEMBER IS NO CANDIDATE ON A VOLATILE OBJECT of the program (1.6.152; [over.match.funcs]/4, its implicit
 %% object parameter `C &' binds no volatile lvalue), and of two, the one whose `volatile' is the object's ranks first, below the
 %% arguments and the const: `int f(); int f() volatile;' over a plain object calls the first, over a volatile one the second.
@@ -780,8 +793,8 @@ cpp_type_vol(base(Q, _)) :- memberchk(volatile, Q), !.
 cpp_type_vol(base(Q, [typedef(N)])) :- nb_getval('$cpp_in_lib', no), atom(N), catch(ccl_resolve_type(base(Q, [typedef(N)]), base(RQ, _)), _, fail), is_list(RQ), memberchk(volatile, RQ), !.
 cpp_type_vol(ref(_, T)) :- !, cpp_type_vol(T).
 cpp_type_vol(rref(_, T)) :- !, cpp_type_vol(T).
-cpp_method_on(Obj, C, M, Args, Name, Hops) :- cpp_obj_const(Obj, K), cpp_obj_vol(Obj, VK), cpp_obj_cat(Obj, Cat), cpp_with_obj_expr(Obj, cpp_with_obj_cat(Cat, cpp_with_obj_const(K, cpp_with_obj_vol(VK, cpp_method(C, M, Args, Name, Hops))))).
-cpp_method_on_ptr(P, C, M, Args, Name, Hops) :- cpp_ptr_const(P, K), cpp_ptr_vol(P, VK), cpp_with_obj_expr(deref(P), cpp_with_obj_cat(lvalue, cpp_with_obj_const(K, cpp_with_obj_vol(VK, cpp_method(C, M, Args, Name, Hops))))).
+cpp_method_on(Obj, C, M, Args, Name, Hops) :- cpp_obj_const(Obj, K), cpp_obj_vol(Obj, VK), cpp_obj_cat(Obj, Cat), nb_setval('$cpp_rc_obj', none), ( cpp_with_obj_expr(Obj, cpp_with_obj_cat(Cat, cpp_with_obj_const(K, cpp_with_obj_vol(VK, cpp_method(C, M, Args, Name, Hops))))) -> true ; nb_setval('$cpp_rc_obj', o(M, Cat, Obj)), fail ).
+cpp_method_on_ptr(P, C, M, Args, Name, Hops) :- cpp_ptr_const(P, K), cpp_ptr_vol(P, VK), nb_setval('$cpp_rc_obj', none), ( cpp_with_obj_expr(deref(P), cpp_with_obj_cat(lvalue, cpp_with_obj_const(K, cpp_with_obj_vol(VK, cpp_method(C, M, Args, Name, Hops))))) -> true ; nb_setval('$cpp_rc_obj', o(M, lvalue, deref(P))), fail ).
 %% THE OBJECT EXPRESSION A MEMBER CALL IS MADE ON (0.117), for a member with an explicit object parameter ([dcl.fct]/6, C++23's
 %% `this Self &&self'): the object is the call's first argument, and the template parameter of its type is deduced from it
 %% as from any argument -- an lvalue gives `Self = D &', a prvalue `D', the DERIVED class the call was made on, which is what
@@ -1179,6 +1192,7 @@ cpp_required([_|Ps], N) :- cpp_required(Ps, N0), N is N0 + 1.
 cpp_mangle_q(C, M, Qs, Ps, Name) :- select(ellipsis_twin, Qs, Qs1), !, cpp_mangle_q(C, M, Qs1, Ps, N0), atom_concat(N0, '.z', Name).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_mark_va_twins/2)
 cpp_mangle_q(C, M, Qs, Ps, Name) :- \+ M = operator(conv(_)), select(requires(R), Qs, Qs1), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
     cpp_mangle_q(C, M, Qs1, Ps, N0), cpp_req_key(R, K), atomic_list_concat([N0, '.rq', K], Name).
+cpp_mangle_q(C, M, Qs, Ps, Name) :- select(explicit_this(_, T), Qs, Qs1), \+ cpp_lib_class(C), \+ memberchk(closure, Qs), !, cpp_mangle_q(C, M, Qs1, Ps, N0), cpp_params_key([param(T, anon)], K), atomic_list_concat([N0, '.x.', K], Name).   % (1.6.281): `g(this V &)' beside `g(this V &&)' were one name, LLVM's `invalid redefinition'
 cpp_mangle_q(C, M, Qs, Ps, Name) :- ( memberchk(const, Qs) ; memberchk(refq(_), Qs) ; memberchk(volatile, Qs), \+ cpp_lib_class(C) ), \+ ( M = operator(conv(CT)), \+ cpp_conv_twin(C, CT) ), \+ cpp_shipped_member_q(C, M, Ps, Qs), !,
     cpp_mangle(C, M, Ps, N0), ( memberchk(const, Qs) -> Cq0 = '.c' ; Cq0 = '' ), ( memberchk(volatile, Qs), \+ cpp_lib_class(C) -> atom_concat(Cq0, '.v', Cq) ; Cq = Cq0 ),   % a VOLATILE member of the program's is another function (1.6.152), `.v' after the `.c'
     ( memberchk(refq(lvalue), Qs) -> Rq = '.r' ; memberchk(refq(rvalue), Qs) -> Rq = '.rr' ; Rq = '' ),   % A REF-QUALIFIED MEMBER IS ANOTHER FUNCTION too ([over.match.funcs]): `.r' for `&', `.rr' for `&&', after the `.c' -- optional's storage writes `__get() &', `const &', `&&' and `const &&', and on one name the last declared won
@@ -1609,6 +1623,7 @@ cpp_del_ctmpl(Body, C, L, TPs, B, How, As) :- ( nonvar(Body), Body = '$deleted'(
 %% field that stops it, a chain down to the function that is declared deleted. Kinds default, copy and assign
 cpp_gone_note(K0, K, S, C) :- ( atom(C), catch(cpp_gone_notes(K, C, 6, Ns), _, fail), ( cpp_lib_class(C) -> Ns = [n(in(C, _), [_, ' is implicitly deleted because '''|_])] ; true )
     ->  ( Ns \== [], cpp_defaulted_at(C, K, L) -> Ns1 = [n(in(C, L), ['explicitly defaulted function was implicitly deleted here'])|Ns] ; Ns1 = Ns ), cpp_del_note(K0, S, Ns1) ; true ).
+cpp_gone_notes(cmp(Op, L), C, _, Ns) :- !, cpp_cmp_notes(C, Op, L, Ns).
 cpp_gone_notes(_, _, 0, []) :- !.
 cpp_gone_notes(K, C, _, [n(in(C, L), [W, ' is implicitly deleted because ''', S, ''' has a user-declared move ', X])]) :- memberchk(K-W, [copy-'copy constructor', assign-'copy assignment operator']),
     \+ cpp_defaulted_at(C, K, _), '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !,   % (one that the class writes and defaults is no implicit one, [class.copy.ctor]/6)
@@ -1653,6 +1668,8 @@ cpp_defaulted_check(C0) :- nb_getval('$cpp_in_lib', no), ( cpp_class_item_name(C
 cpp_defaulted_check(_).
 cpp_defaulted_order(Ds0, Ds) :- findall(O-D, ( member(D, Ds0), arg(1, D, O) ), Ks), keysort(Ks, Ks1), findall(D, member(_-D, Ks1), Ds).
 cpp_defaulted_at(C, K, L) :- '$cpp_sdecl_line'(C, W, P, L), ( W == ctor0 -> K = default ; '$cpp_sdecl'(C, W, P, default), ( W == dtor -> K = dtor ; member(W-R-K, [ctor-ref-copy, ctor-rref-move, assign-ref-assign, assign-rref-massign]), cpp_sdecl_param(W, P, C, R) ) ).
+cpp_defaulted_at(C, cmp(Op, L), L) :- catch('$cpp_cmpdef'(C, Op, L, _, _, R), _, fail), R \== implicit.
+cpp_defaulted_gone(C, cmp(Op, L)) :- cpp_cmp_gone(C, Op, L, _).
 cpp_defaulted_gone(C, default) :- cpp_default_fault(C, implicit(_)).
 cpp_defaulted_gone(C, copy) :- \+ cpp_special_there(C, copy).
 cpp_defaulted_gone(C, move) :- \+ cpp_move_kind(C, ok).
@@ -1681,6 +1698,54 @@ cpp_ool_no_default(L, C, Ps) :- cpp_params_key(Ps, K), ( cpp_class(C, cls(_, _, 
 cpp_ool_gone(L, C, K) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), catch(cpp_gone_parts(K, C, 6, Ns), _, fail), !, cpp_special_words(K, W),
     atomic_list_concat(['defaulting this ', W, ' would delete it after its first declaration'], T), cpp_noted(defaulted_fn(T), Ns, X), cpp_refuse(L, X).
 cpp_ool_gone(_, _, _).
+%% A DEFAULTED COMPARISON THAT ITS PARTS DELETE (1.6.281; [class.compare.default]/3, [class.eq]/2, [class.spaceship]/3; clang's DefaultedComparisonAnalyzer): of a union, over a reference
+%% member, or over a base or a member whose own comparison is not there, deleted, ambiguous or out of reach. It is no error where nothing calls it, `struct D { A a; bool operator==(const D &)
+%% const = default; };' over an A with no `==' was `invalid operands to binary expression', a valid program refused; the declaration warns with the reason and a use of it is
+%% `object of type 'D' cannot be compared because its 'operator==' is implicitly deleted'
+cpp_cmp_gone(C, Op, L, Why) :- ( catch('$cpp_cmpgone'(C, Op, L, W0), _, fail) -> true
+    ; catch('$cpp_cmpdef'(C, Op, L, _, Ps, R), _, fail), assertz('$cpp_cmpgone'(C, Op, L, none)), ( cpp_cmp_seen(C, cpp_at_line(L, cpp_cmp_fault(C, Op, Ps, R, W0))) -> true ; W0 = none ), retractall('$cpp_cmpgone'(C, Op, L, _)), assertz('$cpp_cmpgone'(C, Op, L, W0)) ), W0 \== none, Why = W0.
+%% ... by what stands before the class, an instance's by what its use sees
+cpp_cmp_seen(C, G) :- ( nb_current('$cpp_making', Ms) -> true ; Ms = [] ), ( catch('$cpp_inst'(C, _), _, fail) -> true ; nb_setval('$cpp_making', []) ), ( catch(G, E, ( nb_setval('$cpp_making', Ms), throw(E) )) -> nb_setval('$cpp_making', Ms) ; nb_setval('$cpp_making', Ms), fail ).
+cpp_cmp_fault(C, _, Ps, _, parts(union, C)) :- Ps \== self, '$cpp_union'(C), !.
+cpp_cmp_fault(C, _, Ps, _, parts(unionlike, C)) :- Ps \== self, cpp_class(C, cls(_, Ds, _, _, _, _)), member(member(T, N, _), Ds), atom(N), sub_atom(N, 0, 5, _, '$anon'), catch(once(ccl_resolve_type(T, base(_, [union(_, _)]))), _, fail), !.
+cpp_cmp_fault(C, _, Ps, _, parts(ref, C)) :- Ps \== self, member(pc(_, _, T), Ps), T \== none, catch(once(ccl_resolve_type(T, RT)), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ), !.
+cpp_cmp_fault(C, Op, self, _, W) :- !, ( Op == '!=' -> O = '==' ; O = '<=>' ), cpp_cmp_viable(C, O, base([], [typedef(C)]), R), R \== ok, W = own(R, O, C).
+cpp_cmp_fault(C, Op, Ps, R, W) :- member(pc(A, _, T), Ps), T \== none, cpp_cmp_viable(C, Op, T, R0), R0 \== ok, \+ ( Op == '<=>', R \= base(_, [auto]), ( R0 == none -> true ; R0 = none(_) ), cpp_cmp_viable(C, '==', T, ok), cpp_cmp_viable(C, '<', T, ok) ), !, W = part(R0, Op, P), cpp_cmp_part(A, T, P).
+cpp_cmp_part(id(N), _, member(N)) :- !.
+cpp_cmp_part(index(A, _), T, P) :- !, cpp_cmp_part(A, T, P).
+cpp_cmp_part(member(X, N), _, member(N)) :- X = id(_), N \== '$base', !.
+cpp_cmp_part(_, T, base(B)) :- cpp_rec_tag(T, B).
+%% ... whether two const objects of a type can be compared so in the class: `ok', `none' and what else the attempt says. A library's class is taken for one that can
+cpp_cmp_viable(C, Op, T0, R) :- ( catch(cpp_rec_tag(T0, X), _, fail) -> ( cpp_lib_class(X) -> R = ok ; ccl_add_quals([const], T0, T), Y = deref(cast(ptr([], T), int(4096))), catch(( cpp_quiet_walk(C, bin(Op, Y, Y), _) -> R1 = ok ; R1 = none ), error(not_lowered(W), _), cpp_cmp_reason(W, R1)), ( R1 = deleted([]), catch('$cpp_del_line'(X, operator(Op), _, DL), _, fail) -> atomic_list_concat(['\'operator', Op, '\' has been explicitly marked deleted here'], DW), R = deleted([n(in(X, DL), [DW])]) ; R1 = access(A1, D1, O1, []), nb_current('$ccl_src_file', F1), catch(( dr_tok_file(F1, Ts1), dr_acc_at(Ts1, D1, operator(O1), A1, AL, H1) ), _, fail) -> ( H1 == implicit -> AW = 'implicitly declared ' ; AW = 'declared ' ), R = access(A1, D1, O1, [n(in(D1, AL), [AW, A1, ' here'])]) ; R = R1 ) ) ; R = ok ), !.
+cpp_cmp_reason(with_notes(W, Ns), R) :- !, ( W = access(A, D, operator(O)) -> R = access(A, D, O, Ns) ; W = cmp_deleted(_, _) -> R = deleted(Ns) ; cpp_cmp_reason(W, R0), ( R0 == none, W = binary_operands(_, _) -> R = none(Ns) ; R = R0 ) ).
+cpp_cmp_reason(W, deleted([])) :- ( W = deleted_call(_, _, _) ; W = cmp_deleted(_, _) ), !.
+cpp_cmp_reason(access(A, D, operator(O)), access(A, D, O, [])) :- !.
+cpp_cmp_reason(W, ambiguous) :- functor(W, F, _), sub_atom(F, 0, _, _, ambiguous), !.
+cpp_cmp_reason(_, none).
+cpp_cmp_notes(C, Op, L, Ns) :- cpp_cmp_gone(C, Op, L, W), atomic_list_concat(['defaulted \'operator', Op, '\' is implicitly deleted because '], H), cpp_class_bare(C, CS), cpp_cmp_said(W, C, CS, L, H, Ns), !.
+cpp_cmp_said(parts(union, _), C, CS, L, H, [n(in(C, L), [H, '\'', CS, '\' is a union with variant members'])]).
+cpp_cmp_said(parts(unionlike, _), C, CS, L, H, [n(in(C, L), [H, '\'', CS, '\' is a union-like class with variant members'])]).
+cpp_cmp_said(parts(ref, _), C, CS, _, H, [n(P, [H, 'class \'', CS, '\' has a reference member'])]) :- catch('$cpp_cmpdef'(C, _, _, _, Ps, _), _, fail), Ps \== self, member(pc(A, _, T), Ps), T \== none, catch(once(ccl_resolve_type(T, RT)), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ), cpp_cmp_part(A, T, Pt), cpp_cmp_place(Pt, C, P), !.
+cpp_cmp_said(own(R, Op, _), C, CS, L, H, [n(in(C, L), [H|T])|Ns]) :- atomic_list_concat(['\'', CS, '\''], W), cpp_cmp_text(R, Op, W, T, Ns).
+cpp_cmp_said(part(R, Op, Pt), C, _, _, H, [n(P, [H|T])|Ns]) :- cpp_cmp_place(Pt, C, P), ( Pt = member(N) -> atomic_list_concat(['member \'', N, '\''], W) ; Pt = base(B), cpp_class_bare(B, BS), atomic_list_concat(['base class \'', BS, '\''], W) ), cpp_cmp_text(R, Op, W, T, Ns).
+cpp_cmp_place(member(N), C, member(C, N)).
+cpp_cmp_place(base(B), C, base(C, B)).
+cpp_cmp_text(none, '<=>', W, ['there is no viable three-way comparison function for ', W], []) :- !.
+cpp_cmp_text(none(Ns), Op, W, T, Ns) :- !, cpp_cmp_text(none, Op, W, T, _).   % the candidates' notes too
+cpp_cmp_text(none, Op, W, ['there is no viable \'operator', Op, '\' for ', W], []).
+cpp_cmp_text(ambiguous, Op, W, ['implied \'', Op, '\' comparison for ', W, ' is ambiguous'], []).
+cpp_cmp_text(deleted(Ns), _, W, ['it would invoke a deleted comparison function for ', W], Ns).
+cpp_cmp_text(access(A, _, Op, Ns), _, W, ['it would invoke a ', A, ' \'operator', Op, '\' to compare ', W], Ns) :- sub_atom(W, 0, _, _, 'base class'), !.
+cpp_cmp_text(access(A, D, Op, Ns), _, W, ['it would invoke a ', A, ' \'operator', Op, '\' member of \'', DS, '\' to compare ', W], Ns) :- cpp_class_bare(D, DS).
+%% ... a use of one, a member's by its symbol and a friend's
+cpp_cmp_used(Op, A, E) :- nb_getval('$cpp_in_lib', no), catch('$cpp_cmpdef'(_, _, _, _, _, _), _, fail), E = call(id(Name), _), atom(Name), '$cpp_cmpdef'(C, Op, L, Pm, _, _), cpp_cmp_symbol(C, Op, Pm, Name), !,
+    ( cpp_cmp_gone(C, Op, L, _) -> cpp_src_words(cpp_arg_words(A, S)), ( cpp_cmp_notes(C, Op, L, Ns0) -> true ; Ns0 = [] ), cpp_refuse_prog(with_notes(cmp_deleted(S, Op), [n(in(C, L), ['explicitly defaulted function was implicitly deleted here'])|Ns0])) ; true ).
+cpp_cmp_used(_, _, _).
+cpp_cmp_symbol(C, Op, [P], Name) :- !, cpp_op_word(Op, W), cpp_params_key([P], K), atomic_list_concat([C, '.op.', W, '.', K], N), sub_atom(Name, 0, _, _, N), !.
+cpp_cmp_symbol(_, Op, Pm, Name) :- cpp_free_operator(Op, Pm, F), ( Name == F -> true ; cpp_params_key(Pm, K), atomic_list_concat([F, '.', K], Name) ).
+%% ... a function that one of them is, a friend's, and those of a class's friends that are there
+cpp_cmp_fn_gone(function(L, _, _, operator(Op), _, _, _)) :- nb_getval('$cpp_in_lib', no), catch('$cpp_cmpdef'(C, Op, L, [_, _], _, _), _, fail), cpp_cmp_gone(C, Op, L, _).
+cpp_cmp_fns_left(Fs0, Fs) :- findall(F, ( member(F, Fs0), \+ cpp_cmp_fn_gone(F) ), Fs).
 %% the parts that a defaulted comparison compares, of a class that declares one with no body
 cpp_note_cmp_parts(C, Bs, Ms) :- ( nb_getval('$cpp_in_lib', no), ( member(M, Ms) ; member(friend(_, Fs), Ms), member(M, Fs) ), M = method(_, _, _, operator(O), _, _, none), memberchk(O, ['==', '<=>']) -> retractall('$cpp_cmp_parts'(C, _, _)), assertz('$cpp_cmp_parts'(C, Bs, Ms)) ; true ).
 %% the parts in their order, a field with whether the class gives it a default

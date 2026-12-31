@@ -692,12 +692,17 @@ cpp_norm_members_([ctor(L, Qs, [param(T, S0)], _, default)|Ms], K, [ctor(L, Qs, 
 %% the first that differs -- an int here, where C++ has std::strong_ordering (the scalar `<=>' of 0.42 is an int and
 %% <compare>'s classes are not modelled: a written result type is taken as int), and a defaulted `<=>' declares a
 %% defaulted `==' beside it when none is written. A base sub-object and an array member are not compared (named).
-cpp_norm_members_([method(L, Qs, Ret0, operator(Op), Ps, V, default)|Ms], K, Out) :- memberchk(Op, ['==', '<=>']), !,
-    nb_getval('$cpp_norm_all', All), cpp_defaulted_cmp(Op, L, Qs, Ret0, Ps, V, All, M1),
+cpp_norm_members_([method(L, Qs0, Ret0, operator(Op), Ps, V, default)|Ms], K, Out) :- memberchk(Op, ['==', '<=>']), !, ( memberchk(const, Qs0) -> Qs = Qs0 ; Ps = [param(this(_), _)|_] -> Qs = Qs0 ; Qs = [const|Qs0] ),   % (one that lacks its const was refused at the read, 1.6.281)
+    nb_getval('$cpp_norm_all', All), ( nb_current('$cpp_norm_bases', Bs9) -> true ; Bs9 = [] ), ( nb_current('$cpp_cmp_cls', C9) -> true ; C9 = none ), cpp_defaulted_cmp(Op, L, Qs, Ret0, Ps, V, All, M1),
+    nb_setval('$cpp_norm_all', All), nb_setval('$cpp_norm_bases', Bs9), nb_setval('$cpp_cmp_cls', C9),   % (the result's class, made there, had left its own, 1.6.281: the `==' that a `<=>' brings compared no base)
     (   Op == '<=>', \+ member(method(_, _, _, operator('=='), _, _, _), All)                     % a defaulted <=> brings a defaulted == where none is declared at all
-    ->  cpp_defaulted_cmp('==', L, Qs, base([], [bool]), Ps, V, All, M2), Out = [M1, M2|Ms1]
+    ->  cpp_defaulted_cmp('==', L, Qs, implicit, Ps, V, All, M2), Out = [M1, M2|Ms1]
     ;   Out = [M1|Ms1] ),
     cpp_norm_members_(Ms, K, Ms1).
+%% ... AND THE SECONDARY ONES (1.6.281; [class.compare.secondary]): `bool operator<(const A &) const = default' is `(*this <=> b) < 0' and `!=' `!(*this == b)'. They were dropped, so that a
+%% class whose `<' was named by its address or through a base had no such member
+cpp_norm_members_([method(L, Qs, _, operator(Op), Ps, V, default)|Ms], K, [method(L, [constexpr|Qs], base([], [bool]), operator(Op), [param(PT, O)], V, block([return(L, E)]))|Ms1]) :- memberchk(Op, ['!=', '<', '>', '<=', '>=']), Ps = [P0], ccl_std_at_least(20), !,
+    ( P0 = param(PT, O0) -> true ; P0 = param(PT, O0, _) ), ( atom(O0), O0 \== none, O0 \== anon -> O = O0 ; O = '$other' ), cpp_cmpdef_put(Op, L, [param(PT, O)], self, base([], [bool])), ( cpp_cmp_ill(Op, L) -> E = bool(true) ; cpp_cmp_secondary(Op, deref(id(this)), id(O), E) ), cpp_norm_members_(Ms, K, Ms1).
 cpp_norm_members_([template(L, TPs, M0)|Ms], K, [template(L, TPs, M1)|Ms1]) :- nb_getval('$cpp_in_lib', no), cpp_member_body(M0, B), ccl_deleted_body(B, Why), cpp_member_rebody(M0, '$deleted'(Why), M1), !, cpp_norm_members_(Ms, K, Ms1).   % THE PROGRAM'S DELETED MEMBER TEMPLATE stays a candidate, refused where it is chosen (0.258, cpp_deleted_body_check/3): dropped, `s.f(1.5)' over `template <class T> void f(T) = delete; void f(int)' called f(int)
 cpp_norm_members_([M|Ms], K, Ms1) :- cpp_member_body(M, B), ( ccl_deleted_body(B, _) ; B == default ), !, cpp_norm_members_(Ms, K, Ms1).   % `= delete': not there; `= default': the implicit one
 cpp_norm_members_([method(L, Qs, Ret, M, Ps, V, pure)|Ms], K, [method(L, [pure|Qs], Ret, M, Ps, V, none)|Ms1]) :- !, cpp_norm_members_(Ms, K, Ms1).
@@ -747,28 +752,46 @@ cpp_defaulted_cmp(Op, L, Qs, Ret0, Ps, V, All, method(L, [constexpr|Qs], Ret, op
     %% ... never a static one, and an array's bound that a static constant of the class gives by its value (1.6.214): `static constexpr unsigned W = 1; unsigned long w_[W];' was compared
     %% as two pointers, so that two equal objects were not, with no word
     findall(SN-SE, ( member(member(ST, SN, _), All), atom(SN), cpp_static_typed(ST), memberchk(default_init(SN, SE), All) ), Sts), nb_setval('$cpp_cmp_statics', Sts),
-    findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_typed(MT), cpp_cmp_pieces(MT, id(N), member(id(O), N), Pcs), member(Pc, Pcs) ), P1), append(P0, P1, Pieces),
+    findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_typed(MT), cpp_cmp_pieces(MT, id(N), member(id(O), N), Pcs), member(Pc, Pcs) ), P1), ( cpp_cmp_ill(Op, L) -> Pieces = [] ; append(P0, P1, Pieces) ), cpp_cmpdef_put(Op, L, [param(PT, O)], Pieces, Ret0),
     (   Op == '=='
     ->  Ret = base([], [bool]), cpp_eq_conj(Pieces, Cond), Body = block([return(L, Cond)])
+    ;   cpp_cmp_ill(Op, L) -> Ret = base([], [int]), Body = block([return(L, int(0))])
     ;   cpp_at_line(L, cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC)),                                               % <compare>'s class where the header is in (0.101), the int of 0.42 without it
         cpp_ordering_body(L, Pieces, RetC, Body) ).
 %% ... its body, a friend's too (1.6.196, cpp_friend_item/3): a piece's sign as `>' minus `<' -- a member of a class with its own `<=>' answers
 %% the class, whose `>' and `<' the rewrites make --, the first that is not zero the answer
 cpp_ordering_body(L, Pieces, RetC, block(B1)) :-
-    findall(if(L, bin('!=', assign('=', id('$c'), Sign), int(0)), return(L, RV), none), ( member(pc(A, B, PcT), Pieces), cpp_cmp_sign(RetC, PcT, A, B, Sign), cpp_ordering_ret(RetC, id('$c'), RV) ), Ifs),
+    findall(St, ( member(pc(A, B, PcT), Pieces), ( RetC \== none, PcT \== none, catch(cpp_rec_tag(PcT, _), _, fail) -> St = '$cpp_cmp_step'(L, RetC, A, B) ; cpp_cmp_sign(RetC, PcT, A, B, Sign), cpp_ordering_ret(RetC, id('$c'), RV), St = if(L, bin('!=', assign('=', id('$c'), Sign), int(0)), return(L, RV), none) ) ), Ifs),
     D = declaration(L, none, base([], [int]), [var('$c', base([], [int]), int(0))]), cpp_ordering_ret(RetC, int(0), R0), append([D|Ifs], [return(L, R0)], B1).
 %% ... EACH BASE, IN THEIR ORDER (1.6.214; [class.compare.default]/6): the first alone was compared, and by a friend none -- `x == w' over two objects that differ in their
 %% second base, or in one that stands after an empty one, was true with no word
-cpp_cmp_base_pieces(Bases, X, Y, Ps) :- ( Bases = [B0], cpp_base_name_of(B0, BN), atom(BN) -> ( cpp_empty_class(BN) -> Ps = [] ; Ps = [pc(member(X, '$base'), member(Y, '$base'), none)] )
-    ; findall(pc(ccast(static, T, X), ccast(static, T, Y), none), ( member(B, Bases), cpp_base_name_of(B, N), atom(N), \+ cpp_empty_class(N), T = ref([], base([const], [typedef(N)])) ), Ps) ).
+cpp_cmp_base_pieces(Bases, X, Y, Ps) :- ( Bases = [B0], cpp_base_name_of(B0, BN), atom(BN), \+ ( cpp_empty_class(BN), nb_getval('$cpp_in_lib', no) ) -> ( cpp_empty_class(BN) -> Ps = [] ; Ps = [pc(member(X, '$base'), member(Y, '$base'), base([], [typedef(BN)]))] )
+    ; findall(pc(ccast(static, T, X), ccast(static, T, Y), base([], [typedef(N)])), ( member(B, Bases), cpp_base_name_of(B, N), atom(N), \+ ( cpp_empty_class(N), nb_getval('$cpp_in_lib', yes) ), T = ref([], base([const], [typedef(N)])) ), Ps) ).   % (an empty base's own operator is called too, 1.6.281)
 %% the result of a defaulted `<=>': the class WRITTEN (`std::strong_ordering operator<=>(...) const = default'), else
 %% the common comparison category of the members ([class.spaceship]/4: partial_ordering where one is floating, else
 %% strong_ordering) when <compare> is in, else an int
 cpp_defaulted_ordering(Ret0, _, Ret0, C) :- Ret0 \= base(_, [auto]), catch(cpp_type(Ret0, T), _, fail), cpp_class_of_type(T, C), memberchk(C, [strong_ordering, weak_ordering, partial_ordering]), !.
-cpp_defaulted_ordering(_, Pieces, base([], [typedef(C)]), C) :- ( member(pc(_, _, PT), Pieces), cpp_float_piece(PT) -> Kind = partial ; Kind = strong ), cpp_ordering_class(Kind, C), !.
+cpp_defaulted_ordering(_, Pieces, base([], [typedef(C)]), C) :- cpp_cmp_common(Pieces, Kind), cpp_ordering_class(Kind, C), !.
 cpp_defaulted_ordering(base(_, [auto]), Pieces, _, _) :- nb_getval('$cpp_in_lib', no), ( member(pc(_, _, PT), Pieces), cpp_float_piece(PT) -> Kind = partial ; Kind = strong ), atomic_list_concat(['cannot default ''operator<=>'' because type ''std::', Kind, '_ordering'' was not found; include <compare>'], W), cpp_refuse_stmt(fault([W])).   % (1.6.219; [class.spaceship]/2)
 cpp_defaulted_ordering(_, _, base([], [int]), none).
 cpp_float_piece(PT) :- PT \== none, ccl_is_float(PT).
+%% ... the common category of the members ([class.spaceship]/4), a class's by its own `<=>' (1.6.281): `struct B { A a; auto operator<=>(const B &) const = default; };' over an A whose
+%% `<=>' is a partial_ordering was a strong_ordering, so that two unordered objects were `greater'
+cpp_cmp_common(Pieces, Kind) :- findall(K, ( member(pc(_, _, PT), Pieces), once(cpp_cmp_category(PT, 0, K)) ), Ks), ( memberchk(partial, Ks) -> Kind = partial ; memberchk(weak, Ks) -> Kind = weak ; Kind = strong ).
+cpp_cmp_category(PT, _, partial) :- cpp_float_piece(PT).
+cpp_cmp_category(PT, D, K) :- PT \== none, D < 6, catch(cpp_rec_tag(PT, X), _, fail), atom(X), D1 is D + 1,
+    (   cpp_lib_class(X) -> catch('$cpp_inst'(X, inst(_, As)), _, fail), is_list(As), findall(K1, ( member(A, As), compound(A), once(cpp_cmp_category(A, D1, K1)) ), Ks), ( memberchk(partial, Ks) -> K = partial ; memberchk(weak, Ks), K = weak )
+    ;   cpp_cmp_result(X, C), atom_concat(K, '_ordering', C) ).
+cpp_cmp_category(_, _, strong).
+%% ... the class that X's own `<=>' answers, a member's, a friend's or a free one's over it
+cpp_cmp_result(X, C) :- ( cpp_class(X, cls(_, _, Ms, _, _, _)), member(method(_, _, R, operator('<=>'), _, _, _), Ms) ; catch('$cpp_friend_inst'(X, Fs), _, fail), member(function(_, _, R, operator('<=>'), _, _, _), Fs) ; cpp_free_operator('<=>', [X, X], F), catch('$cpp_fn'(F, K, [P|_], _, _), _, fail), cpp_param_type_of(P, T0), ccl_unref(T0, T1), cpp_rec_tag(T1, X), atomic_list_concat([F, '.', K], FK), member(N, [FK, F]), catch(ccl_declared(N, fn(R, _, _)), _, fail) ),
+    catch(( cpp_in_class(X, cpp_type(R, T)), cpp_class_of_type(T, C) ), _, fail), !.
+%% THE CLASS THAT A DEFAULTED COMPARISON IS OF, its line, its parameters and what it compares (1.6.281): `self' of a secondary one, and `implicit' for the result of the `==' that a `<=>' brings
+cpp_cmpdef_put(Op, L, Pm, Pieces, R) :- ( nb_getval('$cpp_in_lib', no), ccl_std_at_least(20), nb_current('$cpp_cmp_cls', C), atom(C), \+ cpp_cmp_ill(Op, L) -> retractall('$cpp_cmpdef'(C, Op, L, _, _, _)), retractall('$cpp_cmpgone'(C, Op, _, _)), assertz('$cpp_cmpdef'(C, Op, L, Pm, Pieces, R)) ; true ).
+%% ... one whose form was refused at the read compares nothing and is no more
+cpp_cmp_ill(Op, L) :- nb_current('$ccl_cmp_bad', Bs), Bs \== [], memberchk(_-Op-L, Bs).
+cpp_cmp_secondary('!=', A, B, not(bin('==', A, B))) :- !.
+cpp_cmp_secondary(Op, A, B, bin(Op, bin('<=>', A, B), int(0))).
 %% A FLOATING PIECE OF A DEFAULTED `<=>' THAT ANSWERS partial_ordering IS UNORDERED WHERE EITHER SIDE IS A NaN
 %% ([class.spaceship]/2: the member's own `<=>', which for a floating type is a partial_ordering; 0.103): its sign is
 %% -127 unless both compare equal to themselves, as the scalar `<=>' already had it (cpp_scalar_ordering) -- before,
@@ -1303,7 +1326,9 @@ cpp_self_param(L, C, N, T0, param(T, N)) :- ( cpp_auto_in(T0, 0, _, _) -> cpp_re
 %% a method with an explicit object parameter takes the object as declared -- by reference (its address, as any
 %% reference argument), or a copy -- where an implicit this takes its address
 cpp_object_arg(Name, addr(move(X)), Obj) :- !, cpp_object_arg(Name, addr(X), Obj).   % `std::move(w).f()': the object is w itself, its value category having chosen the overload (0.112: libc++ 18's `std::move(__writer_).__out_it()')
-cpp_object_arg(Name, Addr, Obj) :- ccl_declared(Name, fn(_, [param(_, First)|_], _)), First \== this, !, ( Addr = addr(B) -> Obj = B ; Obj = deref(Addr) ).
+cpp_object_arg(Name, Addr, Obj) :- ccl_declared(Name, fn(_, [param(T1, First)|_], _)), First \== this, !, ( Addr = addr(B) -> Obj0 = B ; Obj0 = deref(Addr) ), ( cpp_xobj_converts(T1, Obj0, Obj) -> true ; Obj = Obj0 ).
+%% ... converted to an explicit object parameter of another type, as an argument is (1.6.281): `w.g()' of `int g(this int i)' over a class with `operator int()' was `no conversion from 'W' to 'int''
+cpp_xobj_converts(T, O, O1) :- nb_getval('$cpp_in_lib', no), catch(cpp_class_of_type_of(O, C), _, fail), \+ cpp_lib_class(C), ccl_unref(T, T0), \+ ( catch(cpp_class_of_type(T0, D), _, fail), ( D == C ; cpp_derives(C, D) ) ), catch(cpp_conv_to(O, T0, O1), _, fail), O1 \== O.
 cpp_object_arg(_, addr(B), addr(B1)) :- cpp_object_held(B, B1), !.
 cpp_object_arg(_, Addr, Addr).
 %% A CALL'S VALUE THAT AN OPERATOR OR A CONVERSION FUNCTION IS CALLED ON IS A TEMPORARY OF THE STATEMENT (1.6.214; [class.temporary]/4), as a named member's object is: `mk(5) + mk(6)', `mk()[0]',

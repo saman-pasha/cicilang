@@ -96,7 +96,7 @@ cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_hidden_global(P, N, T), !, ( catch(
 cpp_expr(Ctx, X, E) :- nb_current('$cpp_anon_bits', yes), ( X = id(N), atom(N), \+ cpp_local(N) -> true ; X = scoped(_, N), atom(N) ), !,   % ... a namespace's, after the lookup of the name (1.6.193)
     nb_setval('$cpp_anon_bits', looked), ( catch(cpp_expr(Ctx, X, E0), Err, ( nb_setval('$cpp_anon_bits', yes), throw(Err) )) -> nb_setval('$cpp_anon_bits', yes) ; nb_setval('$cpp_anon_bits', yes), fail ),
     ( ( E0 = id(K) ; E0 = scoped(P, K0), atom(K0), ( cpp_ns_key(P, K0, K) -> true ; K = K0 ) ), atom(K), catch('$cpp_anon_bit'(K, Obj, F), _, fail) -> cpp_expr(Ctx, member(id(Obj), F), E) ; E = E0 ).
-cpp_expr(Ctx, this, _) :- ( cpp_static_body_now(Ctx) -> true ; Ctx == none, nb_getval('$cpp_in_lib', no), cpp_fsig_now(fsig(free, none, _, _, _, _, _, _)), \+ cpp_local(this) ), !, cpp_refuse_prog(static_this).   % `this' IN A STATIC MEMBER FUNCTION (1.6.28; [expr.prim.this]/3), below
+cpp_expr(Ctx, this, _) :- ( cpp_static_body_now(Ctx) -> true ; Ctx == none, nb_getval('$cpp_in_lib', no), cpp_fsig_now(fsig(free, none, _, _, _, _, _, _)), \+ cpp_local(this) ), !, ( cpp_xobj_body_now -> cpp_refuse_prog(fault(['invalid use of \'this\' in a function with an explicit object parameter'])) ; cpp_refuse_prog(static_this) ).   % `this' IN A STATIC MEMBER FUNCTION (1.6.28; [expr.prim.this]/3), below
 cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_refuse(Ctx, K, this).
 cpp_expr(Ctx, this, E) :- nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, K), !, ( K == member -> cpp_null_object(EC, E) ; cpp_unthis_words(K, this, W), cpp_refuse_prog(W) ).   % ... unevaluated, typed (1.6.31)   % ... AND IN A LAMBDA THAT CAPTURED NO `this' (1.6.29), below
 cpp_expr(_, this, id(this)) :- !.
@@ -112,6 +112,7 @@ cpp_expr(Ctx, id(N), E) :- !,
     ;   ccl_func_name(N) -> cpp_fsig_literal(N, E)                                             % `__func__', `__FUNCTION__', `__PRETTY_FUNCTION__': the function's own name, as clang spells it (0.166, below)
     ;   Ctx = self(C, SN), cpp_data_member(C, N, []) -> E = member(id(SN), N)                   % C++23: a capture, through the closure's explicit object parameter
     ;   cpp_static_body_now(Ctx), cpp_data_member(Ctx, N, _) -> cpp_static_use_refuse(N)   % ... a member that is not static, in a static member function (1.6.28), below
+    ;   Ctx \== none, nb_current('$cpp_uneval', yes), cpp_xobj_body_now, cpp_data_member(Ctx, N, Hops) -> cpp_null_object(Ctx, P9), cpp_access(P9, N, Hops, E)   % ... unevaluated, in a function with an explicit object parameter, which has no `this' (1.6.281)
     ;   Ctx \== none, cpp_data_member(Ctx, N, Hops) -> cpp_check_access(Ctx, Ctx, N), cpp_access(id(this), N, Hops, E)
     ;   Ctx \== none, cpp_static_value(Ctx, N, V) -> E = V                                    % a static const with a constant, named bare inside its class: the constant, as `C::value' already folds
     ;   Ctx \== none, cpp_static_use(Ctx, N, Name) -> E = id(Name)
@@ -159,6 +160,7 @@ cpp_expr(Ctx, addr(scoped(Path, tmpl(M, TArgs0))), E) :- atom(M), catch(cpp_scop
 cpp_expr(_, addr(X), addr(E)) :- compound(X), ( X = tmpl(_, _) ; X = scoped(_, tmpl(_, _)) ), catch(cpp_vt_address(X, E), error(not_lowered(_), _), fail), !.   % a constant variable template's object (1.6.196)
 cpp_expr(Ctx, addr(scoped(Path, N)), E) :- atom(N), cpp_scope_class(Path, C0), cpp_static_method_class(C0, N, C), cpp_static_method(C, N, Name), !,
     cpp_check_access(Ctx, C, N), ( cpp_static_set(C, N) -> E = '$staticfn'(C, N) ; cpp_static_thunk(C, N, Name, Thunk), E = addr(id(Thunk)) ).   % several of the name: the target chooses (1.6.38, cpp_static_set/2)
+cpp_expr(Ctx, addr(scoped(Path, N)), addr(id(Name))) :- ( atom(N) ; N = operator(_) ), nb_getval('$cpp_in_lib', no), cpp_scope_class(Path, C0), catch(cpp_method_at(C0, N, C), _, fail), \+ cpp_lib_class(C), cpp_xobj_method(C, N, Name), !, cpp_check_access(Ctx, C, N).   % ... AND OF ONE WITH AN EXPLICIT OBJECT PARAMETER THE FUNCTION'S (1.6.281; [expr.unary.op]/3): `int (*p)(V &) = &V::f;' was refused, a pointer to a member
 cpp_expr(Ctx, addr(scoped(Path, N)), '$staticfn'(C, N)) :- atom(N), cpp_scope_class(Path, C0), cpp_static_mt_of(C0, N, C), !, cpp_check_access(Ctx, C, N).   % a static member function template's (1.6.214)
 %% `&C::m' IS A POINTER TO MEMBER ([expr.unary.op]/4): the address of the one function this compiler emits for
 %% that method, wrapped in a cast to the member-pointer type so the deduction and the traits read it for what it
@@ -1630,6 +1632,7 @@ cpp_moved_base(member(move(Y), N), member(Y, N)) :- !.
 %% typed as nothing and every call through it refused cannot_deduce
 cpp_arrow_object(X, P) :- cpp_class_of_type_of(X, C), cpp_method_on(X, C, operator('->'), [], Name, Hops), !,
     cpp_hops(X, Hops, Base), cpp_object_arg(Name, addr(Base), Obj), cpp_op_dispatched(X, C, operator('->'), Hops, call(id(Name), [Obj]), P0), cpp_arrow_object(P0, P).
+cpp_arrow_object(X, _) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X, C), \+ cpp_lib_class(C), cpp_op_class(C, '->', _), \+ catch('$cpp_mt'(C, operator('->'), _, _), _, fail), !, ( cpp_op_notes('->', X, [], Ns) -> true ; Ns = [] ), cpp_noted(no_viable_arrow, Ns, W), cpp_refuse_stmt(W).   % ... of a const object or of an rvalue that its operator fits not (1.6.281): it was `member reference type 'V' is not a pointer'
 cpp_arrow_object(X, X).
 cpp_static_through_object(C, N, V) :- cpp_static_value(C, N, V), !.                    % a static const with a constant: the constant, as `C::value' folds
 cpp_static_through_object(C, N, id(Name)) :- cpp_static_use(C, N, Name).
@@ -2348,7 +2351,8 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
     ;   atom(M), nb_getval('$cpp_in_lib', no), ( cpp_pointee_class_of(X, C) -> cpp_data_member(C, M, DH1), cpp_hops(deref(X), DH1, B1), XM1 = member(B1, M) ; XM1 = arrow(X, M) ), ( cpp_surrogate_call(XM1, As, E1) -> true ; cpp_object_call_words(XM1, As, W) -> cpp_refuse_prog(W) ) -> E = E1   % (1.6.214)
     ;   atom(M), cpp_pointee_class_of(X, C), \+ cpp_data_member(C, M, _), \+ cpp_class_method(C, M, _, _, _, _), cpp_static_through_object(C, M, F0)   % ... and through a pointer, `p->pick(5)' (1.6.57)
     ->  ( cpp_callee_count_wrong(F0, As, W) -> cpp_refuse_prog(W) ; cpp_static_object_kept(X, X, call(F0, As), E) )
-    ;   atom(M), nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X, C), cpp_method_at(C, M, D), D \== C, \+ cpp_lib_class(D) -> cpp_home_call(Ctx, C, D, deref(X), M, As, E)
+    ;   atom(M), nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X, C), cpp_method_at(C, M, D), D \== C, \+ cpp_lib_class(D) -> ( cpp_this_alone(deref(X), D, M, W) -> nb_setval('$cpp_rc_cls', c(M, D)), cpp_refuse_prog(W) ; cpp_home_call(Ctx, C, D, deref(X), M, As, E) )
+    ;   atom(M), cpp_pointee_class_of(X, C), cpp_this_alone(deref(X), C, M, W) -> nb_setval('$cpp_rc_cls', c(M, C)), cpp_refuse_prog(W)
     ;   atom(M), cpp_pointee_class_of(X, C), cpp_const_alone(deref(X), C, M) -> cpp_const_this_refuse(M, C)
     ;   atom(M), cpp_pointee_class_of(X, C), cpp_const_no_mt(deref(X), C, M) -> cpp_refuse_prog(no_matching_member(M))
     ;   atom(M), cpp_pointee_class_of(X, C), ( cpp_member_type_misfit(C, M, As, yes, W) -> true ; cpp_member_tmpl_misfit(C, M, W) ) -> cpp_refuse_prog(W)   % ... and one that an argument misfits by its type (1.6.64), a member template's too (1.6.196)
@@ -2360,7 +2364,7 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
         ; E = call(XM2, As) ) ).
 cpp_call(Ctx, id(M), As, E) :- cpp_block_used(Ctx, M), !, cpp_call(none, id(M), As, E).   % ... of a name that the block's using-declaration brings (1.6.204)
 cpp_call(Ctx, id(M), As, E) :- Ctx \== none, \+ cpp_local(M), length(As, N), cpp_method_on_ptr(id(this), Ctx, M, As, Name, Hops), !,
-    cpp_check_access(Ctx, Ctx, M), ( cpp_static_body_now(Ctx), \+ cpp_static_held(Ctx, M, Name) -> cpp_refuse_prog(nonstatic_no_object) ; true ), cpp_fill_defaults(Name, As, As1), ( cpp_static_body_now(Ctx) -> BO = no ; BO = yes ), cpp_member_lref_check(Ctx, M, Name, As1, BO), cpp_member_ptr_check(Ctx, M, Name, As1, BO),   % a member function that is not static, called in a static one (1.6.28), below
+    cpp_check_access(Ctx, Ctx, M), ( cpp_static_body_now(Ctx), \+ cpp_static_held(Ctx, M, Name) -> ( cpp_xobj_named(Name) -> cpp_refuse_prog(fault(['call to explicit member function without an object argument'])) ; cpp_refuse_prog(nonstatic_no_object) ) ; true ), cpp_fill_defaults(Name, As, As1), ( cpp_static_body_now(Ctx) -> BO = no ; BO = yes ), cpp_member_lref_check(Ctx, M, Name, As1, BO), cpp_member_ptr_check(Ctx, M, Name, As1, BO),   % a member function that is not static, called in a static one (1.6.28), below
     (   cpp_slot_call(Ctx, M, N, Name, Slot) -> cpp_dispatch(Name, id(this), Ctx, Slot, As1, E)
     ;   Hops \== [], cpp_hops_class(Ctx, Hops, HC), cpp_slot_call(HC, M, N, Name, Slot), \+ cpp_static_bare(Ctx, M, Name) -> cpp_hops(deref(id(this)), Hops, B), cpp_dispatch(Name, addr(B), HC, Slot, As1, E)
     ;   cpp_hops_class(Ctx, Hops, HC), cpp_vbase_slot_call(HC, M, N, Name, V, Slot), \+ cpp_static_bare(Ctx, M, Name) -> ( Hops == [] -> P0 = id(this) ; cpp_hops(deref(id(this)), Hops, B0), P0 = addr(B0) ), cpp_dispatch(Name, cast(ptr([], base([], [typedef(V)])), P0), V, Slot, As1, E)   % an override of a VIRTUAL base's slot (0.139)
@@ -2608,12 +2612,13 @@ cpp_call_member_(Ctx, X, M, As, E) :-
     ;   atom(M), nb_getval('$cpp_in_lib', no), ( cpp_class_of_type_of(X, C) -> cpp_data_member(C, M, DH1), cpp_hops(X, DH1, B1), XM1 = member(B1, M) ; XM1 = member(X, M) ), ( cpp_surrogate_call(XM1, As, E1) -> true ; cpp_object_call_words(XM1, As, W) -> cpp_refuse_prog(W) ) -> E = E1   % ... and one whose class's operator() takes it not, or that has none (1.6.214)
     ;   atom(M), cpp_class_of_type_of(X, C), \+ cpp_data_member(C, M, _), \+ cpp_class_method(C, M, _, _, _, _), cpp_static_through_object(C, M, F0)   % A STATIC POINTER TO A FUNCTION CALLED THROUGH AN OBJECT, `m.pick(5)' (1.6.57; [expr.ref]/6.1): the static's own value, as `M::pick(5)'; it was no_member(pick, M)
     ->  ( cpp_callee_count_wrong(F0, As, W) -> cpp_refuse_prog(W) ; cpp_static_object_kept(X, X, call(F0, As), E) )
-    ;   atom(M), nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X, C), cpp_method_at(C, M, D), D \== C, \+ cpp_lib_class(D) -> cpp_home_call(Ctx, C, D, X, M, As, E)
+    ;   atom(M), nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X, C), cpp_method_at(C, M, D), D \== C, \+ cpp_lib_class(D) -> ( cpp_this_alone(X, D, M, W) -> nb_setval('$cpp_rc_cls', c(M, D)), cpp_refuse_prog(W) ; cpp_home_call(Ctx, C, D, X, M, As, E) )
+    ;   atom(M), cpp_class_of_type_of(X, C), cpp_this_alone(X, C, M, W) -> nb_setval('$cpp_rc_cls', c(M, C)), cpp_refuse_prog(W)   % ... one whose object is of another value category, or that an explicit object parameter does not bind (1.6.281)
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_const_alone(X, C, M) -> ( catch(ccl_type_of(X, XT9), _, fail), ccl_unref(XT9, XT8) -> true ; XT8 = none ), cpp_const_this_refuse(M, C, XT8)
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_type_misfit(C, M, As, yes, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER THAT AN ARGUMENT MISFITS BY ITS TYPE (1.6.64): it was `no_member(g, O)'
     ;   atom(M), cpp_class_of_type_of(X, C), cpp_member_tmpl_misfit(C, M, W) -> cpp_refuse_prog(W)   % ... AND A MEMBER TEMPLATE THAT AN ARGUMENT MISFITS (1.6.66): it was `no_member(g, A)'
     ;   atom(M), ( ccl_type_of(X, XT0) -> ccl_unref(XT0, XT) ; XT = unknown ),
-        ( XT \== unknown, cpp_class_of_type(XT, XC0), cpp_obj_const(X, const), cpp_method_at(XC0, M, XD0), cpp_class_method(XD0, M, MQs, _, _, _), \+ memberchk(const, MQs) -> cpp_const_this_refuse(M, XC0, XT)   % a NON-CONST member of a const object is no candidate ([over.match.funcs]/5; 0.127): `c.bump()' over a by-value capture in a lambda that is not mutable
+        ( XT \== unknown, cpp_class_of_type(XT, XC0), cpp_obj_const(X, const), cpp_method_at(XC0, M, XD0), cpp_class_method(XD0, M, MQs, _, _, _), \+ memberchk(const, MQs), \+ memberchk(explicit_this(_, _), MQs) -> cpp_const_this_refuse(M, XC0, XT)   % a NON-CONST member of a const object is no candidate ([over.match.funcs]/5; 0.127): `c.bump()' over a by-value capture in a lambda that is not mutable
         ; XT \== unknown, nb_getval('$cpp_in_lib', no), cpp_class_of_type(XT, XC0), cpp_obj_vol(X, vol), cpp_class_method(XC0, M, _, _, _, _) -> cpp_vol_this_refuse(M, XC0)   % ... and a member that is not volatile of a volatile object (1.6.152)
         ; XT \== unknown, nb_getval('$cpp_in_lib', no), cpp_class_of_type(XT, XC0), ( cpp_method_declared(XC0, M, _) -> true ; catch('$cpp_mt'(XC0, M, _, _), _, fail) ) -> cpp_refuse_prog(no_matching_member(M))   % ... AND A MEMBER THAT NO OVERLOAD OF TAKES THE ARGUMENTS (1.6.196): `s.m(2.5, 1)' beside `m(int)' and `m(const char *, int)' was `no member named 'm' in 'S''
         ; XT \== unknown, ccl_members_of(XT, XMs), \+ memberchk(member(_, M, _), XMs), \+ ccl_anon_route(XT, M, _, _), \+ ( cpp_class_of_type(XT, XC), cpp_data_member(XC, M, _) ) -> cpp_no_member(M, XT)   % (a PLAIN struct's own member is one, 0.168: `h.fp(k)' over `struct H { void (*fp)(int &); }' was refused no_member(fp, H)) a KNOWN type with no such member: a decltype asking for it must refuse, which is the SFINAE that rejects a detection
@@ -2931,7 +2936,7 @@ cpp_explicit_alone(C, A) :- \+ cpp_lib_class(C), A \== nullptr, A \= init(_), \+
 cpp_value_from(K, T, X, X1) :- nb_getval('$cpp_in_lib', no), cpp_value_other(T, X, AT), !,
     ( K == direct -> How = explicit ; How = implicit ),
     (   catch(cpp_conv_to(How, X, T, X1), _, fail), X1 \== X -> true
-    ;   ir_type_aka(AT, AS), ir_type_aka(T, TS), ( catch(ir_conv_notes(AT, T, Ns0), _, fail) -> true ; Ns0 = [] ), findall(N, ( member(N, Ns0), \+ ( K == direct, N = n(_, ['explicit conversion function is not a candidate']) ) ), Ns),
+    ;   ir_type_aka(AT, AS), ir_type_aka(T, TS), ( catch(ir_conv_notes_of(X, AT, T, Ns0), _, fail) -> true ; Ns0 = [] ), findall(N, ( member(N, Ns0), \+ ( K == direct, N = n(_, ['explicit conversion function is not a candidate']) ) ), Ns),
         cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_stmt(W) ).
 cpp_value_from(_, _, X, X).
 cpp_value_other(T, X, AT) :- cpp_arg_type(X, AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_rec_tag(AT, D), \+ cpp_lib_class(D), \+ cpp_closure_class(D), catch(ccl_resolve_type(T, RT), _, fail),
@@ -3658,7 +3663,7 @@ cpp_braced_scalar_words(P, X, W) :- ( catch(cpp_arg_misfit_word(P, X, W0), _, fa
 cpp_passing(C, M, Ps, As, W0, W) :- cpp_passing_(C, M, Ps, As, W0, W1), !, W = W1, ( '$ccl_sub_args'(_, _, _, _), cpp_misfit_nth(Ps, As, 1, I) -> I0 is I - 1, nb_setval('$ccl_sub_arg', at(W, I0)) ; true ).   % (which argument, for its line: 1.6.270)
 cpp_passing_(_, _, _, _, with_notes(deleted_use, Ns), with_notes(deleted_use, Ns)) :- !.
 cpp_passing_(C, M, Ps, As, param_mismatch(D, _, _), W) :- cpp_misfit_nth(Ps, As, 1, I), nth1(I, As, A), nonvar(A), A \= init(_), catch(cpp_class_of_type_of(A, AC), _, fail), \+ cpp_lib_class(AC), nth1(I, Ps, P), cpp_param_type_of(P, PT), \+ catch(cpp_rec_tag(PT, _), _, fail), !,   % a class's value
-    cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_conv_notes(AT, PT, Ns), ir_type_aka(AT, S), cpp_passing(C, M, Ps, As, with_notes(cpp_no_conversion(initializing, S, D), Ns), W).   % that nothing converts (1.6.250)
+    cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_conv_notes_of(A, AT, PT, Ns), ir_type_aka(AT, S), cpp_passing(C, M, Ps, As, with_notes(cpp_no_conversion(initializing, S, D), Ns), W).   % that nothing converts (1.6.250)
 cpp_passing_(C, M, Ps, As, W00, W) :- ( cpp_misfit_nth(Ps, As, 1, I), findall(PsR, ( cpp_class_method(C, M, _, _, PsR, _), length(PsR, NR), length(Ps, NR) ), [PsW]), nth1(I, PsW, PW), cpp_param_type_of(PW, PT), cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 ),   % the parameter's type as the member writes it (1.6.214)
     (   cpp_out_shown(C, M, 0, Ps, _, Ps1), cpp_misfit_param(Ps1, As, P, A), cpp_member_line(C, M, L) -> P =.. [param, _, N|_], ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ),
         ( A = init(_), \+ W0 = with_notes(ref_member_uninit(_), _) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),   % clang++ says it twice of a value in braces
@@ -4074,6 +4079,8 @@ cpp_static_method(C, M, Name) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(me
 %% A BASE'S STATIC MEMBER FUNCTION NAMED THROUGH THE DERIVED CLASS, `&D::one' and `D::one' (1.6.57; [class.member.lookup], [expr.unary.op]/3):
 %% the class whose member it is, found as a call finds it, unless the derived class has a member of the name, which hides it. It
 %% was `undeclared('D.one')' as a value, and its address took the pointer to member's road
+cpp_xobj_named(Name) :- atom(Name), sub_atom(Name, _, _, _, '.x.'), !.
+cpp_xobj_method(C, M, Name) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(Qs-Ps, member(method(_, Qs, _, M, Ps, _, _), Ms), [Q-P]), memberchk(explicit_this(_, _), Q), cpp_mangle_q(C, M, Q, P, Name), !.
 cpp_static_method_class(C, M, C) :- cpp_static_method(C, M, _), !.
 cpp_static_method_class(C, M, O) :- \+ ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(X, Ms), cpp_member_named(X, M) ), cpp_base_scope(C, B), cpp_static_method_class(B, M, O), !.
 %% A STATIC MEMBER FUNCTION'S BODY, in the program's code and evaluated (1.6.28; [class.static.mfct]/2, [expr.prim.this]/3,
@@ -4083,8 +4090,11 @@ cpp_static_method_class(C, M, O) :- \+ ( cpp_class(C, cls(_, _, Ms, _, _, _)), m
 %% built: the desugaring gives a static method a `this' of its own, which the call passes as null. The signature is the
 %% walk's class's own -- a local class's member function, and a lambda's, even a static one, are walked in their own
 %% class --, and sizeof's and decltype's operands are unevaluated
-cpp_static_body_now(Ctx) :- \+ nb_current('$cpp_uneval', yes), cpp_fsig_now(fsig(member, C, _, _, _, _, FQs, _)), C == Ctx, memberchk(static, FQs).
+cpp_static_body_now(Ctx) :- \+ nb_current('$cpp_uneval', yes), cpp_fsig_now(fsig(member, C, _, _, _, _, FQs, _)), C == Ctx, ( memberchk(static, FQs) -> true ; memberchk(explicit_this(_, _), FQs), \+ memberchk(closure, FQs) ).   % (the body of a member with an explicit object parameter names no member without it, 1.6.281; [expr.prim.this]/3)
+%% ... whose words are of it
+cpp_xobj_body_now :- cpp_fsig_now(fsig(member, _, _, _, _, _, FQs, _)), memberchk(explicit_this(_, _), FQs), \+ memberchk(closure, FQs).
 cpp_static_use_refuse(N) :- cpp_fsig_now(fsig(_, _, _, _, _, _, FQs, _)), memberchk('$init', FQs), !, cpp_refuse_prog(fault(['invalid use of non-static data member \'', N, '\''])).   % a static member's initializer (1.6.214, cpp_static_walk/5)
+cpp_static_use_refuse(N) :- cpp_xobj_body_now, !, cpp_refuse_prog(fault(['invalid use of member \'', N, '\' in explicit object member function'])).   % (1.6.281)
 cpp_static_use_refuse(N) :- cpp_refuse_prog(static_member_use(N)).
 %% a static member function of the name that the call chose, the class's own or a base's, an empty one's too, whose
 %% sub-object no hop names (1.6.28: libc++'s num_get calls `__num_get_base::__get_base' so, `staticbase.cpp')
@@ -4339,7 +4349,7 @@ cpp_scalar_arrow(X, XT) :- ccl_type_of(X, XT0), XT0 \== unknown, ccl_unref(XT0, 
 %% argument to member function 'f' has type 'const S', but function is not marked const', in the program's code at the
 %% statement's line
 %% ... of a name with one function that is not const, whatever its arguments (1.6.214)
-cpp_const_alone(X, C, M) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_obj_const(X, const), findall(Qs, cpp_class_method(C, M, Qs, _, _, _), [Qs1]), \+ memberchk(const, Qs1), \+ memberchk(static, Qs1), \+ catch('$cpp_mt'(C, M, _, _), _, fail).
+cpp_const_alone(X, C, M) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_obj_const(X, const), findall(Qs, cpp_class_method(C, M, Qs, _, _, _), [Qs1]), \+ memberchk(const, Qs1), \+ memberchk(static, Qs1), \+ memberchk(explicit_this(_, _), Qs1), \+ catch('$cpp_mt'(C, M, _, _), _, fail).
 %% ... of a const object whose class, or the first base of it that has the name, has a member template of the name that is not const (1.6.280)
 cpp_const_no_mt(X, C, M) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_obj_const(X, const), cpp_mt_home(C, M, D), \+ cpp_lib_class(D), catch('$cpp_mt'(D, M, _, method(_, Qs, _, _, _, _, _)), _, fail), \+ memberchk(const, Qs), \+ memberchk(static, Qs), !.
 cpp_mt_home(C, M, C) :- ( catch('$cpp_mt'(C, M, _, _), _, fail) ; cpp_declares_name(C, M) ), !.
@@ -4714,7 +4724,7 @@ cpp_callee_mismatch([P|Ps], [A|As]) :- ( ( P = param(PT0, _) ; P = param(PT0, _,
 %% A TEMPORARY'S operator(), `__destroy_vector(*this)()', which is how libc++'s vector destroys itself: the callee
 %% is no function but an object, and the call goes INSIDE the block that built it, where that object has an address.
 cpp_temp_call(stmt_expr(block(Ss)), As, stmt_expr(block(Ss1))) :- !,
-    cpp_class_of_type_of(stmt_expr(block(Ss)), C), cpp_method(C, operator('()'), As, Name, Hops),
+    cpp_class_of_type_of(stmt_expr(block(Ss)), C), cpp_temp_method(stmt_expr(block(Ss)), C, As, Name, Hops),
     append(Pre, [expr(L, Last)], Ss), cpp_hops(Last, Hops, B), cpp_object_arg(Name, addr(B), Obj),
     cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(Last, C, Name, As), cpp_ref_args_of(Name, As1, As2), cpp_copies(call(id(Name), [Obj|As2]), Call),   % THE COPY PASS ON A TEMPORARY CALLEE'S CALL TOO (0.121): `std::hash<std::string>{}("hello")' handed the literal's address to a `const string &'
     append(Pre, [expr(L, Call)], Ss1).
@@ -4723,10 +4733,10 @@ cpp_temp_call(stmt_expr(block(Ss)), As, stmt_expr(block(Ss1))) :- !,
 %% over its address, the block's value the call's. A `auto __result = ...' of it had no type at all.
 cpp_temp_call(comma(I, X), As, comma(I, E)) :- nb_getval('$cpp_in_lib', no), X \= id(_), cpp_temp_call(X, As, E), !.   % ... the value of a call on a call's value (1.6.242): `mk(1).dup()(3)' was `no matching function for call to object of type 'T''
 cpp_temp_call(compound_lit(T, init(Items)), As, stmt_expr(block([declaration(0, none, T, [var(Tmp, T, init(Items))]), expr(0, Call)]))) :-
-    cpp_class_of_type(T, C), cpp_method(C, operator('()'), As, Name, Hops), !,
+    cpp_class_of_type(T, C), cpp_temp_method(compound_lit(T, init(Items)), C, As, Name, Hops), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_hops(id(Tmp), Hops, B), cpp_object_arg(Name, addr(B), Obj),
     cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(id(Tmp), C, Name, As), cpp_ref_args_of(Name, As1, As2), cpp_copies(call(id(Name), [Obj|As2]), Call).
-cpp_temp_call(X, As, stmt_expr(block(Ss))) :- X = call(id(F), _), atom(F), ccl_declared(F, fn(R, _, _)), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_method(C, operator('()'), As, Name, Hops), !,   % A CALL RETURNING A CLASS BY VALUE, CALLED: `g.key_comp()(3, 1)' -- the prvalue materialized in a temporary of the statement (destroyed with it where the class has a destructor), then its operator()
+cpp_temp_call(X, As, stmt_expr(block(Ss))) :- X = call(id(F), _), atom(F), ccl_declared(F, fn(R, _, _)), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_temp_method(X, C, As, Name, Hops), !,   % A CALL RETURNING A CLASS BY VALUE, CALLED: `g.key_comp()(3, 1)' -- the prvalue materialized in a temporary of the statement (destroyed with it where the class has a destructor), then its operator()
     cpp_type(R, T), ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T),
     (   cpp_dtor(C, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]), First = expr(0, assign('=', id(Tmp), X))
     ;   First = declaration(0, none, T, [var(Tmp, T, X)]) ),
@@ -4738,6 +4748,8 @@ cpp_temp_call(X, As, E) :- cpp_addressable(X),                                  
     (   cpp_slot_call(C, operator('()'), N, Name, Slot), \+ cpp_static_object(X)                % ... AND A VIRTUAL operator() DISPATCHES, as a named method already did: std::function calls the callable it holds
     ->  cpp_dispatch_copied(Name, addr(B), C, Slot, As2, E)                                     % through `(*__f_)(std::forward<_ArgTypes>(__args)...)', whose __base::operator() is PURE -- called directly, the link named it
     ;   cpp_object_arg(Name, addr(B), Obj), cpp_copies(call(id(Name), [Obj|As2]), E) ).
+%% ... chosen for the temporary, no lvalue (1.6.281): `V{}(1)' of `int operator()(int) &' was built
+cpp_temp_method(X, C, As, Name, Hops) :- ( nb_getval('$cpp_in_lib', no) -> cpp_method_on(X, C, operator('()'), As, Name, Hops) ; cpp_method(C, operator('()'), As, Name, Hops) ).
 cpp_addressable(deref(_)).
 cpp_addressable(index(_, _)).
 cpp_addressable(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), ( R = ref(_, _) ; R = rref(_, _) ), !.   % a call whose result is a REFERENCE names an object: `std::declval<_WithoutKey>()(args...)', the type libc++'s __try_key_extraction returns
@@ -4841,12 +4853,12 @@ cpp_op_misfits(C, M, Name, As) :- nb_getval('$cpp_in_lib', no), As = [_|_], atom
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_op_lookup_check(Op, C, A, Args), cpp_method_on(A, C, operator(Op), Args, Name, Hops), \+ cpp_op_misfits(C, operator(Op), Name, Args)
     ->  ( nb_getval('$cpp_in_lib', no), cpp_lib_class(C), cpp_lib_misfit(Name, Args), cpp_src_words(cpp_arg_words(A, AT)) -> ( Op == '[]' -> cpp_refuse_stmt(no_viable_subscript(AT)) ; cpp_builtin_op_words(Op, A, Args, MW) -> cpp_refuse_stmt(MW) ; true ) ; true ),   % `m["a"]' over a std::map<int, int> (1.6.214)
-        cpp_null_member_check(Op, A, Args, Name), cpp_member_op_beaten(Op, A, Args, Plain, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
+        cpp_cmp_used(Op, A, call(id(Name), [])), cpp_null_member_check(Op, A, Args, Name), cpp_member_op_beaten(Op, A, Args, Plain, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
         (   \+ cpp_member_exact(Name, Args), cpp_free_operator_call(Op, A, Args, E0), cpp_prefer_free(E0, Name, Args) -> E = E0
         ;   cpp_body_ctx(BC), cpp_check_access(BC, C, operator(Op)), fail   % AN OPERATOR USED AS ONE is a member named (0.127): its access asked from the body being walked   % ... and a member that takes the arguments by PROMOTIONS beats a free one that needs a conversion (0.127): `std::cout << c' of an enum is the member `operator<<(int)', never the free `char' template, which printed the byte; C++ weighs the members and the free ones TOGETHER: a free operator that fits EXACTLY beats a member that needs a conversion -- `cout << "hello"' is the free template over `const _CharT *', never the member over `const void *'
         ;   cpp_hops(A, Hops, B), cpp_fill_defaults(Name, Args, Args0), cpp_ref_args_of(Name, Args0, Args1), cpp_object_arg(Name, addr(B), Obj), cpp_copies(call(id(Name), [Obj|Args1]), E1), cpp_op_dispatched(A, C, operator(Op), Hops, E1, E) )   % THE COPY PASS HERE TOO (0.79): an operator's call is a call, and `w["apple"]' on a map of strings hands `const char *' to `operator[](const key_type &)', which takes it only through the string's converting constructor -- passed raw, the key was a pointer read as a string
     ;   cpp_free_operator_call(Op, A, Args, E0)
-    ->  ( cpp_builtin_beats(Op, A, Args, Plain, E0, E1) -> E = E1 ; cpp_copies(E0, E) )
+    ->  cpp_cmp_used(Op, A, E0), ( cpp_builtin_beats(Op, A, Args, Plain, E0, E1) -> E = E1 ; cpp_copies(E0, E) )
     ;   cpp_enum_operator_call(Op, A, Args, E0)
     ->  cpp_copies(E0, E)
     ;   cpp_relops_call(Op, A, Args, E0)
@@ -4933,7 +4945,7 @@ cpp_truth_converts(E) :- cpp_class_of_type_of(E, C), ( cpp_closure_class(C) ; cp
 cpp_op_notes(Op, A, Args, Ns) :- nb_getval('$cpp_in_lib', no), length(Args, NA), ( memberchk(Op, ['()', '[]']) -> Bi = no, N1 = NA ; Bi = yes, N1 is NA + 1 ), cpp_op_sources(Op, A, Args, Ss),
     findall(KN, ( nth1(J, Ss, S), cpp_op_member_note(S, Bi, N1, J, KN) ), KN1),
     findall(I-f(O, L, R, Ps, V, Ky), ( Bi == yes, nth1(J, Ss, s(O, _, _, R)), findall(x(L9, P9, V9, Y9), cpp_op_free_fn(O, [A|Args], L9, P9, V9, Y9), X9), nth1(I9, X9, x(L, Ps0, V, Ky)), I is I9 * 10 + J, ( R == yes -> cpp_rev_target(O, free, Ps0, none), reverse(Ps0, Ps) ; Ps = Ps0 ) ), Fs),   % (of one line in the order that they stand there, the reversed one after its own)
-    findall(K-N, ( member(I-f(O, L, R, Ps, V, F-Kp), Fs), cpp_op_wording(R, Wd), cpp_cand_verdict(cand(fn(operator(O), L), Wd, Ps, V, fn), 1, call, none, [A|Args], k(KA, KB, KC, _), n(P, [W1, W2, T0])), cpp_rc_in_ns(F, Kp, T0, T1), N = n(P, [W1, W2, T1]), ( KA == 4 -> K0 = c(KB, KC) ; K0 = b(KB, KC) ), cpp_op_key(Bi, 0, K0, Ps, L, I, K) ), KN2),
+    findall(K-N, ( member(I-f(O, L, R, Ps, V, F-Kp), Fs), cpp_op_wording(R, Wd0), cpp_op_implicit_word(O, _, L, Wd0, Wd), cpp_cand_verdict(cand(fn(operator(O), L), Wd, Ps, V, fn), 1, call, none, [A|Args], k(KA, KB, KC, _), n(P, [W1, W2, T0])), cpp_rc_in_ns(F, Kp, T0, T1), N = n(P, [W1, W2, T1]), ( KA == 4 -> K0 = c(KB, KC) ; K0 = b(KB, KC) ), cpp_op_key(Bi, 0, K0, Ps, L, I, K) ), KN2),
     findall(I-t(O, L, TPs, Ps, V, As), ( Bi == yes, nth1(J, Ss, s(O, X, Ys, R)), findall(x(T9, L9, P9, V9), cpp_op_free_tmpl(O, [X|Ys], T9, L9, P9, V9), X9), nth1(I9, X9, x(TPs, L, Ps, V)), I is I9 * 10 + J, ( R == yes -> cpp_rev_target(O, free, Ps, TPs) ; true ), As = [X|Ys] ), Ts),
     findall(K-n(fn(operator(O), L), T), ( member(I-t(O, L, TPs, Ps, V, As), Ts), cpp_op_tmpl_why(TPs, Ps, V, As, N1, none, K0, T), cpp_op_key(Bi, 2, K0, Ps, L, I, K) ), KN3),
     append([KN1, KN2, KN3], KNs), msort(KNs, So), findall(N, member(_-N, So), Ns).
@@ -4962,15 +4974,30 @@ cpp_op_wording(yes, 'candidate function (with reversed parameter order)').
 %% ... each of the class's own, the count's reason before the object's; the implicit ones after those written; J the source's place
 cpp_op_member_note(s(Op, A, Args, R), Bi, N1, J, KN) :- ( cpp_class_of_type_of(A, C1) -> true ; Op == '=', cpp_arg_type(A, AT0), ccl_unref(AT0, AT), cpp_rec_tag(AT, C1) ), (   % (a plain struct has its implicit assignments)
      cpp_op_class(C1, Op, C) -> true ; C = C1 ), atom(C), \+ cpp_lib_class(C), length(Args, NA), cpp_op_wording(R, Wd0),
-    ( catch(cpp_obj_const(A, const), _, fail) -> cpp_src_words(cpp_arg_words(A, AS0)), ( sub_atom(AS0, 0, _, _, 'const ') -> AS = AS0 ; atom_concat('const ', AS0, AS) ) ; AS = none ),
-    (   findall(cand(in(C, L), Wd0, Ps, V, fn)-Qs, ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, Qs, _, operator(Op), Ps, V0, _), Ms), integer(L), L > 0, ( V0 == true -> V = true ; V = false ), ( R == yes -> cpp_rev_target(Op, in(C1), Ps, none) ; true ) ), Cs1), cpp_op_implicit(Op, A, Cs2), append(Cs1, Cs2, Cs),
+    ( catch(cpp_obj_cat(A, OCat), _, fail) -> true ; OCat = none ), ( catch(cpp_obj_const(A, const), _, fail) -> cpp_src_words(cpp_arg_words(A, AS0)), ( sub_atom(AS0, 0, _, _, 'const ') -> AS = AS0 ; atom_concat('const ', AS0, AS) ) ; AS = none ),
+    (   findall(cand(in(C, L), Wd1, Ps, V, fn)-Qs, ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, Qs, _, operator(Op), Ps, V0, _), Ms), integer(L), L > 0, ( V0 == true -> V = true ; V = false ), ( R == yes -> cpp_rev_target(Op, in(C1), Ps, none) ; true ), cpp_op_implicit_word(Op, C, L, Wd0, Wd1) ), Cs1), cpp_op_implicit(Op, A, Cs2), append(Cs1, Cs2, Cs),
         nth1(I0, Cs, Cd-Qs), Cd = cand(P, Wd, Ps, V, _), ( P = in(_, L) -> true ; L = 1000000 ), I is J * 1000 + I0,
-        (   AS \== none, \+ memberchk(const, Qs), \+ cpp_rc_why_count(Ps, V, Args, NA, _, _), \+ ( R == yes, cpp_cand_verdict(Cd, 1, call, C, Args, _, _) ) -> K0 = b(10, 0), cpp_op_this_words(R, C1, C, AS, T), N = n(P, [Wd, T])
-        ;   cpp_cand_verdict(Cd, 1, call, C, Args, k(KA, KB, KC, _), N0), ( KA == 4 -> K0 = c(KB, KC), cpp_required(Ps, Min), length(Ps, Max), cpp_cand_count(Ps, Min, Max, V, N1, T), N = n(P, [Wd, ' not viable: ', T]) ; K0 = b(KB, KC), ( R == yes, N0 = n(P, [W1, W2, T0]) -> cpp_op_rev_text(T0, T), N = n(P, [W1, W2, T]) ; N = N0 ) ) ),
+        (   cpp_this_unfit(A, OCat, AS, Qs, Un), \+ cpp_rc_why_count(Ps, V, Args, NA, _, _), \+ ( R == yes, cpp_cand_verdict(Cd, 1, call, C, Args, _, _) ) -> K0 = b(10, 0), ( Un == const -> cpp_op_this_words(R, C1, C, AS, T) ; atomic_list_concat([' not viable: expects an ', Un, ' for object argument'], T) ), N = n(P, [Wd, T])
+        ;   cpp_cand_verdict(Cd, 1, call, C, Args, k(KA, KB, KC, _), N0), ( KA == 4 -> K0 = c(KB, KC), cpp_required(Ps, Min), length(Ps, Max), cpp_cand_count(Ps, Min, Max, V, N1, T), N = n(P, [Wd, ' not viable: ', T]) ; K0 = b(KB, KC), ( R == yes, N0 = n(P, [W1, W2, T0]) -> cpp_op_rev_text(T0, T), N = n(P, [W1, W2, T]) ; memberchk(explicit_this(_, _), Qs), N0 = n(P, [W1, W2, T0]) -> cpp_ord_next(T0, T), N = n(P, [W1, W2, T]) ; N = N0 ) ) ),
         cpp_op_key(Bi, 1, K0, Ps, L, I, K)
-    ;   findall(t(L, Qs, TPs, Ps, V), ( catch('$cpp_mt'(C, operator(Op), TPs, method(L, Qs, _, _, Ps, V, _)), _, fail), integer(L), ( R == yes -> cpp_rev_target(Op, in(C1), Ps, TPs) ; true ) ), Ts), nth1(I0, Ts, t(L, Qs, TPs, Ps, V)), I is J * 1000 + I0,
-        ( AS \== none, \+ memberchk(const, Qs) -> cpp_op_this_words(R, C1, C, AS, T0) ; T0 = none ), cpp_op_tmpl_why(TPs, Ps, V, Args, N1, T0, K0, T), P = in(C, L), N = n(P, T), cpp_op_key(Bi, 3, K0, Ps, L, I, K) ),
+    ;   findall(t(L, Qs, TPs, Ps, V), ( catch('$cpp_mt'(C, operator(Op), TPs, method(L, Qs, _, _, Ps, V, _)), _, fail), integer(L), ( R == yes -> cpp_rev_target(Op, in(C1), Ps, TPs) ; true ) ), Ts), nth1(I0, Ts, t(L, Qs, TPs, Ps8, V)), I is J * 1000 + I0, ( memberchk(explicit_this(XN, XT), Qs) -> Ps = [param(XT, XN)|Ps8], Args9 = [A|Args], N19 is N1 + 1 ; Ps = Ps8, Args9 = Args, N19 = N1 ),
+        ( AS \== none, \+ memberchk(const, Qs), \+ memberchk(explicit_this(_, _), Qs) -> cpp_op_this_words(R, C1, C, AS, T0) ; T0 = none ), cpp_op_tmpl_why(TPs, Ps, V, Args9, N19, T0, K0, T9), ( N19 \== N1 -> cpp_obj_text(T9, T) ; T = T9 ), P = in(C, L), N = n(P, T), cpp_op_key(Bi, 3, K0, Ps, L, I, K) ),
     KN = K-N.
+%% ... the `==' that a defaulted `<=>' brings, by clang's own words (1.6.281)
+cpp_op_implicit_word('==', C, L, _, 'candidate function (the implicit ''operator=='' for this ''operator<=>)''') :- catch('$cpp_cmpdef'(C, '==', L, _, _, implicit), _, fail), !.
+cpp_op_implicit_word(_, _, _, W, W).
+%% ... and the first one the object's: `for object argument', `'this' argument has type 'const V', but method is not marked const'
+cpp_obj_text([H0|T0], [H|T]) :- !, cpp_obj_text(H0, H), cpp_obj_text(T0, T).
+cpp_obj_text(T0, T) :- atom(T0), sub_atom(T0, B, _, A, ' for 1st argument'), !, sub_atom(T0, 0, B, _, H), sub_atom(T0, _, A, 0, E), atomic_list_concat([H, ' for object argument', E], T).
+cpp_obj_text(T0, T) :- atom(T0), sub_atom(T0, B, _, _, '1st argument ('), sub_atom(T0, B, _, 0, X), atom_concat('1st argument (', T1, X), atom_concat(S, ') would lose const qualifier', T1), !, sub_atom(T0, 0, B, _, H), atomic_list_concat([H, '\'this\' argument has type ', S, ', but method is not marked const'], T).
+cpp_obj_text(T, T).
+%% ... an argument after an explicit object parameter is the next one (1.6.281; clang counts the object): `for 2nd argument' of `f(this V &, int *)'
+cpp_ord_next(T0, T) :- member(A-B, ['1st'-'2nd', '2nd'-'3rd', '3rd'-'4th', '4th'-'5th', '5th'-'6th']), atomic_list_concat([A, ' argument'], X), sub_atom(T0, P, _, Q, X), !, sub_atom(T0, 0, P, _, H), sub_atom(T0, _, Q, 0, E), atomic_list_concat([H, B, ' argument', E], T).
+cpp_ord_next(T, T).
+%% ... what the object of an operator should be for a member, by its qualifiers or by its explicit object parameter (1.6.281)
+cpp_this_unfit(A, _, _, Qs, U) :- memberchk(explicit_this(_, T), Qs), !, cpp_xobj_misfit(T, A, U, _).
+cpp_this_unfit(_, _, AS, Qs, U) :- AS \== none, \+ memberchk(const, Qs), \+ memberchk(static, Qs), !, U = const.
+cpp_this_unfit(_, Cat, _, Qs, U) :- cpp_with_obj_cat(Cat, cpp_this_misfit(Qs, U)).
 %% ... of a reversed member the operand that it takes is clang's object argument
 cpp_op_rev_text(T0, T) :- atom_concat('1st argument (', T1, T0), atom_concat(S, ') would lose const qualifier', T1), !, atomic_list_concat(['''this'' argument has type ', S, ', but method is not marked const'], T).
 cpp_op_rev_text(T0, T) :- sub_atom(T0, B, _, A, ' for 1st argument'), !, sub_atom(T0, 0, B, _, H), sub_atom(T0, _, A, 0, E), atomic_list_concat([H, ' for object argument', E], T).

@@ -3633,6 +3633,8 @@ dr_value_text(bool_inc, ['ISO C++17 does not allow incrementing expression of ty
 dr_value_text(bool_dec, ['cannot decrement expression of type bool']).
 dr_value_text(delete_nonptr(A), ['cannot delete expression of type ''', A, '''']).   % a delete of what is no pointer (1.6.76)
 dr_value_text(const_this(M, C), ['''this'' argument to member function ''', M, ''' has type ''const ', S, ''', but function is not marked const']) :- dr_class_spelled(C, S).   % a non-const member on a const object (1.6.76)
+dr_value_text(ref_this(M, lvalue), ['''this'' argument to member function ''', M, ''' is an rvalue, but function has non-const lvalue ref-qualifier']).   % (1.6.281)
+dr_value_text(ref_this(M, rvalue), ['''this'' argument to member function ''', M, ''' is an lvalue, but function has rvalue ref-qualifier']).
 dr_value_text(vol_this(M, C), ['''this'' argument to member function ''', M, ''' has type ''volatile ', S, ''', but function is not marked volatile']) :- dr_class_spelled(C, S).   % a member that is not volatile on a volatile object (1.6.152)
 dr_value_text(const_this_as(M, A), ['''this'' argument to member function ''', M, ''' has type ''', A, ''', but function is not marked const']).   % ... by its typedef's name (1.6.83)
 dr_value_text(abstract_var(C), ['variable type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).   % an object of an abstract class (1.6.76)
@@ -3840,6 +3842,7 @@ dr_value_text(lambda_ret_twice(H, R), ['return type ''', H, ''' must match previ
 dr_value_text(this_not_captured, ['''this'' cannot be implicitly captured in this context']).
 dr_value_text(this_cannot_capture, ['''this'' cannot be captured in this context']).   % C++: `[this]' in a static member function's lambda (1.6.69)
 dr_value_text(no_subscript(T), ['type ''', T, ''' does not provide a subscript operator']).   % C++'s subscript over a plain struct (1.6.26)
+dr_value_text(no_viable_arrow, ['no viable overloaded ''operator->''']).   % (1.6.281)
 dr_value_text(no_viable_subscript(T), ['no viable overloaded operator[] for type ''', T, '''']).
 dr_value_text(fp_to_pointer(A, B), ['cannot cast from type ''', A, ''' to pointer type ''', B, '''']).   % C++'s casts of a floating value and a pointer (1.6.26)
 dr_value_text(address_of_temporary(B), ['taking the address of a temporary object of type ''', B, '''']).   % C++'s address of a compound literal of a class or an array (1.6.31)
@@ -3884,6 +3887,7 @@ dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambi
 dr_value_text(ambiguous_object(S), ['call to object of type ''', S, ''' is ambiguous']).   % (1.6.196, cpp_refuse_tied/3)
 dr_value_text(not_implicitly(A, B), ['value of type ''', A, ''' is not implicitly convertible to ''', B, '''']).   % (1.6.214, cpp_case_type_check/2)
 dr_value_text(enum_step(W, A), ['cannot ', W, ' expression of enum type ''', A, '''']).   % (1.6.214, cpp_scoped_op_word/4)
+dr_value_text(cmp_deleted(S, Op), ['object of type ''', S, ''' cannot be compared because its ''operator', Op, ''' is implicitly deleted']).   % (1.6.281)
 dr_value_text(ambiguous_operator(Op, [A]), ['use of overloaded operator ''', Op, ''' is ambiguous (operand type ''', A, ''')']).
 dr_value_text(ambiguous_operator(Op, [A, B]), ['use of overloaded operator ''', Op, ''' is ambiguous (with operand types ''', A, ''' and ''', B, ''')']).
 dr_value_text(ambiguous_ctor(C, _), ['call to constructor of ''', S, ''' is ambiguous']) :- ( C = text(S) -> true ; dr_class_spelled(C, S) ).
@@ -5960,6 +5964,9 @@ dr_word_replaced(T0, O, N, T) :- atomic_list_concat(Ps, O, T0), Ps = [P|Rs], dr_
 dr_word_joined([], _, _, _, []).
 dr_word_joined([R|Rs], P, O, N, [J, R|Xs]) :- ( dr_ends_id(P, last) -> J = O ; dr_ends_id(R, first) -> J = O ; J = N ), dr_word_joined(Rs, R, O, N, Xs).
 dr_ends_id(A, W) :- atom_codes(A, Cs), Cs \== [], ( W == last -> last(Cs, C) ; Cs = [C|_] ), dr_ident_code(C).
+dr_cmp_kind('<=>', 'three-way') :- !.
+dr_cmp_kind(Op, equality) :- memberchk(Op, ['==', '!=']), !.
+dr_cmp_kind(_, relational).
 dr_warn_note(noproto_decl(note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).
 dr_warn_note(held(W, Fl, Ns), F, L) :- !, dr_warn_note(say(W, Fl, Ns), F, L).   % (1.6.214, library(ccl_wextra))
 dr_warn_note(held(W, Fl), F, L) :- !, dr_warn_note(say(W, Fl, []), F, L).
@@ -8437,6 +8444,7 @@ dr_warn_words(va_start_last, 'second argument to \'va_start\' is not the last no
 dr_warn_words(va_start_promotes(_, _), 'passing an object that undergoes default argument promotion to \'va_start\' has undefined behavior', ' [-Wvarargs]') :- !.
 dr_warn_words(packed_addr(N, Tag), M, ' [-Waddress-of-packed-member]') :- !, atomic_list_concat(['taking address of packed member \'', N, '\' of class or structure \'', Tag, '\' may result in an unaligned pointer value'], M).   % 1.6.196, ir_packed_addr/3
 dr_warn_words(range_cmp(K, S, R), M, ' [-Wtautological-constant-out-of-range-compare]') :- !, atomic_list_concat(['result of comparison of constant ', K, ' with expression of type \'', S, '\' is always ', R], M).   % 1.6.107
+dr_warn_words(defaulted(cmp(Op, _), _), W, ' [-Wdefaulted-function-deleted]') :- !, dr_cmp_kind(Op, S), atomic_list_concat(['explicitly defaulted ', S, ' comparison operator is implicitly deleted'], W).   % (1.6.281)
 dr_warn_words(defaulted(K, _), W, ' [-Wdefaulted-function-deleted]') :- !, memberchk(K-S, [default-'default constructor', copy-'copy constructor', move-'move constructor', assign-'copy assignment operator', massign-'move assignment operator', dtor-destructor]), atomic_list_concat(['explicitly defaulted ', S, ' is implicitly deleted'], W).   % (1.6.214, cpp_defaulted_check/1)
 dr_warn_words(typeid_effects, 'expression with side effects will be evaluated despite being used as an operand to ''typeid''', ' [-Wpotentially-evaluated-expression]') :- !.   % (1.6.214, cpp_expr/3's typeid)
 dr_warn_words(closure_true, 'address of lambda function pointer conversion operator will always evaluate to ''true''', ' [-Wpointer-bool-conversion]') :- !.   % C++: a closure as a truth value (1.6.196, cpp_conv_to/4)
@@ -8587,7 +8595,7 @@ dr_wr_form(['passing \'', S, '\' to parameter of incompatible type \'', T, '\''|
 %% A TYPE BY THE NAME THAT THE PROGRAM WRITES IN ITS NAMESPACE AND ITS CLASS (1.6.214; clang's TypePrinter prints a type as it is written): `a = 1' in `namespace n' over an
 %% `A &a' is of `'A'', where the words said `'n::A''. The scopes that are open at the error's line, a member's and a function's that is defined out of its scope too; a name
 %% that the item writes with its scope, `n::A a', keeps it, and so do the words that name a declaration, a definition's type that is not complete and a static assertion's requirement, printed from the tree
-dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _, _, _, '::'), \+ ( member(X, ['no member named', 'no type named', 'no template named', 'no struct named', 'no class named', 'no union named', 'is a private member of', 'is a protected member of', 'undefined template', 'out-of-line definition', 'due to requirement', 'cannot be defined in', 'named in nested name specifier', 'is not complete until', 'typedef redefinition with', 'explicit specialization of', 'in nested name specifier', 'declared in enclosing function', 'did you mean \'']), sub_atom(M0, _, _, _, X) ), !,
+dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _, _, _, '::'), \+ ( member(X, ['for defaulted', 'no member named', 'no type named', 'no template named', 'no struct named', 'no class named', 'no union named', 'is a private member of', 'is a protected member of', 'undefined template', 'out-of-line definition', 'due to requirement', 'cannot be defined in', 'named in nested name specifier', 'is not complete until', 'typedef redefinition with', 'explicit specialization of', 'in nested name specifier', 'declared in enclosing function', 'did you mean \'']), sub_atom(M0, _, _, _, X) ), !,
     dr_tok_file(F, Ts), ( atom_concat('constructor for ', _, M0), sub_atom(M0, B, _, _, ''' must ') -> sub_atom(M0, 0, B, _, H), sub_atom(M0, B, _, 0, R) ; H = '', R = M0 ), dr_ns_shown(Ts, L, R, R1), atom_concat(H, R1, M).
 dr_ns_shown(Ts, L, T0, T) :- sub_atom(T0, _, _, _, '::'), dr_ns_walk(Ts, L, 0, [], [], [], Qs), findall(N-P, ( member(q(St, It), Qs), reverse(St, St1), dr_ns_outer(It, Ps0), append(St1, [Ps0], St2), append(St2, P), length(P, N), N > 0 ), NPs), NPs \== [], !,
     keysort(NPs, NPs1), last(NPs1, _-P9), findall(Cs, ( append(P1, _, P9), P1 \== [], atomic_list_concat(P1, '::', A), atom_concat(A, '::', A1), atom_codes(A1, Cs) ), Prs0), reverse(Prs0, Prs),
