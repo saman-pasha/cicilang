@@ -285,6 +285,7 @@ cpp_inline_storage(Sto, _, Sto).
 cpp_internal_const(T0) :- catch(ccl_resolve_type(T0, T), _, fail), cpp_internal_const_(T).
 cpp_internal_const_(base(Q, _)) :- memberchk(const, Q), \+ memberchk(volatile, Q).
 cpp_internal_const_(ptr(Q, _)) :- memberchk(const, Q), \+ memberchk(volatile, Q).
+cpp_internal_const_(memptr(_, Q, _)) :- memberchk(const, Q), \+ memberchk(volatile, Q).   % (1.6.285)
 cpp_internal_const_(arr(_, E)) :- cpp_internal_const_(E).
 %% A PRVALUE OF THE CLASS WRITTEN AS ITS CONSTRUCTOR'S CALL IS THE OBJECT ([dcl.init.general]/16.6.1, C++17's elision):
 %% `Tag(3)' and `Tag{3}' (a list, the initializer_list constructor first) give the RAW initializer of the global, folded
@@ -881,7 +882,7 @@ cpp_fold_const_inits_(U, Sto, [R|Rs], [var(N, T, I)|Vs], [var(N, T, I1)|Ws]) :-
 cpp_cx_pointer(T, I0, V) :- catch(ccl_resolve_type(T, R), _, fail), ( I0 = init([item([], I)]) -> true ; I0 \= init(_), I = I0 ),
     (   ( R = ref(_, _) ; R = rref(_, _) ) -> catch(cpp_with_ce(( cpp_eval_arg(T, I, [], '$val'(V0)), cpp_eval_conv_ptr(T, I, [], V0, V) )), _, fail), V = ptr(cell(_), _)
     ;   R = ptr(_, _), catch(cpp_with_ce(( cpp_eval_expr(I, [], V0), cpp_eval_conv_ptr(T, I, [], V0, V) )), _, fail), ( V == 0 -> true ; V = ptr(_, _) -> true ; V = fn(_) )
-    ;   R = memptr(_, _, _), catch(cpp_with_ce(cpp_eval_expr(I, [], V)), _, fail), ( integer(V) -> true ; V = obj([ptr-_, _]) ) ).
+    ;   R = memptr(_, _, _), catch(cpp_with_ce(cpp_eval_expr(I, [], V)), _, fail), ( integer(V) -> true ; V = mp(_, _) -> true ; V = obj([ptr-_, _]) ) ).
 %% A CONSTEXPR POINTER'S VALUE (1.6.196; [expr.const]/4): into a string literal, a constant array or object, or null
 cpp_const_pointer(T, I, V) :- I \== none, catch(ccl_resolve_type(T, ptr(_, _)), _, fail), catch(cpp_eval_init(T, I, [], _, V), _, fail), ( V = ptr(_, _) ; V == 0 ), !.
 %% AN INITIALIZER THE EVALUATOR RUNS: a call, or an IMMEDIATELY INVOKED LAMBDA (0.257), `constexpr auto c = [] { return 3 + 4; }();',
@@ -1133,7 +1134,8 @@ cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_ty
     ;   \+ cpp_ctor_class_type(T), cpp_static_aggregate(C, N, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), ( catch(cpp_class_of_type(T, TC0), _, fail), \+ cpp_lib_class(TC0) -> cpp_static_dtor_reg(Name, T) ; true )   % the program's class with a destructor is destroyed at exit, once (1.6.172): `static inline Dt si = {21};'; never a class with constructors (0.112): `static constexpr basic_string_view<_CharT> __true{"true"}' is the constructor's, and as an aggregate its pointer took the literal and its size 0 -- std::format printed `true' as nothing
     ;   \+ cpp_ctor_class_type(T), cpp_static_agg_call(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])   % an aggregate from a call of its class's own constexpr function (0.201, below)
     ;   cpp_static_constructed(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), cpp_static_dtor_reg(Name, T)
-    ;   cpp_sinit(C, N, _), cpp_class_of_type(T, TC), cpp_empty_class(TC) -> D = declaration(L, linkonce, T, [var(Name, T, init([]))])   % a static of an EMPTY class initialized in its class -- a customization point object copied, `static constexpr auto __iter_move = ranges::iter_move;' -- is its zero bytes, as a header's inline global of one is (0.82)   % a static of CLASS type constructed at compile time by its constexpr constructor (0.99's rule for a global; 0.101 for a member): `strong_ordering::less(_OrdResult::__less)'
+    ;   cpp_sinit(C, N, _), cpp_class_of_type(T, TC), cpp_empty_class(TC), ( cpp_lib_class(C) -> true ; cpp_lib_class(TC) -> true ; \+ cpp_has_ctors(TC) ) -> D = declaration(L, linkonce, T, [var(Name, T, init([]))])   % (never the program's class with a constructor, which runs: 1.6.285)
+      % a static of an EMPTY class initialized in its class -- a customization point object copied, `static constexpr auto __iter_move = ranges::iter_move;' -- is its zero bytes, as a header's inline global of one is (0.82)   % a static of CLASS type constructed at compile time by its constexpr constructor (0.99's rule for a global; 0.101 for a member): `strong_ordering::less(_OrdResult::__less)'
     ;   cpp_static_floating(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])
     ;   cpp_static_floating_late(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, E)
     ;   cpp_static_scalar_late(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_at_line(L, cpp_in_class_if(C, cpp_dyn_init_fits(T, E))), cpp_dynamic_assign(L, C, linkonce, Name, E)
@@ -2342,7 +2344,7 @@ cpp_method_body(Ctx, Ret, Params, Body, Body1) :- cpp_where(body(Ctx), cpp_metho
 cpp_method_body_(Ctx, Ret, Params, Body, Body1) :-
     ( nb_current('$cpp_ret', R0) -> true ; R0 = none ), nb_setval('$cpp_ret', Ret),
     cpp_body_ctx(BC0), nb_setval('$cpp_body_ctx', Ctx),   % the context of the body being walked, for what asks it without a Ctx of its own (an operator's access, 0.127)
-    (   catch(( ccl_scope_push, ccl_declare_params(Params), cpp_coro_skeleton(Ret, Params, Body, BodyK0), cpp_nrvo(Ret, BodyK0, BodyK), cpp_rc_body(Ctx, BodyK, Body0), ccl_scope_pop ),
+    (   catch(( ccl_scope_push, ccl_declare_params(Params), cpp_coro_skeleton(Ret, Params, Body, BodyK0), cpp_nrvo(Ret, BodyK0, BodyK), cpp_rc_body(Ctx, BodyK, Body9), cpp_coro_body(BodyK, Body9, Body0), ccl_scope_pop ),
               Err, ( nb_setval('$cpp_ret', R0), nb_setval('$cpp_body_ctx', BC0), throw(Err) ))
     ->  nb_setval('$cpp_ret', R0), nb_setval('$cpp_body_ctx', BC0)
     ;   nb_setval('$cpp_ret', R0), nb_setval('$cpp_body_ctx', BC0), fail ),   % THE RESULT TYPE IS RESTORED ON EVERY EXIT (0.115): a body whose walk threw (a refusal inside an instance that a candidate check catches) left its own result type behind, and `return 0;' in main converted through `vector(size_type)' after `v | views::reverse'

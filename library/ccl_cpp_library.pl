@@ -343,7 +343,7 @@ cpp_int_spelling_(['__int128', signed], ['__int128']).   % `signed __int128' is 
 cpp_int_spelling_(['__int128', unsigned], [unsigned, '__int128']).
 cpp_free_call(F, Ps, D, As, E) :- cpp_deleted_call(F, Ps, As), cpp_free_call_(F, Ps, D, As, E0),   % a deleted function chosen is refused (0.257): every road of a free call comes here
     (   E0 = call(id(Name), _), '$cpp_consteval'(Name)                                             % a consteval function is EVALUATED AT COMPILE TIME ([dcl.constexpr]/13; 0.99: it ran at run time like constexpr since 0.42)
-    ->  ( cpp_const_fold(E0, V), cpp_eval_scalar(V) -> ( integer(V) -> E = int(V) ; E = V ) ; cpp_immediate_context -> E = E0 ; cpp_consteval_refuse(0, Name, F, E0) )
+    ->  ( cpp_const_fold(E0, V), cpp_eval_scalar(V) -> ( cpp_immediate_typed(Name, V, E) -> true ; integer(V) -> E = int(V) ; E = V ) ; cpp_immediate_context -> E = E0 ; cpp_immediate_value(E0, E) -> true ; cpp_consteval_refuse(0, Name, F, E0) )
     ;   E = E0 ).
 %% more arguments than named parameters name the overload with the ellipsis (1.6.38, cpp_fn_name_va/5); as many or fewer
 %% fit both alike, and the call is ambiguous, as clang++ says ([over.ics.rank]: no conversion of an argument tells them apart)
@@ -405,7 +405,7 @@ cpp_c_decl_current(F, Ps) :-
 %% function of the name -- a block's declaration, an earlier call's -- keeps the frame's road (cpp_block_object/1)
 cpp_c_decl_seen(F, T) :- ( cpp_block_object(F) -> ccl_gdeclared(F, T) ; ccl_declared(F, T) ).
 cpp_c_decl_put(F, T) :- ( ( cpp_block_object(F) ; \+ ccl_fr_find('$ccl_scope', F, _) ) -> ccl_gdeclare([F-T]) ; ccl_declare(F, T) ).   % ... and one that no frame has the file's table (1.6.196): in a frame it hid its own overload set, whose value a later `size_t (*q)(const S &) = strlen' asks
-cpp_register_([template(_, TPs, concept(_, N, E))|Is]) :- !, asserta('$cpp_concept'(N, concept(TPs, E))), cpp_register_(Is).   % C++20
+cpp_register_([template(_, TPs, concept(L, N, E0))|Is]) :- !, ( nb_getval('$cpp_in_lib', no), cpp_self_concept(N, E0, L, _) -> E = bool(true) ; E = E0 ), asserta('$cpp_concept'(N, concept(TPs, E))), cpp_register_(Is).   % C++20 (one that names itself is an error, and holds for the words after it, 1.6.285)
 cpp_register_([concept(_, N, E)|Is]) :- !, asserta('$cpp_concept'(N, concept([], E))), cpp_register_(Is).
 %% A MEMBER OF AN EXPLICIT SPECIALIZATION OF A CLASS TEMPLATE DEFINED OUT OF ITS CLASS (1.6.214; [temp.expl.spec]/5: such a definition
 %% has no `template <>'): `int V<int>::a() { return 55; }', `V<int>::V() : n(1) {}', `int V<int>::s = 56;' -- kept by the class template's
@@ -420,7 +420,8 @@ cpp_register_([template(L, TPs0, function(FL, Sto, Ret, N, Ps, V, Body))|Is]) :-
     append(TPs0, ATPs, TPs), cpp_register_([template(L, TPs, function(FL, Sto, Ret, N, Ps1, V, Body))|Is]).
 cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ( nb_getval('$cpp_in_lib', no), cpp_deleted_fn_item(Item0, Item1) -> Item = Item1 ; Item = Item0 ),   % the program's deleted function template or explicit specialization, a candidate (0.258)
-    (   cpp_mct_def(Item, C, L1, K, N0, Bs, NMs), ( TPs == [] -> N0 = tmpl(_, _) ; true ) -> cpp_nested_template_put(C, L1, TPs, K, N0, Bs, NMs)   % a MEMBER CLASS TEMPLATE of a PLAIN class, defined out of it (0.201, cpp_mct_def/7)
+    (   nb_getval('$cpp_in_lib', no), cpp_deep_item(TPs, Item, H, NN, HPat, TPs2, Pat2, Dm) -> assertz('$cpp_mdefn'(H, NN, TPs, HPat, TPs2, Pat2, Dm))   % a member three templates deep (1.6.285, cpp_deep_item/8)
+    ;   cpp_mct_def(Item, C, L1, K, N0, Bs, NMs), ( TPs == [] -> N0 = tmpl(_, _) ; true ) -> cpp_nested_template_put(C, L1, TPs, K, N0, Bs, NMs)   % a MEMBER CLASS TEMPLATE of a PLAIN class, defined out of it (0.201, cpp_mct_def/7)
     ;   TPs == [], Item = template(_, TPs2, Item2), nb_getval('$cpp_in_lib', no), cpp_mctn_spec(Item2, H, NN, HPat, Pat2, Mm) -> assertz('$cpp_mdefn'(H, NN, [], HPat, TPs2, Pat2, Mm))   % an explicit specialization of an instance's member class template (1.6.219)
     ;   TPs = [_|_], nb_getval('$cpp_in_lib', no), cpp_mdefn_item(Item, H, NN, HPat, TPs2, Pat2, Mm) -> assertz('$cpp_mdefn'(H, NN, TPs, HPat, TPs2, Pat2, Mm))   % a member of a class template's member class template (1.6.214, cpp_mdefn_item/7)
     ;   TPs = [_|_], cpp_mdef_item(Item, C, none, Member) -> cpp_mdef_put(C, [], none, template(L, TPs, Member)), cpp_refresh_mts(C)   % a MEMBER TEMPLATE of a PLAIN class, defined out of it (0.117): `template <class F> T::T(F f, int x) : v(f(x)) {}' -- kept as a member template of the class, its body given to the declaration already registered
@@ -787,10 +788,12 @@ cpp_make_lazy(Name, C, Base, Defaults, M) :-
     cpp_trace(make_lazy(Name)),                                                                             % which member, for the loop: what a program pulls in is read off these
     nb_getval('$cpp_making', M0), ( cpp_class_spec_own(C) -> nb_setval('$cpp_spec_own', yes) ; true ), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]), arg(1, M, ML), ( M = method(_, _, _, MN, _, _, _) -> MK = MN ; functor(M, MK, _) ), cpp_lib_enter(Name, m(C, MK), ML, AL),
     cpp_lazy_lib(C, Lib),
-    (   catch(\+ \+ cpp_rc_inst(lib(Lib), cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))), cpp_add_instance_items(Fns) ))),   % inside `\+ \+': the member's items go to the facts, its walk is reclaimed
+    (   catch(\+ \+ cpp_rc_inst(lib(Lib), cpp_lazy_emit(C, MK, M0, cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))), cpp_add_instance_items(Fns) )))),   % inside `\+ \+': the member's items go to the facts, its walk is reclaimed
               E, ( nb_setval('$cpp_making', M0), ( cpp_lazy_typed(Name, M0, M, E) -> true ; cpp_lib_frame(E, m(C, MK), ML, AL), throw(E) ) ))
     ->  nb_setval('$cpp_making', M0), ( nonvar(E) -> true ; cpp_instance_note(Name, C), cpp_note_unev(Lib, Name) )
     ;   nb_setval('$cpp_making', M0), cpp_refuse(0, member_not_emitted(Name)) ).
+%% ... a class template's member, whose instances ask one another without end too (1.6.285, cpp_fn_deep/2)
+cpp_lazy_emit(C, MK, M0, G) :- ( cpp_lib_class(C) -> true ; ( catch('$cpp_inst'(C, inst(N, _)), _, fail) -> true ; N = C ), cpp_fn_deep(m(N, MK), M0) ), call(G).
 %% ... in an unevaluated operand its declared type is all that is asked, whatever its body does (1.6.214, cpp_typed_only/3)
 cpp_lazy_typed(Name, M0, M, E) :- nonvar(E), E = error(not_lowered(_), _), cpp_only_typed(M0), \+ ( M = method(_, _, Ret, _, _, _, _), cpp_has_auto(Ret) ), ccl_declared(Name, FT), FT = fn(_, _, _), !, ( '$cpp_typed'(Name, _) -> true ; assertz('$cpp_typed'(Name, FT)) ), retractall('$cpp_inst_at'(Name, _, _)), cpp_trace(typed_only(Name)).
 cpp_member_mangled(C, method(_, Qs, _, M, Ps, _, _), Name) :- cpp_mangle_q(C, M, Qs, Ps, Name).

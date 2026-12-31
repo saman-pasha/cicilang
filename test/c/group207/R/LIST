@@ -884,3 +884,37 @@ mended|w|cls_w30.cpp|-std=c++20
 mended|w|opr_w11.cpp|-std=c++20
 mended|w|opr_w12.cpp|-std=c++20
 mended|r|cls_r13.cpp|-std=c++23
+mended|r|tm_r1.cpp|-std=c++20
+mended|r|tm_r2.cpp|-std=c++20
+mended|r|tm_r3.cpp|-std=c++20
+mended|r|tm_r4.cpp|-std=c++20
+mended|r|tm_r5.cpp|-std=c++20
+mended|r|tm_r6.cpp|-std=c++20
+mended|r|tm_r7.cpp|-std=c++20
+mended|r|tm_r8.cpp|-std=c++20
+mended|r|tm_r9.cpp|-std=c++20
+mended|r|tm_r10.cpp|-std=c++20
+mended|r|tm_r11.cpp|-std=c++20
+mended|r|tm_r12.cpp|-std=c++20
+mended|w|tm_w1.cpp|-std=c++20
+mended|w|tm_w2.cpp|-std=c++20
+mended|w|tm_w3.cpp|-std=c++20
+mended|w|tm_w4.cpp|-std=c++20
+mended|w|tm_w5.cpp|-std=c++20
+mended|w|tm_w6.cpp|-std=c++20
+mended|w|tm_w7.cpp|-std=c++20
+mended|w|tm_w8.cpp|-std=c++20
+mended|w|tm_w9.cpp|-std=c++20
+mended|w|tm_w10.cpp|-std=c++20
+mended|w|tm_w11.cpp|-std=c++20
+mended|w|tm_w12.cpp|-std=c++20
+mended|w|tm_w13.cpp|-std=c++20
+mended|w|tm_w14.cpp|-std=c++20
+mended|w|tm_deep1.cpp|-std=c++20
+mended|w|tm_deep2.cpp|-std=c++20 -ftemplate-depth=20
+mended|w|tm_deep3.cpp|-std=c++20 -ftemplate-depth=20
+mended|w|tm_deep4.cpp|-std=c++20 -ftemplate-depth=20
+mended|w|tm_deep5.cpp|-std=c++20 -ftemplate-depth=20
+mended|w|tm_deep6.cpp|-std=c++20 -ftemplate-depth=20
+mended|w|tm_deep7.cpp|-std=c++20 -ftemplate-depth=20
+mended|w|tm_deep8.cpp|-std=c++20 -ftemplate-depth=20

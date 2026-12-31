@@ -9859,6 +9859,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   before. Each was taken with no word. `cls_w2.cpp` to `cls_w5.cpp`. (1.6.284)
 - A MEMBER FUNCTION WITH A REF-QUALIFIER IS NOT OVERLOADED WITH ONE OF ITS PARAMETERS THAT HAS NONE ([over.load]/2.3):
   `ccl_cr_fault/5`, whatever else tells the two apart. `cls_w9.cpp`. (1.6.284)
+- A TYPE'S NAME ALONE IN A DECLARATOR'S PARENTHESES IS A PARAMETER'S TYPE ([dcl.name]/2, [dcl.ambig.res]/3): `using F
+  = int(A);` and `template <class T> using Fn = void(T);` were a syntax error, A read as the declared name
+  (`ccl_fn_of_type_ahead//0`). `tm_r2.cpp`. (1.6.285)
+- AN OPERATOR FUNCTION'S NAME TAKES TEMPLATE ARGUMENTS IN A MEMBER ACCESS AND BY ITSELF ([temp.names]/1):
+  `g.operator()<5>()`, `this->operator()<4>()` and `operator()<4>()` in a member (`ccl_op_targs//2`); each was
+  `expected expression`. `tm_r10.cpp`. (1.6.285)
 
 ## Includes, summaries and the store
 
@@ -14843,6 +14849,28 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A PLACEMENT NEW ASKS <new> THOUGH THE FILE HAS OTHER HEADERS OF libc++ ([new.delete.placement]):
   `cpp_placement_undeclared/3` asks the guards of <new> and of libc++ 23's own header of the function. `cls_w23.cpp`,
   `cls_w24.cpp`. (1.6.284)
+- AN INLINE STATIC DATA MEMBER OF A CLASS WITH NO DATA RUNS ITS CONSTRUCTOR ([class.static.data]/3,
+  [dcl.init.general]): the registration of `static inline const R reg{};`, the self-registering object of a template's
+  base, took an empty class's object for a constant; the program's class with a constructor of its own is made at run
+  time (`cpp_static_decl`'s test). `tm_r3.cpp`. (1.6.285)
+- A PLAIN CLASS'S IMPLICIT DEFAULT CONSTRUCTOR AND DESTRUCTOR OVER AN INSTANCE OF THE PROGRAM'S CLASS TEMPLATE ARE
+  MADE WHERE THEY ARE FIRST USED ([class.default.ctor]/4, [class.dtor]/12): made with the class, they made the
+  instance's, whose body may have an error that nothing asks -- `struct X : B<int> { };` over a `B() { T::nope(); }`.
+  `cpp_impl_waits/5` keeps one ('$cpp_impl_wait'/5), `cpp_impl_made/2` makes it at its first use, and
+  `cpp_dtor_there/1` asks a destructor with none made. `tm_r3.cpp`, `tm_w10.cpp`. (1.6.285)
+- A CONVERSION FUNCTION'S TYPE MAY NAME ITS CLASS'S MEMBERS, AND ONE WHOSE CONSTRAINT DOES NOT HOLD IS NO CANDIDATE
+  ([class.conv.fct]/1, [over.match.viable]/3): `operator decltype(f())() const` is typed in its class with the object
+  there (`cpp_conv_ct/3`), and `cpp_conv_member_/7` asks the requires-clause; the note says why, `candidate function
+  not viable: constraints not satisfied` (`ir_conv_fn_notes/4`). The first was `no viable conversion`, the second was
+  taken. `tm_r9.cpp`, `tm_w6.cpp`. (1.6.285)
+- A POINTER TO MEMBER HAS QUALIFIERS OF ITS OWN, AND A DEDUCED VALUE HAS NONE ([dcl.mptr]/1,
+  [dcl.type.auto.deduct]/4): `int U::*const` keeps its const through typedefs, references, the mangler (`_Z1fRKM1Ui`)
+  and the evaluator, and `ccl_value_type_of/2` takes the const that a typedef brings off an `auto` and off a
+  template's argument by value, `typedef int *const CP; CP c = &k; auto a = c; a = &n;`. A reference to a const
+  pointer to member bound no `&U::n`. `tm_r5.cpp`, `tm_w10.cpp`, `tm_w11.cpp`. (1.6.285)
+- A FUNCTION'S NAME HIDES A CLASS'S AND A LIBRARY TEMPLATE'S ([basic.scope.hiding]/2): a call `hash(3)` of the
+  program's `int hash(int)` beside `std::hash` is the function's, and no temporary of the class
+  (`cpp_value_called_type/2`, and the deduction's clause of `cpp_call/4`). `tm_r8.cpp`. (1.6.285)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -16593,6 +16621,93 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   parameter. `f(const Ex<U, int> &, const T &)` beside `f(const Ex<int, int> &, const Un<E> &)` was `call to 'f' is
   ambiguous`, and `std::expected == std::unexpected` took the comparison with a value, a wrong answer. `opr_r7.cpp`,
   `opr_r10.cpp`. (1.6.284)
+- A TYPE THAT NO DECLARATION MAY FORM IS NONE, AND A DEDUCTION THAT MAKES ONE FAILS ([dcl.ref]/1, /5, [dcl.array]/1,
+  [dcl.mptr]/3, [temp.deduct.general]/11): `cpp_formed_ref/1` and `cpp_formed_elem/1` refuse a reference to void, a
+  pointer to a reference and an array of void, of references or of functions where a type is made, and
+  `cpp_ill_binding/2` with `cpp_ill_type/1` asks a candidate's signature under its bindings, whatever the argument is.
+  `m<int &>(0)` over `char m(U *)` and `long m(...)` took the first, and the library's pattern of `decltype` checks
+  answered the other way. `test/c/group207/R/tm_r1.cpp`. (1.6.285)
+- A VARIABLE TEMPLATE'S DEFINITION AFTER AN `extern` DECLARATION OF IT IS THE ONE THAT ITS INSTANCES TAKE ([temp.pre],
+  [basic.def]): `cpp_instantiate_variable_/4` asks for a definition where the first declaration is `extern` with no
+  initializer. `template <class T> extern int tid; template <class T> int tid = 7;` read as another unit's object,
+  zero. `tm_r1.cpp`. (1.6.285)
+- A MEMBER THREE TEMPLATES DEEP AND MORE ([temp.mem]/1, [temp.expl.spec]/16): `template <> template <> template <>
+  struct O<int>::M<int>::I<int> { ... };`, a partial specialization there, and a member function, a static data
+  member, a constructor and a destructor defined out of all of them are the class's by its whole path.
+  `cpp_deep_item/8` takes such an item apart, `cpp_nested_mdef/6` and `cpp_deep_class/4` find the class that each head
+  names, and `cpp_deep_member/2` gives an explicit specialization's members as definitions of the unit; their symbols
+  are clang++'s. Each was refused or passed over. `tm_r4.cpp`. (1.6.285)
+- A STATIC DATA MEMBER TEMPLATE IS DEFINED OUT OF EACH CLASS TEMPLATE AROUND IT, AND FOR ONE INSTANCE ([temp.mem]/1,
+  [temp.expl.spec]/16): `template <class T> template <class U> template <class V> int O<T>::M<U>::v = 1;` has its
+  heads in their order (`cpp_vt_heads/3`, `cpp_vt_out_heads/3`), and `template <> template <> int O<int>::v<char> =
+  9;` and `template <> template <class V> int O<char>::v = 5;` are the instance's own, '$cpp_vt_es'/7, taken where it
+  has its member templates (`cpp_vt_especs/2`). The first did not link; the others were passed over, another value
+  with no word. `tm_r4.cpp`. (1.6.285)
+- A PARTIAL ORDERING ASKS A TEMPLATE-ID THAT STANDS BY VALUE TOO ([temp.deduct.partial]/5): `cpp_partial_bare/3`;
+  `f(S, G<T>)` beside `f(const G<T> &, const G<T> &)` was ambiguous. `tm_r2.cpp`. (1.6.285)
+- A PARAMETER WHOSE TYPE IS A CLASS TEMPLATE'S INSTANCE IS A VALUE'S, NO CONSTRAINED TYPE'S ([temp.param]/4, /6): the
+  read takes `template <Bx<int> B>` for a type constraint where it knows no class template of the name, so
+  `ccl_concept_name/3` leaves the program's class templates out, and `cpp_class_params/2` turns the head of one of a
+  header, `template <std::array<int, 2> A>`, back where the names are known. The type may name a parameter before it,
+  `template <class T, Bx<T> B>`: `cpp_bind_explicit_/4` carries the bindings so far. `not lowered yet:
+  concept_without_body('Bx')`, `kind_mismatch('A')` and `unknown type name 'T'`. `tm_r7.cpp`. (1.6.285)
+- A PACK IN A NON-DEDUCED CONTEXT TAKES WHAT ANOTHER PARAMETER GAVE IT ([temp.deduct.type]/5, [temp.deduct.call]/1):
+  `R f(R (*)(A...), std::type_identity_t<A>... a)` deduced nothing from the arguments and refused the call.
+  `cpp_deduce_args/5` leaves such a trailing pack alone where the pack is bound and the counts agree. `tm_r9.cpp`.
+  (1.6.285)
+- TWO OBJECTS OF CLASS TYPE GIVEN TO A TEMPLATE DIFFER WHERE THEIR VALUES DO ([temp.type]/2):
+  `cpp_targ_consts_differ/2` tells two compound literals, and two template parameter objects by their names, each its
+  value's. `get<"x">(r)` over a class of the bases `F<"x", int>` and `F<"yy", char>` found two bases, and no function.
+  `tm_r7.cpp`. (1.6.285)
+- A MEMBER TEMPLATE'S DEFINITION OUT OF ITS CLASS IS THE DECLARATION WITH THE SAME CONSTRAINT IN ITS HEAD
+  ([temp.over.link]/7): `cpp_member_hreq/2`, asked by `cpp_mdef_match/9` in the program's templates; `template <C U>
+  int g(U);` beside `template <class U> int g(U);` had the first's body, both. `tm_r10.cpp`. (1.6.285)
+- AN EXPLICIT OR A PARTIAL SPECIALIZATION THAT IS ONLY DECLARED IS NO INSTANCE OF THE PRIMARY TEMPLATE
+  ([temp.expl.spec]/8, [temp.spec.partial.general]/2): `cpp_spec_declared_only/3` keeps its line,
+  '$cpp_spec_decl'(Class, full(Line) | partial(Line)). A full one is an incomplete class, `cpp_spec_undefined/1`, with
+  `forward declaration of 'A<0>'` (`dr_spec_decl/2`); a partial one is `implicit instantiation of undefined template`.
+  `template <> struct A<0>;` under `template <int N> struct A { A<N - 1> m; };` was made of the primary, without end.
+  The type of a member at fault is written as the template has it, nothing folded, `'A<1 - 1>'` (`cpp_unfolded/3`).
+  `tm_w1.cpp`, `tm_r11.cpp`. (1.6.285)
+- AN EXPLICIT SPECIALIZATION'S DATA MEMBERS ARE HELD TO THEIR INITIALIZERS WHERE IT IS DEFINED, whether anything uses
+  it or not ([temp.expl.spec]/5): `cpp_item_fault/4` asks them as a class's, `cpp_dflt_instance/1` counts it as no
+  instance, and its implicit constructor says none of them again (`cpp_dctor_said/1`). `template <> struct A<0> { int
+  *p = 1.5; };` was taken until an object was made, and then had an instance's notes. `tm_w2.cpp`. (1.6.285)
+- A TEMPLATE THAT NAMES ITSELF WITHOUT END IS CLANG'S FATAL ERROR AT 1024 OPEN INSTANCES ([implimits], [temp.inst]/16;
+  Sema::InstantiatingTemplate): `recursive template instantiation exceeded maximum depth of 1024`, the first five and
+  the last five of what is open, and `use -ftemplate-depth=N to increase recursive template instantiation depth`. The
+  open instances are the classes of '$cpp_ci' and the functions, members, constructors and variables of '$cpp_making'
+  (`cpp_open_insts/2`); a class's making asks the depth in `cpp_deeper/1`, each other's in `cpp_fn_deep/2`. The
+  refusal was one that a candidate's check swallows, so each open instance tried its other roads down again, and the
+  build had no end: once the depth is met, `cpp_depth_fatal/1` marks the templates of the innermost instances
+  ('$cpp_deep'/1), each ask of one throws at once, and after a class's no base is asked ('$cpp_deep_stop').
+  `cpp_deep_fix/0` makes the words while the run's facts are there. Clang stops at a class's, at a constexpr
+  function's and at one's whose result is deduced, and says the others after the file's other errors, as it makes
+  those functions at the unit's end: `cpp_deep_err/2` and `cpp_rc_deep_end/2`. `-ftemplate-depth=N` sets the number.
+  The seven forms that had no end take 3 to 6 s. `tm_deep1.cpp` to `tm_deep8.cpp`. (1.6.285)
+- A BACKTRACE OF MORE THAN TEN CONTEXTS IS ITS FIRST FIVE AND ITS LAST FIVE (Sema::PrintInstantiationStack), with
+  `(skipping N contexts in backtrace; use -ftemplate-backtrace-limit=0 to see all)` between them at the place of the
+  first that is left out: `dr_bt_say/1` over the lists that `dr_ci_items/3` and `dr_inst_items/3` make, and
+  `dr_bt_notes/2` over a refusal's own notes. A function's chain ended after eight, and a class's had every one.
+  `tm_w3.cpp`. (1.6.285)
+- A VARIABLE TEMPLATE'S INSTANCE IS A CONTEXT OF WHAT ITS INITIALIZER ASKS (Sema::InstantiateVariableDefinition):
+  `cpp_vt_making/6` opens it, so an error of the initializer stands at the template's line with `in instantiation of
+  variable template specialization 'v<S>' requested here` and what asked that; '$cpp_vt_inst'/4 keeps the instance for
+  the words (`ir_inst_text/2`). The error had the asking line, or no note. `tm_w4.cpp`, `tm_w14.cpp`. (1.6.285)
+- A CLASS IS NOT SOUGHT IN A CLASS THAT IT ENCLOSES: `cpp_with_bases/3` puts the bases of a class to come in scope for
+  the class around it too, and `cpp_bases_ctx/2` leaves out one that encloses such a base. `template <class F> struct
+  I : B { R call(A a) override; };` of a class that declares B, made in that class's constructor, had the class over
+  its own member class, and the search of a name in the two went round without end: a type-erased function object over
+  any class was a time-out. `tm_r11.cpp`. (1.6.285)
+- AN INSTANCE THAT WAITS FOR ITS ARGUMENT'S CLASS IS NO UNDEFINED ONE (`cpp_undef_inst/1`, '$cpp_deferred'/4): `struct
+  X : B<X>` with a member of an instance over X was `implicit instantiation of undefined template`. `tm_r8.cpp`.
+  (1.6.285)
+- A TYPE WITH NO MEMBERS BEFORE `::` IS CLANG'S `type 'int' cannot be used prior to '::' because it has no members`
+  ([basic.lookup.qual.general]/1), at the template's line with its instance's notes: `cpp_no_prior/1`, for a call, a
+  value and a type; the call looked the name up as a free function's. `tm_w5.cpp`, `tm_w12.cpp`. (1.6.285)
+- AN UNDECLARED NAME BEFORE `<...>(` IS A TEMPLATE'S IN A HEAD'S DEFAULT ARGUMENT TOO (C++20's [temp.names]/2):
+  `template <int N, int M = f<N>()> struct B;` was a syntax error, since the head stands before the template's body
+  ('$ccl_tpdflt', `ccl_targs_adl//1`). `tm_r11.cpp`. (1.6.285)
 
 ## Concepts and constraints
 
@@ -16786,6 +16901,25 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   trace `friend_req_unmet`. Why: transform_view's iterator `friend auto operator<=>(...) requires random_access_range<
   _Base> && three_way_comparable<iterator_t<_Base>>` deduced its `auto` over a `__wrap_iter`, which has no `<=>`.
   `friendreq.cpp`. (0.113)
+- A CONCEPT NAMED THROUGH A SCOPE IN A COMPOUND REQUIREMENT IS ASKED ([expr.prim.req.compound]/1): `{ c + c } ->
+  std::integral;` was false for each type, with no word (`cpp_concept_of/2`, `cpp_unsat_with/3`). Clang's notes go on
+  into the library's concept, `arithmetic.h:28: note: because 'is_integral_v<double>' evaluated to false`:
+  `dr_lib_concept/5` finds the header that defines it, and a concept of several arguments keeps its written scope,
+  `'std::same_as<int, long>'` (`cpp_unsat_scope/3`). `tm_r8.cpp`, `tm_w8.cpp`. (1.6.285)
+- A CONCEPT THAT ITS OWN DEFINITION NAMES IS CLANG'S `a concept definition cannot refer to itself` ([temp.concept]/4),
+  with `declared here`: `cpp_self_concept/4`, asked by `cpp_item_fault/4`; it holds for the words after it. It was
+  evaluated without end. `tm_w9.cpp`. (1.6.285)
+- A VALUE OF TYPE void WHERE AN OPERATOR, A CALL OR A CONVERSION TAKES ONE MAKES THE REQUIREMENT FALSE
+  ([basic.fundamental]/11): `cpp_value_gone/1`; `requires(T t) { t.a() != t.b(); }` over `void b()` held.
+  `tm_r10.cpp`. (1.6.285)
+- A TRAILING CLAUSE'S REQUIREMENT HIDES THE FUNCTION'S PARAMETERS BY ITS OWN, AND A PACK'S NAME STANDS FOR ITS PATTERN
+  ([expr.prim.req.general]/4, [temp.variadic]): `cpp_lreq_subst/3` puts an object of each parameter's type for its
+  name; `template <class T, class... A> requires requires(A... a) { T(a...); } int g(A... a)` was `not lowered yet:
+  pack_unexpanded('A')`. `tm_r10.cpp`. (1.6.285)
+- A DEPENDENT TEMPLATE'S NAME IN A TYPE REQUIREMENT HAS ITS NOTE: `because 'typename T::template X<N - 1>' would be
+  invalid: no member named 'X' in 'S'`, `'X' following the 'template' keyword does not refer to a template`, or the
+  type that has no members (`cpp_unsat_path/2`, `cpp_unsat_type_msg/2`); there was none, and an argument was written
+  folded. `tm_w8.cpp`. (1.6.285)
 
 ## Overload resolution
 
@@ -19201,6 +19335,14 @@ is in `test/cpp/run/`.
 - A POINTER TO MEMBER IN ARITHMETIC, IN A STEP AND IN AN ORDERED COMPARISON IS AN ERROR ([expr.add]/1, [expr.rel]/2,
   [expr.pre.incr]/1): `cpp_memptr_operands/3`, `cpp_bool_step/2` and `cpp_null_unary/1`. Each was taken with no word.
   `cls_w25.cpp`. (1.6.284)
+- THE CANDIDATES' NOTES STAND IN THE ORDER OF CLANG'S SORT, whose comparison is no order where a candidate is a static
+  member (OverloadCandidateSet::CompleteCandidates, CompareConversions): `cpp_note_sorted/2` sorts as that sort does,
+  by insertion, and `cpp_note_less/2` compares the first bad conversion's rank, the object's first and a static
+  member's of no rank (`cpp_note_ranks/3`, `cpp_cand_static/2`). A const object's misfit is said before an argument's
+  (`cpp_cand_obj_bad/4`). `tm_w7.cpp`, `tm_w13.cpp`. (1.6.285)
+- A BRACED LIST MAKES THE ARRAY THAT A REFERENCE PARAMETER BINDS, OF A CLASS OF DATA ALONE TOO ([dcl.init.list]/3,
+  [over.ics.list]): `S<Q, 2> p({{1, true}, {2, false}});` over `const T (&a)[N]` reached the lowering as a list
+  (`cpp_copies_`). `tm_r6.cpp`. (1.6.285)
 
 ## Lambdas
 
@@ -19896,6 +20038,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - A LAMBDA'S RETURN OF A CONDITIONAL OF TWO ARITHMETIC TYPES IS OF THEIR COMMON TYPE (1.6.258; [expr.cond]/7; `cpp_cond_mixed/2`):
   `[=] { return i ? s : c; }` of a short and a char captured by copy was refused, `return type 'short' must match previous return
   type 'int'`, a valid program: the constness of a captured member had been read off the first arm. mm_la5.cpp. (1.6.258)
+- THE CAPTURED `this` IS THE CLASS'S POINTER IN THE WORDS OF A REFERENCE'S BINDING (`cpp_ref_init_words/3`,
+  '$cpp_lam_this'): `[this]() -> A & { return *this; }` was judged against the closure's type, and refused. A
+  closure's type in an instance's note is written as clang writes it, `(lambda at f.cpp:1:10)` (`ir_inst_arg/2`).
+  `tm_r8.cpp`, `tm_w10.cpp`, `tm_deep4.cpp`. (1.6.285)
 
 ## Constant evaluation
 
@@ -21090,6 +21236,19 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   overloads by such types took the first; the class is what its name means, a typedef's too. AND A CONSTEXPR RECORD'S
   REFERENCE MEMBER IS THE OBJECT THAT ITS ITEM NAMES (`ccl_nc_through/3`): `constexpr int k = r.r;` over an `int gi` that is
   not const is refused with that reason. mm_dc1.cpp, mm_dc2.cpp. (1.6.253)
+- A POINTER TO A DATA MEMBER IS mp(Offset, Type) IN THE EVALUATOR ([conv.mem]/1), so the first member's, at 0, is no
+  null one: `constexpr auto g = mk(&U::n);` over a constructor that keeps it was the null pointer, and `x.*g` no
+  constant. `tm_r6.cpp`. (1.6.285)
+- A CONSTEVAL CALL IS A CONSTANT OF ITS FUNCTION'S OWN RESULT TYPE ([expr.const]/13): `cpp_immediate_typed/3` and
+  `cpp_immediate_value/2` give a class's value, a floating one, an address and a pointer to member, and a scalar its
+  type, `unsigned char` or `long`; each was an int or was called at run time. `tm_r6.cpp`. (1.6.285)
+- A CLASS WITH A DEFAULTED CONSTRUCTOR IS LITERAL, AND A VARIABLE TEMPLATE TAKES A MEMBER'S CONSTEXPR CALL
+  ([basic.types.general]/10, [temp.pre]): `constexpr CL() = default;` beside a copy constructor of its own was no
+  literal type's, and `template <class T> constexpr int v = T{}.size();` no constant (`cpp_nonliteral`,
+  `cpp_vt_value/6`). `tm_r6.cpp`, `tm_r8.cpp`. (1.6.285)
+- THE CHECK OF A TEMPLATE'S DEFINITION SAYS NO `no return statement` WHERE THE TEXT HAS ONE THAT DEPENDS
+  (`cpp_tdef_returns/1`): `template <class... A> consteval int nf() { return sizeof...(A); }` was refused, since the
+  walk leaves the dependent statement out. `tm_r10.cpp`. (1.6.285)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
@@ -23064,6 +23223,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   own E, whose parameters no binding gives, is not settled and makes nothing (`cpp_nx_open/2' in `cpp_nx_cond_value/4'):
   `std::invoke(std::ranges::less{}, a, b)' made `std::forward<_Tp>' with `_Tp' bound to nothing, and 13 programs over
   the ranges were refused in 1.6.218 to 1.6.220. mm_rangesless.cpp, mm_nxmember.cpp. (1.6.221)
+- A COROUTINE'S PARAMETER OF CLASS TYPE BY VALUE IS COPIED INTO THE COROUTINE STATE ([dcl.fct.def.coroutine]/13):
+  moved from the parameter once the state is there and before the promise is made, and destroyed after it. The
+  skeleton begins with `coro_params(Line, Copies)`: `cpp_coro_copies/5` makes each copy's declaration, and
+  `cpp_coro_body/3` gives the walked body the copies' names. The body read the caller's temporary, which the end of
+  the full expression had destroyed. `tm_r12.cpp`. (1.6.285)
 
 ## libc++: how the library is compiled
 
@@ -35013,6 +35177,11 @@ in the first topic (The ccllib gate).
 - ONE WALK OF A FUNCTION'S BODY GIVES WHAT THE RULE OF A POINTER TO A STRUCT ASKS OF EACH NAME (`ck_ix_make/1': its
   declarations, its count, what is written into it): each declared name had walks of its own, and 1,500 locals took over
   a minute since 1.6.217. test/grow.sh's forms names and ptrs. (1.6.222)
+- A CLASS THAT IS EMPTY IS KNOWN ONCE, AND A REFUSED INSTANCE'S NAME IS WRITTEN ONCE: `cpp_empty_class/1` keeps its
+  answer ('$cpp_emptyc'/2, cleared by `cpp_class_put`), since a chain of a hundred bases asked it ten million times,
+  7.9 s to 1.7 s; and `ck_cpp_class_text/2` keeps the text of an instance whose body was refused ('$ck_fault_text'/2),
+  whose arguments were each written twice, so that a nest of 20 names took a million steps. The nest of class
+  instances may be 1024 deep, clang's own number, where it was 120. (1.6.285)
 
 ## Findings about the neighbours and the instruments
 - `volatile` IS A PREFIX OPERATOR OF COCOLOG (found at 1.6.196), as `dynamic`, `discontiguous`, `initialization` and

@@ -134,9 +134,14 @@ cpp_nested_template_put(C, L, TPs, K, N0, Bs, NMs) :-
 %% ... A MEMBER VARIABLE TEMPLATE, `template <int N> static constexpr int twice = N * 2;' ([temp.pre]/1; 1.6.196), is a variable template under the
 %% class's name, `C.twice', whose instances are made in the class's scope (cpp_vt_in_class/2): `P::twice<4>', `twice<4>' in a member, `p.twice<4>'
 %% were a type_error or no constant
-cpp_nested_vt_put(C, L, TPs, N0, MT, I) :- ( N0 = tmpl(N, Pat) -> true ; N = N0 ), atom(N), atomic_list_concat([C, '.', N], MN), ( '$cpp_nested_tmpl'(C, N, MN) -> true ; assertz('$cpp_nested_tmpl'(C, N, MN)) ),
+cpp_nested_vt_put(C, _, _, N0, _, _) :- atom(N0), cpp_vt_espec(C, N0, TPs, none, MT1, I, L), cpp_vt_out_static(MT1, MT), !, cpp_nested_vt_put_(C, L, TPs, N0, MT, I), cpp_vt_especs(C, N0).
+cpp_nested_vt_put(C, L, TPs, N0, MT, I) :- cpp_nested_vt_put_(C, L, TPs, N0, MT, I), ( atom(N0) -> cpp_vt_especs(C, N0) ; true ).
+cpp_nested_vt_put_(C, L, TPs, N0, MT, I) :- ( N0 = tmpl(N, Pat) -> true ; N = N0 ), atom(N), atomic_list_concat([C, '.', N], MN), ( '$cpp_nested_tmpl'(C, N, MN) -> true ; assertz('$cpp_nested_tmpl'(C, N, MN)) ),
     cpp_storage_off(MT, T), ( cpp_static_type(MT, _), cpp_vt_const(T) -> TB = base([constexpr, const], [int]) ; TB = T ),
     ( N0 == N -> cpp_template_put(MN, TPs, declaration(L, static, TB, [var(MN, T, I)])) ; cpp_spec_put(MN, TPs, Pat, declaration(L, static, TB, [var(tmpl(MN, Pat), T, I)])) ).   % ... and its specializations written in the class
+%% ... an instance's own definitions of the template, out of the class (1.6.285, cpp_vt_outs/2)
+cpp_vt_especs(C, N) :- findall(s(TPs, Pat, T, I, L), ( cpp_vt_espec(C, N, TPs, Pat, T, I, L), Pat \== none ), Ss), atomic_list_concat([C, '.', N], MN), forall(member(s(TPs1, Pat1, T1, I1, L1), Ss), cpp_spec_put(MN, TPs1, Pat1, declaration(L1, none, T1, [var(tmpl(MN, Pat1), T1, I1)]))).
+cpp_vt_espec(C, N, TPs, Pat, T, I, L) :- catch('$cpp_vt_es'(P, N, TPs, Pat, T, I, L), _, fail), catch('$cpp_inst'(C, inst(TN, As)), _, fail), last(P, tmpl(PN, PAs)), atomic_list_concat(Ss, '.', TN), last(Ss, PN), length(As, K), length(PAs, K1), K1 =< K, append(Fr, [X], P), ( Fr == [] -> Ty = base([], [typedef(X)]) ; Ty = base([], [typedef(scoped(Fr, X))]) ), catch(cpp_type(Ty, T1), _, fail), T1 = base(_, [typedef(C1)]), C1 == C.
 cpp_nested_template(N, MN) :- nb_getval('$cpp_class_ctx', C), atom(C), C \== none, cpp_nested_template_of(C, N, MN).
 cpp_nested_template_of(C, N, MN) :- '$cpp_nested_tmpl'(C, N, MN), !.
 cpp_nested_template_of(C, N, MN) :- cpp_enclosing(C, EC), !, cpp_nested_template_of(EC, N, MN).
@@ -523,7 +528,10 @@ cpp_extra_bases_([base(Q, B0)|Bs], K, [N|Ns], Slots, LVBs) :- cpp_base_name(B0, 
     (   cpp_empty_class(N) -> Slots = Slots1, ( Q = virtual(_) -> LVBs = [N-none|LVBs1] ; LVBs = LVBs1 )   % EMPTY: no sub-object, C++'s empty base optimization (0.71) -- a virtual one still a virtual base, at the object's own address (0.172)
     ;   atomic_list_concat(['$base$', K], Slot), Slots = [N-Slot|Slots1], ( Q = virtual(_) -> LVBs = [N-Slot|LVBs1] ; LVBs = LVBs1 ) ),   % a later VIRTUAL base's slot is reached through the table (0.172; cpp_lvb_holders)
     K1 is K + 1, cpp_extra_bases_(Bs, K1, Ns, Slots1, LVBs1).
-cpp_empty_class(N) :- cpp_class_l(N, cls(B, Data, _, _, Slots)), Slots == [], ( B == none -> true ; cpp_empty_class(B) ), cpp_empty_data(Data),
+%% ... KEPT ONCE KNOWN (1.6.285), a class being registered aside: a chain of a hundred bases asked it ten million times, a class's base at each step of each walk
+cpp_empty_class(N) :- atom(N), '$cpp_emptyc'(N, R), !, R == yes.
+cpp_empty_class(N) :- atom(N), ( cpp_empty_class_(N) -> R = yes ; R = no ), ( '$cpp_clsl'(N, _), \+ ( nb_current('$cpp_reg_open', Os), memberchk(N, Os) ) -> assertz('$cpp_emptyc'(N, R)) ; true ), !, R == yes.
+cpp_empty_class_(N) :- cpp_class_l(N, cls(B, Data, _, _, Slots)), Slots == [], ( B == none -> true ; cpp_empty_class(B) ), cpp_empty_data(Data),
     \+ ( catch('$cpp_base_slot'(N, B2, _), _, fail), B2 \== N, \+ cpp_empty_class(B2) ).   % ... NOR HAS IT A LATER BASE WITH BYTES (1.6.214): `struct Im : L0, L1 { };' over an empty L0 was an empty base, and `struct Tu : Im { int z; };' laid z over L1's member, with no word
 %% ... ITS DATA MEMBERS, IF ANY, ARE EMPTY DATA MEMBERS (0.198), `[[no_unique_address]]' members of empty class type, as the layout has
 %% them (ccl_no_data_members/1): `struct S : H { int x; }' over `struct H { [[no_unique_address]] E e; }' is four bytes, H an empty
@@ -538,6 +546,7 @@ cpp_base_scope(C, B) :- '$cpp_extra'(C, Bs), member(B, Bs).
 cpp_base_scope(C, B) :- nb_current('$cpp_reg_base', [R|Rs]), member(C-B, [R|Rs]), B \== none.   % ... of the class whose members are split, which has no record yet (1.6.196; cpp_register_class_/5): `struct B : A { int b[n]; };' over A's `static const int n = 5;' gave the array no element, with no word
 cpp_base_scope(C, B) :- '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B).   % a primary virtual base moved first after the bases written after it, which may hide its names; one no base wrote, found through them (0.176)
 %% a base named by a template-id is its instance
+cpp_base_name(_, _) :- nb_current('$cpp_deep_stop', yes), cpp_deep_throw.   % (after a class template that names itself without end, 1.6.285)
 cpp_base_name(B, B) :- atom(B), cpp_class_l(B, _), !.                 % a class's own name
 %% ... and an ALIAS of an instance names the INSTANCE, as a parameter's type has since 0.58: libc++ derives its
 %% traits from `true_type', which is `integral_constant<bool, true>', and the atom was taken for a class's name
@@ -838,7 +847,7 @@ cpp_member_body(template(_, _, M), B) :- cpp_member_body(M, B).
 %% FIRST (cpp_vbase_dtor_slots/3, gone), and a destructor virtual by a later base was no slot at all, so a delete through the class
 %% ran no derived destructor.
 cpp_slots(Base, Other, Ms, C, Slots) :-
-    ( Base == none -> S0 = [] ; cpp_class_l(Base, cls(_, _, _, _, S0)) -> true ; nb_setval('$cpp_rc_badbase', b(Base)), ( cpp_undef_inst(Base) -> cpp_inc_refuse(base, undef(Base)) ; nb_getval('$cpp_in_lib', no), atom(Base), cpp_names_nothing(Base) -> cpp_refuse_stmt(fault(['expected class name'])) ; cpp_refuse_stmt(base_not_registered(Base, C)) ) ),   % never a silent failure: a half-registered class corrupts every later lookup
+    ( Base == none -> S0 = [] ; cpp_class_l(Base, cls(_, _, _, _, S0)) -> true ; nb_setval('$cpp_rc_badbase', b(Base)), ( cpp_undef_inst(Base) -> cpp_inc_refuse(base, undef(Base)) ; cpp_spec_undefined(Base) -> dr_class_spelled(Base, BW), cpp_refuse_stmt(incomplete_base(BW)) ; nb_getval('$cpp_in_lib', no), atom(Base), cpp_names_nothing(Base) -> cpp_refuse_stmt(fault(['expected class name'])) ; cpp_refuse_stmt(base_not_registered(Base, C)) ) ),   % never a silent failure: a half-registered class corrupts every later lookup
     ( '$cpp_extra'(C, Es) -> true ; Es = [] ), findall(H, '$cpp_vb_holder'(C, H), Hs), append([[Base, Other], Es, Hs], Bs0), findall(X, ( member(X, Bs0), X \== none ), Bs),
     cpp_own_slots(Ms, Bs, C-Base, S0, S1), cpp_implicit_dtor_slots(Ms, Bs, S1, Slots).
 cpp_own_slots([], _, _, S, S).

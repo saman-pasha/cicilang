@@ -119,7 +119,7 @@ cpp_unsat(E0, bin('&&', A, B), At, I, F, Ns) :- compound(E0), functor(E0, fold, 
 cpp_unsat(E0, bin(Op, A, B), At, I, F, Ns) :- memberchk(Op, ['&&', '||']), !, ( E0 = bin(Op, A0, B0) -> cpp_unsat_keys(A0, Ks), length(Ks, K), I1 is I + K ; A0 = E0, B0 = E0, I1 = I ),
     ( Op == '||' -> cpp_unsat(A0, A, At, I, F, N1), cpp_unsat(B0, B, At, I1, and, N2), append(N1, N2, Ns) ; cpp_unsat_holds(A) -> cpp_unsat(B0, B, At, I1, F, Ns) ; cpp_unsat(A0, A, At, I, F, Ns) ).
 cpp_unsat(_, E, At, I, F, Ns) :- cpp_unsat_id(E, C, As), !, cpp_unsat_place(At, I, P), cpp_types(As, As1), Ns = [n(P, [F|Ps])|Ns1],
-    findall(S, ( member(A, As1), dr_ci_arg(A, S) ), Ss), ( Ss = [S1] -> Ps = [' ''', S1, ''' does not satisfy ''', C, ''''] ; atomic_list_concat(Ss, ', ', S2), Ps = [' ''', C, '<', S2, '>'' evaluated to false'] ),
+    findall(S, ( member(A, As1), dr_ci_arg(A, S) ), Ss), ( Ss = [S1] -> Ps = [' ''', S1, ''' does not satisfy ''', C, ''''] ; atomic_list_concat(Ss, ', ', S2), cpp_unsat_scope(E, C, CS), Ps = [' ''', CS, '<', S2, '>'' evaluated to false'] ),
     once('$cpp_concept'(C, concept(TPs, X))), cpp_bind_targs(TPs, As1, B), cpp_subst(X, B, X1), cpp_unsat_keys(X, Ks), cpp_with_req_ctx(none, cpp_isolated(cpp_unsat(X, X1, at(concept(C), Ks), 0, because, Ns1))).
 cpp_unsat(E0, requires_expr(Ps0, Rs), At, I, F, Ns) :- !, ( E0 = requires_expr(_, Rs0) -> true ; Rs0 = Rs ), cpp_unsat_place(At, I, P), cpp_plain_params(Ps0, Ps), cpp_in_frame(( ccl_declare_params(Ps), cpp_unsat_reqs(Rs0, Rs, P, F, Ns) )).
 cpp_unsat(_, E, At, I, F, [n(P, [F|Ps])]) :- cpp_unsat_place(At, I, P),
@@ -127,6 +127,9 @@ cpp_unsat(_, E, At, I, F, [n(P, [F|Ps])]) :- cpp_unsat_place(At, I, P),
     ;   dr_as_text(E, 0, T), ( E = bin(Op, A, B), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), cpp_unsat_int(A, X), cpp_unsat_int(B, Y) -> Ps = [' ''', T, ''' (', X, ' ', Op, ' ', Y, ') evaluated to false'] ; Ps = [' ''', T, ''' evaluated to false'] ) ).
 cpp_unsat_id(scoped(_, X), C, As) :- !, cpp_unsat_id(X, C, As).
 cpp_unsat_id(tmpl(C, As), C, As) :- cpp_concept_known(C).
+%% ... the concept of several arguments by the name that is written, `std::same_as<int, long>' (1.6.285)
+cpp_unsat_scope(scoped(P, _), C, S) :- is_list(P), \+ ( member(X, P), \+ atom(X) ), !, ( P = [global|P1] -> append(P1, [C], Q), atomic_list_concat(Q, '::', S0), atom_concat('::', S0, S) ; append(P, [C], Q), atomic_list_concat(Q, '::', S) ).
+cpp_unsat_scope(_, C, C).
 cpp_unsat_int(E, X) :- ( once(ccl_const_eval(E, X)) -> true ; catch(( cpp_expr(none, E, E1), cpp_with_ce(cpp_const_value(E1, X)) ), _, fail) ), integer(X).
 cpp_unsat_reqs([R0|Rs0], [R|Rs], P, F, Ns) :- ( catch(cpp_requirement_holds(R), error(not_lowered(_), _), fail) -> cpp_unsat_reqs(Rs0, Rs, P, F, Ns) ; ( R = at(L, R1) -> R0 = at(_, R2), P1 = line(L) ; R1 = R, R2 = R0, P1 = P ), cpp_unsat_req(R2, R1, P1, F, Ns) ).
 cpp_unsat_req(type(T0), type(T), P, F, [n(P, [F, ' ''typename ', S, ''' would be invalid: ', M])]) :- cpp_unsat_type_text(T0, S), cpp_unsat_type_msg(T, M).
@@ -137,13 +140,16 @@ cpp_unsat_req(compound(E0, C0), compound(E, C), P, F, Ns) :-
     ;   C = nothrow(C1) -> ( cpp_unsat_holds(noexcept_expr(E)) -> C0 = nothrow(C2), cpp_unsat_req(compound(E0, C2), compound(E, C1), P, F, Ns) ; dr_as_text(E, 0, S), Ns = [n(P, [F, ' ''', S, ''' may throw an exception'])] )
     ;   cpp_req_ctx(X), cpp_unevaluated(cpp_expr(X, E, E1)), cpp_decltype_paren_src(E, E1, T), cpp_unsat_with(C, T, C3), cpp_unsat(C3, C3, at(P, []), 0, F, Ns) ).
 cpp_unsat_with(scoped(_, X), T, E) :- !, cpp_unsat_with(X, T, E).
+cpp_unsat_with(C, T, tmpl(C, [T])) :- atom(C), !.   % `-> std::integral' (1.6.285)
 cpp_unsat_with(id(C), T, tmpl(C, [T])).
 cpp_unsat_with(tmpl(C, As), T, tmpl(C, [T|As])).
 cpp_unsat_type_text(base(_, [typedef(X)]), S) :- cpp_unsat_path(X, S), !.
 cpp_unsat_type_text(T, S) :- ir_type_aka(T, S).
 cpp_unsat_path(N, N) :- atom(N), !.
-cpp_unsat_path(scoped(P, N), S) :- !, findall(Q, ( member(Y, P), cpp_unsat_path(Y, Q) ), Qs), length(P, K), length(Qs, K), cpp_unsat_path(N, S1), append(Qs, [S1], Xs), atomic_list_concat(Xs, '::', S).
-cpp_unsat_path(tmpl(N, As), S) :- findall(Q, ( member(A, As), ( catch(cpp_unsat_type_text(A, Q), _, fail) -> true ; dr_as_text(A, 0, Q) ) ), Qs), length(As, K), length(Qs, K), atomic_list_concat(Qs, ', ', S1), cpp_unsat_path(N, S0), atomic_list_concat([S0, '<', S1, '>'], S).
+cpp_unsat_path(scoped(P, N), S) :- !, findall(Q, ( member(Y, P), cpp_unsat_path(Y, Q) ), Qs), length(P, K), length(Qs, K), cpp_unsat_path(N, S2), ( N = tmpl(_, _), last(P, PL), atom(PL), \+ ccl_known_template(PL), \+ catch(cpp_class_l(PL, _), _, fail) -> atom_concat('template ', S2, S1) ; S1 = S2 ), append(Qs, [S1], Xs), atomic_list_concat(Xs, '::', S).
+cpp_unsat_path(tmpl(N, As), S) :- findall(Q, ( member(A, As), ( \+ cpp_is_type(A), catch(dr_as_text(A, 0, Q), _, fail) -> true ; catch(cpp_unsat_type_text(A, Q), _, fail) -> true ; dr_as_text(A, 0, Q) ) ), Qs), length(As, K), length(Qs, K), atomic_list_concat(Qs, ', ', S1), cpp_unsat_path(N, S0), atomic_list_concat([S0, '<', S1, '>'], S).
+cpp_unsat_type_msg(base(_, [typedef(scoped(P, tmpl(N, _)))]), M) :- is_list(P), last(P, X), atom(N), ( X = nonclass(T1) -> ir_type_aka(T1, S), atomic_list_concat(['type \'', S, '\' cannot be used prior to \'::\' because it has no members'], M) ; atom(X), ( catch(cpp_class_l(X, _), _, fail) -> true ; catch(ccl_tag(X, _), _, fail) ), \+ catch('$cpp_nested_tmpl'(X, N, _), _, fail),
+    ( ( catch(cpp_class_typedef(X, N, _), _, fail) -> true ; catch(cpp_has_member(X, N), _, fail) ) -> atomic_list_concat(['\'', N, '\' following the \'template\' keyword does not refer to a template'], M) ; dr_class_spelled(X, S), atomic_list_concat(['no member named \'', N, '\' in \'', S, '\''], M) ) ), !.   % `typename T::template X<1>' (1.6.285)
 cpp_unsat_type_msg(base(_, [typedef(scoped(P, N))]), M) :- is_list(P), last(P, X), atom(N), ( X = nonclass(T1) -> ir_type_aka(T1, S), atomic_list_concat(['type \'', S, '\' cannot be used prior to \'::\' because it has no members'], M) ; atom(X), dr_class_spelled(X, S), atomic_list_concat(['no type named \'', N, '\' in \'', S, '\''], M) ), !.
 cpp_unsat_type_msg(T, M) :- catch(( cpp_type(T, _), fail ), error(not_lowered(W), _), true), cpp_unsat_words(W, M).
 %% A REQUIREMENT OUTSIDE A TEMPLATE IS THE PROGRAM'S OWN CODE ([expr.prim.req.general]/5; 1.6.219): `bool b = requires(S s) { s.foo(); };' of no template is ill-formed, clang++'s
@@ -229,6 +235,7 @@ cpp_evaluated(G) :- ( nb_current('$cpp_uneval', U0) -> true ; U0 = no ), nb_setv
     ( catch(G, Err, ( nb_setval('$cpp_uneval', U0), throw(Err) )) -> nb_setval('$cpp_uneval', U0) ; nb_setval('$cpp_uneval', U0), fail ).
 cpp_concept_of(id(C), T) :- cpp_concept_holds(C, [T]).
 cpp_concept_of(tmpl(C, Args), T) :- cpp_concept_holds(C, [T|Args]).
+cpp_concept_of(scoped(_, C), T) :- atom(C), !, cpp_concept_holds(C, [T]).   % `-> std::integral' (1.6.285): it was false for each type, with no word
 cpp_concept_of(scoped(_, X), T) :- cpp_concept_of(X, T).   % a QUALIFIED type-constraint, `-> std::same_as<I>': the namespaces flatten (0.112)
 
 %% a constant condition: a constant expression, or a constraint

@@ -365,6 +365,7 @@ cpp_ita_ptype(PT, PT).
 cpp_ita_top_adjust(pack(_), _) :- !, fail.
 cpp_ita_top_adjust(base(Q, S), base(Q1, S)) :- is_list(Q), ( memberchk(const, Q) ; memberchk(volatile, Q) ), !, subtract(Q, [const, volatile], Q1).
 cpp_ita_top_adjust(ptr(Q, P), ptr(Q1, P)) :- is_list(Q), ( memberchk(const, Q) ; memberchk(volatile, Q) ), !, subtract(Q, [const, volatile], Q1).
+cpp_ita_top_adjust(memptr(C, Q, P), memptr(C, Q1, P)) :- is_list(Q), ( memberchk(const, Q) ; memberchk(volatile, Q) ), !, subtract(Q, [const, volatile], Q1).   % (1.6.285)
 cpp_ita_top_adjust(arr(_, E), ptr([], E)) :- !.
 cpp_ita_top_adjust(fn(R, Ps, V), ptr([], fn(R, Ps, V))) :- !.
 cpp_ita_top_adjust(T0, T) :- T0 = base(_, [typedef(N)]), atom(N), \+ cpp_ita_tparam(N, _), ccl_resolve_type(T0, T1), T1 \== T0, cpp_ita_top_adjust(T1, T).   % through a typedef: `typedef const int CI;', `typedef int A3[3];'
@@ -511,6 +512,7 @@ cpp_ita_type_(arr(NE, E), Subs0, Canon, Text, Subs) :-
     ;   nonvar(NE), ccl_const_eval(NE, K) -> true ; K = '' ),
     cpp_ita_type(E, Subs0, EC, ET, Subs1),
     atomic_list_concat(['A', K, '_', EC], Canon), atomic_list_concat(['A', K, '_', ET], Text0), cpp_ita_whole(Canon, Text0, Subs1, Text, Subs).
+cpp_ita_type_(memptr(C0, Q, T), Subs0, Canon, Text, Subs) :- is_list(Q), cpp_ita_cv(Q, CV), CV \== '', !, cpp_ita_type(memptr(C0, [], T), Subs0, C1, T1, Subs2), atom_concat(CV, C1, Canon), cpp_ita_wrap_cv(CV, Canon, T1, Subs2, Text, Subs).   % its own qualifiers (1.6.285): `void f(int U::*const &)' is `_Z1fRKM1Ui'
 cpp_ita_type_(memptr(C0, _, T), Subs0, Canon, Text, Subs) :- cpp_ita_memptr_class(C0, C),
     cpp_ita_type(base([], [typedef(C)]), Subs0, CC, CT, Subs1),
     (   ccl_resolve_type(T, fn(R, Ps, V))   % THE FUNCTION TYPE OF A POINTER TO MEMBER takes a place in the table and is never substituted (0.181), as clang's mangler has it: `_Z2k1PFiiEM1AFiiE', `_Z2k8M1AKFiiEM1BKFiiE' -- it was `M1AS_'

@@ -225,12 +225,14 @@ cpp_lambda_constraint(Caps, Ps, TPs0, TPs) :- TPs0 \== [], \+ nb_getval('$cpp_in
 cpp_lambda_constraint(_, _, TPs, TPs).
 cpp_lib_lambda_req(Caps, TPs, Qs, Qs1) :- TPs \== [], nb_getval('$cpp_in_lib', yes), findall(R, member(lreq(R), Caps), Rs), Rs \== [], !, cpp_conj_reqs(Rs, R), append(Qs, [requires(R)], Qs1).
 cpp_lib_lambda_req(_, _, Qs, Qs).
-cpp_lreq_subst(base(Q, [decltype(id(N))]), Ps, T) :- atom(N), ( memberchk(param(T0, N), Ps) ; memberchk(param(T0, N, _), Ps) ), !, ( Q == [] -> T = T0 ; ccl_add_quals(Q, T0, T) ).
-cpp_lreq_subst(id(N), Ps, E) :- atom(N), ( memberchk(param(T0, N), Ps) ; memberchk(param(T0, N, _), Ps) ), !, ccl_unref(T0, T), E = deref(cast(ptr([], T), int(0))).   % the name in an expression (1.6.214)
+cpp_lreq_subst(requires_expr(Qs, Rs), Ps, requires_expr(Qs1, Rs1)) :- !, cpp_lreq_subst(Qs, Ps, Qs1), findall(P, ( member(P, Ps), arg(2, P, N), \+ ( member(Q, Qs), compound(Q), arg(2, Q, N1), N1 == N ) ), Ps1), cpp_lreq_subst(Rs, Ps1, Rs1).   % ... whose own parameters hide the function's (1.6.285)
+cpp_lreq_subst(base(Q, [decltype(id(N))]), Ps, T) :- atom(N), cpp_lreq_param(N, Ps, T0), !, ( Q == [] -> T = T0 ; ccl_add_quals(Q, T0, T) ).
+cpp_lreq_subst(id(N), Ps, E) :- atom(N), cpp_lreq_param(N, Ps, T0), !, ccl_unref(T0, T), E = deref(cast(ptr([], T), int(0))).   % the name in an expression (1.6.214)
 cpp_lreq_subst(X, Ps, Y) :- compound(X), !, X =.. [F|As], cpp_lreq_subst_l(As, Ps, Bs), Y =.. [F|Bs].
 cpp_lreq_subst(X, _, X).
 cpp_lreq_subst_l([], _, []).
 cpp_lreq_subst_l([A|As], Ps, [B|Bs]) :- cpp_lreq_subst(A, Ps, B), cpp_lreq_subst_l(As, Ps, Bs).
+cpp_lreq_param(N, Ps, T) :- ( memberchk(param(T0, N), Ps) ; memberchk(param(T0, N, _), Ps) ), !, ( T0 = pack(T1) -> T = T1 ; T = T0 ).   % (a pack's pattern, 1.6.285: the expansion stands around the name)
 cpp_closure_invoker(Name, Invoker, Ret, Ps, Its) :-
     atom_concat(Name, '.op.call', Pfx), member(function(_, _, _, OpName, _, _, _), Its), atom(OpName), sub_atom(OpName, 0, _, _, Pfx), !,
     cpp_thunk_params(Ps, 1, IPs, Args),

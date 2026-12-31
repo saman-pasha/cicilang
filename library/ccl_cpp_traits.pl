@@ -422,11 +422,13 @@ cpp_pointer_to_base(base(QF, SF), base(QT, ST)) :- forall(member(Q, QF), memberc
     cpp_class_of_type(base([], SF), CF), cpp_class_of_type(base([], ST), CT), CF \== CT, cpp_derives(CF, CT), !.   % any base, as the traits have it (0.112)
 cpp_same_unqualified(base(_, S1), base(_, S2)) :- !, cpp_canon_specs(S1, C1), cpp_canon_specs(S2, C2), ( C1 == C2 -> true ; cpp_same_type(base([], S1), base([], S2)) ).
 cpp_same_unqualified(ptr(_, A), ptr(_, B)) :- !, cpp_same_type(A, B).
+cpp_same_unqualified(memptr(C1, _, A), memptr(C2, _, B)) :- !, cpp_same_type(memptr(C1, [], A), memptr(C2, [], B)).   % (1.6.285)
 cpp_same_unqualified(A, B) :- cpp_same_type(A, B).
 %% the pointee gains qualifiers and loses none: `char' to `const char', `int *' to `int *const' one level down
 cpp_quals_added(base(QF, S1), base(QT, S2)) :- !, forall(member(Q, QF), memberchk(Q, QT)),
     cpp_canon_specs(S1, C1), cpp_canon_specs(S2, C2), ( C1 == C2 -> true ; cpp_same_type(base([], S1), base([], S2)) ).   % the spellings differ, the types may not: a program's alias of a class and the class's resolved struct (0.138)
 cpp_quals_added(ptr(QF, A), ptr(QT, B)) :- !, forall(member(Q, QF), memberchk(Q, QT)), cpp_quals_added(A, B).
+cpp_quals_added(memptr(C1, QF, A), memptr(C2, QT, B)) :- !, \+ ( member(Q, [const, volatile]), memberchk(Q, QF), \+ memberchk(Q, QT) ), cpp_same_type(memptr(C1, [], A), memptr(C2, [], B)).   % (1.6.285)
 cpp_quals_added(arr(N1, A), arr(N2, B)) :- !, N1 == N2, cpp_quals_added(A, B).   % an array's element carries the array's qualifiers ([basic.type.qualifier]/3): `int (*)[]' converts to `const int (*)[]' -- libc++ 18's `__span_array_convertible', which `span<const int>(span<int>)' asks (0.117)
 cpp_quals_added(A, B) :- cpp_same_type(A, B).
 cpp_trivial_type(T) :- ccl_unref(T, T1), ( cpp_class_of_type(T1, C) -> cpp_trivial_class(C) ; true ).
@@ -470,6 +472,7 @@ cpp_trait_type(id(N), T) :- cpp_type(base([], [typedef(N)]), T1), !, cpp_const_t
 cpp_trait_type(T0, T) :- cpp_type(T0, T1), cpp_const_td_open(T1, T).
 %% the program's typedef of a const type is the const type (1.6.214): `std::bind(cf)' keeps an F, as `std::decay_t<CF>' is one
 cpp_const_td_open(base(Q, [typedef(N)]), T) :- atom(N), cpp_const_td(N), ccl_typedef_of(N, base(Q1, S1)), is_list(Q1), !, append(Q, Q1, Q2), sort(Q2, Q3), cpp_const_td_open(base(Q3, S1), T).
+cpp_const_td_open(base(Q, [typedef(N)]), T) :- atom(N), nb_getval('$cpp_in_lib', no), catch(ccl_typedef_of(N, T0), _, fail), ( T0 = ptr(Q1, X) -> T = ptr(Q3, X) ; T0 = memptr(C, Q1, X), T = memptr(C, Q3, X) ), is_list(Q1), ( memberchk(const, Q1) -> true ; memberchk(volatile, Q1) ), !, append(Q, Q1, Q2), sort(Q2, Q3).   % ... a pointer's own (1.6.285): `typedef int *const CP;'
 cpp_const_td_open(ref(Q, X), ref(Q, T)) :- !, cpp_const_td_open(X, T).
 cpp_const_td_open(rref(Q, X), rref(Q, T)) :- !, cpp_const_td_open(X, T).
 cpp_const_td_open(T, T).
@@ -481,7 +484,7 @@ cpp_trait_of('__is_reference', R, V) :- ( ( R = ref(_, _) ; R = rref(_, _) ) -> 
 cpp_trait_of('__is_lvalue_reference', R, V) :- ( R = ref(_, _) -> V = true ; V = false ).
 cpp_trait_of('__is_rvalue_reference', R, V) :- ( R = rref(_, _) -> V = true ; V = false ).
 cpp_trait_of('__is_const', R, V) :- ( cpp_strip_quals(R, Q, _), memberchk(const, Q) -> V = true ; V = false ).   % the top-level qualifiers: a pointer's own, an array's element's (0.167: `is_const<const char[4]>' was false, and `is_const<int *const>')
-cpp_trait_of('__is_volatile', R, V) :- ( ( R = base(Q, _) ; R = ptr(Q, _) ), memberchk(volatile, Q) -> V = true ; V = false ).   % libc++ 18's `__is_trivially_equality_comparable' road asks it (0.93); the top-level qualifiers, a pointer's own included
+cpp_trait_of('__is_volatile', R, V) :- ( ( R = base(Q, _) ; R = ptr(Q, _) ; R = memptr(_, Q, _) ), memberchk(volatile, Q) -> V = true ; V = false ).   % libc++ 18's `__is_trivially_equality_comparable' road asks it (0.93); the top-level qualifiers, a pointer's own included
 cpp_trait_of('__is_abstract', R, V) :- ( cpp_class_of_type(R, C), cpp_abstract_class(C) -> V = true ; V = false ).   % the one test (cpp_abstract_class)
 cpp_trait_of('__is_void', R, V) :- ( R = base(_, [void]) -> V = true ; V = false ).
 cpp_trait_of('__is_array', R, V) :- ( R = arr(_, _) -> V = true ; V = false ).
@@ -611,7 +614,7 @@ cpp_enum_type(R) :- ccl_resolve_type(R, base(_, S)), member(X, S), ( X = enum(_,
 %% and a function carry none. The three strippers took only a specifier list and FAILED on a pointer -- and libc++'s
 %% is_void is `_BoolConstant<__is_same(__remove_cv(_Tp), void)>', which every pointer_traits asks.
 cpp_builtin_type('__remove_cv', [A], T1) :- !, cpp_trait_type(A, T), ccl_resolve_type(T, R), cpp_strip_quals(R, _, T1).
-cpp_builtin_type('__remove_const', [A], T1) :- !, cpp_trait_type(A, T), ( T = base(Q, [typedef(N)]), atom(N) -> ccl_delete_one(Q, const, Q1), T1 = base(Q1, [typedef(N)]) ; ccl_resolve_type(T, R), cpp_strip_quals(R, Q, T0), ccl_delete_one(Q, const, Q1), cpp_with_quals(Q1, T0, T1) ).   % a NAMED type keeps its name (a class's, resolved, is its struct spec, which nothing compares well)
+cpp_builtin_type('__remove_const', [A], T1) :- !, cpp_trait_type(A, T), ( T = base(Q, [typedef(N)]), atom(N), \+ ( catch(ccl_resolve_type(base([], [typedef(N)]), RN), _, fail), cpp_strip_quals(RN, QN, _), memberchk(const, QN) ) -> ccl_delete_one(Q, const, Q1), T1 = base(Q1, [typedef(N)]) ; ccl_resolve_type(T, R), cpp_strip_quals(R, Q, T0), ccl_delete_one(Q, const, Q1), cpp_with_quals(Q1, T0, T1) ).   % a NAMED type keeps its name (a class's, resolved, is its struct spec, which nothing compares well)
 cpp_builtin_type('__remove_reference_t', [A], T1) :- !, cpp_trait_type(A, T), ccl_unref(T, T1).
 cpp_builtin_type('__remove_cvref', [A], T1) :- !, cpp_trait_type(A, T), ccl_unref(T, T0), ( T0 = base(_, [typedef(N)]), atom(N) -> T1 = base([], [typedef(N)]) ; ccl_resolve_type(T0, R), cpp_strip_quals(R, _, T1) ).
 cpp_builtin_type('__remove_extent', [A], T1) :- !, cpp_trait_type(A, T), ( ccl_resolve_type(T, arr(_, E)) -> T1 = E ; T1 = T ).   % an array's element, the array itself one dimension shorter ([meta.trans.arr]): shared_ptr's element_type is `__remove_extent_t<_Tp>'
@@ -636,10 +639,12 @@ cpp_builtin_type('__underlying_type', [A], U) :- !, cpp_trait_type(A, T), cpp_un
 cpp_builtin_type(N, _, _) :- cpp_refuse(0, trait_unknown(N)).
 cpp_strip_quals(base(Q, S), Q, base([], S)) :- !.
 cpp_strip_quals(ptr(Q, T), Q, ptr([], T)) :- !.
+cpp_strip_quals(memptr(C, Q, T), Q, memptr(C, [], T)) :- !.   % (1.6.285)
 cpp_strip_quals(arr(K, E0), Q, arr(K, E)) :- !, cpp_strip_quals(E0, Q, E).   % AN ARRAY'S cv-QUALIFIERS ARE ITS ELEMENT'S ([basic.type.qualifier]/3; 0.167): `remove_const_t<const char[4]>' is `char[4]', which libc++'s format takes as a string
 cpp_strip_quals(T, [], T).
 cpp_with_quals(Q, base(_, S), base(Q, S)) :- !.
 cpp_with_quals(Q, ptr(_, T), ptr(Q, T)) :- !.
+cpp_with_quals(Q, memptr(C, _, T), memptr(C, Q, T)) :- !.
 cpp_with_quals(Q, arr(K, E0), arr(K, E)) :- !, cpp_with_quals(Q, E0, E).
 cpp_with_quals(_, T, T).
 cpp_underlying_of(T, U) :- ccl_resolve_type(T, base(_, [enum(_, Ms)])), !,
@@ -659,5 +664,6 @@ cpp_sign_spec(signed, S, [signed|S]).
 cpp_is_type(T) :- ( T = base(_, _) ; T = ptr(_, _) ; T = ref(_, _) ; T = rref(_, _) ; T = arr(_, _) ; T = fn(_, _, _) ; T = memptr(_, _, _) ), !.
 cpp_merge_quals(Q, base(Q2, S), base(Q3, S)) :- !, append(Q, Q2, Q3).
 cpp_merge_quals(Q, ptr(Q2, P), ptr(Q3, P)) :- !, append(Q, Q2, Q3).        % `const T' with T a POINTER is a const pointer ([dcl.type.cv]: the qualifier applies to the type named), where the qualifiers were dropped -- `add_const<int *>::type' was `int *', and libc++ 18's is_copy_constructible asks `__add_lvalue_reference_t<typename add_const<_Tp>::type>' of every iterator (0.93)
+cpp_merge_quals(Q, memptr(C, Q2, P), memptr(C, Q3, P)) :- !, append(Q, Q2, Q3).   % (1.6.285)
 cpp_merge_quals(Q, arr(N, E0), arr(N, E)) :- !, cpp_merge_quals(Q, E0, E).  % ... and with T an array, its elements' ([basic.type.qualifier])
 cpp_merge_quals(_, A, A).                                                   % a reference takes no qualifier of its own ([dcl.ref]), a function none

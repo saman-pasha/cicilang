@@ -291,19 +291,24 @@ cpp_qual_defs([unit(Is)|Us], [unit(Js)|Vs]) :- !, findall(P, cpp_qd_nspath(Is, [
 cpp_qual_defs([U|Us], [U|Vs]) :- cpp_qual_defs(Us, Vs).
 %% A MEMBER VARIABLE TEMPLATE DEFINED OUT OF ITS CLASS (1.6.282; [temp.mem]/1, [temp.expl.spec]/2), `struct B { template <class T> static T tv; };' then `template <class T> T B::tv = T(3);' and `template <> long B::tv<long> = 9;', is defined
 %% where its class declares it, its parameters by the class's names: the class's declaration alone had no value, and a use ended the build with a `type_error'
-cpp_vt_outs(Us, Vs) :- findall(D, ( member(unit(Is), Us), cpp_vt_out(Is, [], D) ), Ds), ( Ds == [] -> Vs = Us ; cpp_vt_out_units(Us, Ds, Vs) ).
+%% ... of a member class template too, `template <class T> template <class U> template <class V> int O<T>::M<U>::v = 1;', its heads in their order (1.6.285), and an instance's own, `template <> template <>
+%% int O<int>::v<char> = 9;' and `template <> template <class V> int O<char>::v = 5;', which no declaration of the class's text is: '$cpp_vt_es'(Path, Name, Parameters, Pattern, Type, Init, Line), taken where that
+%% instance has its member templates (cpp_vt_especs/3). The first had no definition at the link, and the second and third were passed over, a wrong value with no word
+cpp_vt_outs(Us, Vs) :- cpp_reset('$cpp_vt_es'/7), findall(D, ( member(unit(Is), Us), cpp_vt_out(Is, [], D) ), Ds0), partition(cpp_vt_es, Ds0, Es, Ds), forall(member(es(P, N, TPs, Pat, T, I, L), Es), assertz('$cpp_vt_es'(P, N, TPs, Pat, T, I, L))), ( Ds == [] -> Vs = Us ; cpp_vt_out_units(Us, Ds, Vs) ).
+cpp_vt_es(es(_, _, _, _, _, _, _)).
 cpp_vt_out_units([], _, []).
 cpp_vt_out_units([U|Us], Ds, [V|Vs]) :- ( U = unit(Is) -> cpp_vt_out_items(Is, [], Ds, Js), V = unit(Js) ; V = U ), cpp_vt_out_units(Us, Ds, Vs).
 cpp_vt_out(Is, P0, D) :- member(I, Is), nonvar(I),
     (   I = namespace(_, N0, Js), is_list(Js), cpp_qd_seg(N0, N) -> cpp_vt_seg(N, N1), append(P0, [N1], P1), cpp_vt_out(Js, P1, D)
-    ;   I = template(L, TPs0, X), nonvar(X), ( X = template(_, TPs, Y) -> CT = TPs0 ; Y = X, TPs = TPs0, CT = [] ), nonvar(Y), Y = declaration(_, _, _, [var(scoped(Q, N), T, Init)]), Init \== none, is_list(Q), findall(S, ( member(S0, Q), cpp_vt_seg(S0, S) ), Q1), \+ memberchk(global, Q1),
-        ( CT == [] -> forall(member(S1, Q), atom(S1)) ; true ), D = vd(P0, Q1, N, CT, TPs, T, Init, L) ).
+    ;   I = template(L, _, _), cpp_vt_heads(I, Hs, Y), Y = declaration(_, _, _, [var(scoped(Q, N), T, Init)]), Init \== none, is_list(Q), findall(S, ( member(S0, Q), cpp_vt_seg(S0, S) ), Q1), \+ memberchk(global, Q1), append(CTs, [TPs], Hs),
+        findall(S2, ( member(S2, Q), S2 = tmpl(_, _) ), Ss), length(Ss, K), ( CTs \== [], \+ ( member(H, CTs), H \== [] ) -> length(CTs, K), ( N = tmpl(N1, Pat) -> true ; N1 = N, Pat = none ), append(P0, Q, Pth), D = es(Pth, N1, TPs, Pat, T, Init, L) ; length(CTs, K), \+ memberchk([], CTs), D = vd(P0, Q1, N, CTs, TPs, T, Init, L) ) ).
+cpp_vt_heads(template(_, TPs, X), [TPs|Hs], Y) :- nonvar(X), !, ( X = template(_, _, _) -> cpp_vt_heads(X, Hs, Y) ; Hs = [], Y = X ).
 cpp_vt_seg(S, N) :- ( S = tmpl(N0, _) -> N = N0 ; S = inline(N0) -> N = N0 ; N = S ).
 cpp_vt_out_items([], _, _, []).
 cpp_vt_out_items([I|Is], P, Ds, [J|Js]) :-
     (   I = namespace(L, N0, Ks), is_list(Ks), cpp_qd_seg(N0, N) -> cpp_vt_seg(N, N1), append(P, [N1], P1), cpp_vt_out_items(Ks, P1, Ds, Ks1), J = namespace(L, N0, Ks1)
     ;   I = declare(L, base(Q, [C])), cpp_vt_out_class(C, P, [], Ds, C1) -> J = declare(L, base(Q, [C1]))
-    ;   I = template(L, CT, declare(L1, base(Q, [C]))), cpp_vt_out_class(C, P, CT, Ds, C1) -> J = template(L, CT, declare(L1, base(Q, [C1])))
+    ;   I = template(L, CT, declare(L1, base(Q, [C]))), cpp_vt_out_class(C, P, [CT], Ds, C1) -> J = template(L, CT, declare(L1, base(Q, [C1])))
     ;   J = I ), cpp_vt_out_items(Is, P, Ds, Js).
 cpp_vt_out_class(class(K, C, Bs, Ms), P, CT, Ds, class(K, C, Bs, Ms1)) :- atom(C), is_list(Ms), append(P, [C], P1), member(vd(P0, Q, _, _, _, _, _, _), Ds), cpp_vt_out_at(P0, Q, P1, Rest), ( Rest == [] -> true ; Rest = [_|_] ), !, cpp_vt_out_members(Ms, P1, CT, Ds, Ms1).
 %% the class of the path P1 is the definition's Q as the namespace P0 sees it, or holds it, Rest the segments after
@@ -311,10 +316,13 @@ cpp_vt_out_at(P0, Q, P1, Rest) :- append(Pre, _, P0), append(Pre, Q, A), append(
 cpp_vt_out_members([], _, _, _, []).
 cpp_vt_out_members([M|Ms], P, CT, Ds, Js) :-
     (   M = template(L, TPs, member(MT, N, none)), atom(N), findall(D, ( member(D, Ds), D = vd(P0, Q, N0, _, _, _, _, _), ( N0 == N -> true ; N0 = tmpl(N1, _), N1 == N ), cpp_vt_out_at(P0, Q, P, []) ), Us), Us \== []
-    ->  ( member(vd(_, _, N2, CT2, TPs2, _, I2, _), Us), N2 == N, cpp_vt_out_params(TPs, TPs2, TPs3, Map1), cpp_vt_out_params(CT, CT2, _, Map2) -> append(Map1, Map2, Map), ( Map == [] -> I3 = I2 ; cpp_rename_names(I2, Map, I3) ), J = template(L, TPs3, member(MT, N, vt_init(I3))) ; J = M ),
+    ->  ( member(vd(_, _, N2, CT2, TPs2, _, I2, _), Us), N2 == N, cpp_vt_out_params(TPs, TPs2, TPs3, Map1), cpp_vt_out_heads(CT, CT2, Map2) -> append(Map1, Map2, Map), ( Map == [] -> I3 = I2 ; cpp_rename_names(I2, Map, I3) ), J = template(L, TPs3, member(MT, N, vt_init(I3))) ; J = M ),
         findall(template(L4, TPs4, member(T4, tmpl(N, Pat), vt_init(I4))), ( member(vd(_, _, tmpl(N3, Pat), _, TPs4, T3, I4, L4), Us), N3 == N, cpp_vt_out_static(T3, T4) ), Ss), append([J|Ss], Js1, Js)
-    ;   M = nested(base(Q5, [C])), cpp_vt_out_class(C, P, [], Ds, C1) -> Js = [nested(base(Q5, [C1]))|Js1]
+    ;   M = nested(base(Q5, [C])), cpp_vt_out_class(C, P, CT, Ds, C1) -> Js = [nested(base(Q5, [C1]))|Js1]
+    ;   M = template(L, TPs, nested(base(Q5, [C]))), append(CT, [TPs], CT1), cpp_vt_out_class(C, P, CT1, Ds, C1) -> Js = [template(L, TPs, nested(base(Q5, [C1])))|Js1]
     ;   Js = [M|Js1] ), cpp_vt_out_members(Ms, P, CT, Ds, Js1).
+cpp_vt_out_heads([], [], []).
+cpp_vt_out_heads([H|Hs], [K|Ks], Map) :- cpp_vt_out_params(H, K, _, M1), cpp_vt_out_heads(Hs, Ks, M2), append(M1, M2, Map).
 %% the class's parameters, one of no name with the definition's, and the names of the definition's that differ
 cpp_vt_out_params([], [], [], []).
 cpp_vt_out_params([tparam(K, N, D)|Ps], [tparam(_, N2, _)|Qs], [tparam(K, N1, D)|Rs], Map) :- ( N == anon -> N1 = N2, Map = Map1 ; N2 == N -> N1 = N, Map = Map1 ; N2 == anon -> N1 = N, Map = Map1 ; N1 = N, Map = [N2-N|Map1] ), cpp_vt_out_params(Ps, Qs, Rs, Map1).
@@ -644,6 +652,7 @@ cpp_const_default(B, N, T0, W) :- nonvar(T0), catch(once(ccl_resolve_type(T0, R)
     ( nonvar(B), B = base(QB, _), is_list(QB), memberchk(constexpr, QB) -> W = constexpr_uninit(N) ; catch(ir_type_aka(T0, A), _, fail), W = default_const_init(A) ).
 cpp_const_scalar(arr(_, E)) :- !, catch(once(ccl_resolve_type(E, R)), _, fail), cpp_const_scalar(R).
 cpp_const_scalar(ptr(Q, _)) :- !, memberchk(const, Q).
+cpp_const_scalar(memptr(_, Q, _)) :- !, memberchk(const, Q).   % (1.6.285)
 cpp_const_scalar(base(Q, S)) :- memberchk(const, Q), ( ccl_is_integer(base([], S)) -> true ; ccl_is_float(base([], S)) -> true ; memberchk(nullptr_t, S) ).
 %% ... AND ONE OF A CLASS THAT IS NOT CONST-DEFAULT-CONSTRUCTIBLE IS clang++'s `default initialization of an object of const
 %% type 'const P' without a user-provided default constructor' (1.6.50; [dcl.init.general]/7): a class is so where its
@@ -687,7 +696,7 @@ cpp_literal_name(C, S) :- dr_class_spelled(C, S0), ( atomic_list_concat(Ps, '::'
 cpp_nonliteral(C, D, N) :- D > 0, atom(C), \+ cpp_lib_class(C), \+ sub_atom(C, 0, _, _, 'lambda.'), cpp_class(C, cls(_, Data, Ms, _, _, _)), cpp_literal_name(C, S), D1 is D - 1,
     (   member(dtor(L, Qs, Bd), Ms), Bd \== default, \+ memberchk(defaulted, Qs), \+ ( ccl_std_at_least(20), ( memberchk(constexpr, Qs) ; memberchk(consteval, Qs) ) ) -> ( ccl_std_at_least(20) -> W = ''' is not literal because its destructor is not constexpr' ; W = ''' is not literal because it has a user-provided destructor' ), N = n(L, ['''', S, W])
     ;   \+ ccl_std_at_least(20), member(dtor(L, Qs, _), Ms), memberchk(virtual, Qs) -> N = two(n(L, ['''', S, ''' is not literal because it has a non-trivial destructor']), n(L, ['destructor for ''', S, ''' is not trivial because it is virtual']))   % (1.6.214)
-    ;   \+ cpp_aggregate_class(C), \+ cpp_polymorphic(C), findall(Ct, ( member(Ct, Ms), Ct = ctor(_, _, _, _, _) ), Cts), Cts \== [], \+ ( member(template(_, _, TC), Ms), compound(TC), functor(TC, ctor, _) ), \+ ( member(ctor(_, CQs, CPs, _, CB), Cts), ( memberchk(constexpr, CQs) ; memberchk(consteval, CQs) ; memberchk(inherited, CQs) ; CB == default ), \+ cpp_copy_or_move(C, CPs) ) ->
+    ;   \+ cpp_aggregate_class(C), \+ cpp_polymorphic(C), findall(Ct, ( member(Ct, Ms), Ct = ctor(_, _, _, _, _) ), Cts), Cts \== [], \+ '$cpp_default_ctor'(C), \+ ( member(template(_, _, TC), Ms), compound(TC), functor(TC, ctor, _) ), \+ ( member(ctor(_, CQs, CPs, _, CB), Cts), ( memberchk(constexpr, CQs) ; memberchk(consteval, CQs) ; memberchk(inherited, CQs) ; CB == default ), \+ cpp_copy_or_move(C, CPs) ) ->
             N = n(class(C), ['''', S, ''' is not literal because it is not an aggregate and has no constexpr constructors other than copy or move constructors'])
     ;   cpp_base_scope(C, BC), cpp_nonliteral(BC, D1, _) -> cpp_literal_name(BC, BS), N = n(class(C), ['''', S, ''' is not literal because it has base class ''', BS, ''' of non-literal type'])
     ;   member(member(MT, M, _), Data), atom(M), cpp_literal_class(MT, MC), cpp_nonliteral(MC, D1, _), ir_type_aka(MT, MA), N = n(member(C, M), ['''', S, ''' is not literal because it has data member ''', M, ''' of non-literal type ''', MA, '''']) ), !.
@@ -1125,6 +1134,8 @@ cpp_item_check(template(_, TPs, J)) :- TPs \== [], nb_getval('$cpp_in_lib', no),
     ck_sub_term(D, B), compound(D), D = declaration(_, none, _, _), cpp_vexing_warn(D), fail.
 cpp_item_check(I) :- nb_getval('$cpp_in_lib', no), ( cpp_auto_storage(I, La) -> ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', La), cpp_auto_storage_warn, nb_setval('$cpp_line', L0) ; true ), findall(L-(W-Nt), ( cpp_item_fault(I, L, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ) ), Fs0), Fs0 \== [], !, keysort(Fs0, Fs), cpp_rc_softs(Fs).
 cpp_item_check(_).
+%% ... the line of the name's use, by the requirement that holds it
+cpp_self_concept(N, E, L0, L) :- compound(E), ( E = tmpl(N1, _), N1 == N -> L = L0 ; E = at(L1, E1), integer(L1), L1 > 0 -> cpp_self_concept(N, E1, L1, L) ; E =.. [_|As], member(A, As), cpp_self_concept(N, A, L0, L) ), !.
 %% ... and those of a block's declaration (cpp_stmt/3)
 cpp_block_check(S) :- compound(S), functor(S, F, _), memberchk(F, [using, declare, declaration]), nb_getval('$cpp_in_lib', no), !, ( cpp_auto_storage(S, _) -> cpp_auto_storage_warn ; true ), cpp_vexing_warn(S), findall(L-(W-Nt), ( cpp_block_fault(S, L, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ) ), Fs0), ( Fs0 == [] -> true ; keysort(Fs0, [L1-(W1-N1)|_]), nb_setval('$ir_fail_note', N1), cpp_refuse(L1, W1) ).
 cpp_block_check(_).
@@ -1155,6 +1166,9 @@ cpp_item_fault(template(_, TPs, declaration(L, _, _, Vs)), L, said(['static data
 cpp_item_fault(template(_, TPs, I), L, W, Nt) :- TPs \== [], cpp_rc_class_of(I, C, Ms), cpp_static_member_init(Ms, T, N, L), findall(P, ( member(TP, TPs), compound(TP), arg(_, TP, P), atom(P) ), Ps), cpp_tdef_members(Ms, Ns), append(Ps, [C|Ns], Dep), \+ cpp_tdef_dep(T, Dep), catch(cpp_type(T, T1), _, fail), cpp_static_init_word(T1, T, L, W, Nt), catch(cpp_static_written(N, L), _, fail).   % a class template's static data member, at its definition (1.6.214)
 cpp_item_fault(template(_, TPs, I), L, W, none) :- TPs \== [], I = declare(_, base(_, [class(_, C, Bs, Ms)])), is_list(Bs), is_list(Ms), cpp_tmpl_params(TPs, Ps), \+ cpp_tmpl_mentions(Bs, Ps),   % A CLASS TEMPLATE WHOSE BASES DEPEND ON NO PARAMETER SAYS ITS MEMBERS' `override' AND `final' FAULTS ITSELF (1.6.214; [temp.res.general]/6): no instance does, and it needs none
     cpp_member_spec_fault(L, C, Bs, Ms, L, W), cpp_override_word(W), \+ ( member(method(L, _, _, _, Pz, _, _), Ms), cpp_tmpl_mentions(Pz, Ps) ), ( nb_current('$cpp_tspecs', Ls) -> true ; Ls = [] ), nb_setval('$cpp_tspecs', [L|Ls]).
+%% ... an explicit specialization of a class, whose data members and their initializers are a class's, not an instance's: said at its lines, whether anything uses it or not (1.6.285; [temp.expl.spec]/5)
+cpp_item_fault(template(_, [], declare(L, base(Q, [class(K, T, Bs, Ms)]))), ML, W, Nt) :- T = tmpl(N, _), atom(N), is_list(Ms), memberchk(default_init(_, _), Ms), \+ catch('$cpp_lib'(N), _, fail), ( catch(cpp_type(base([], [typedef(T)]), CT), _, fail) -> true ; catch(cpp_type(base([], [typedef(T)]), CT), _, fail) ), cpp_class_of_type(CT, C),   % (its making says the first of them, and the second ask has the name)
+    findall(M, ( member(M, Ms), ( M = member(_, _, _) ; M = default_init(_, _) ; M = dmi_line(_, _) ) ), Ms1), cpp_item_fault(declare(L, base(Q, [class(K, C, Bs, Ms1)])), ML, W, Nt).
 cpp_item_fault(using(L, U), L, said(Ps), none) :- cpp_using_fault(U, Ps).
 cpp_item_fault(declaration(L, _, _, Vs), L, said(['static data member \'', N, '\' already has an initializer']), gnotes([n(line(ML), ['previous initialization is here'])])) :- is_list(Vs), member(var(scoped(P, N), _, E), Vs), E \== none, atom(N),
     catch(cpp_scope_class(P, C), _, fail), atom(C), catch('$cpp_dmi_line'(C, N, ML), _, fail), integer(ML), ML > 0, !.   % `static const int k = 3; };' and `const int A::k = 4;' (1.6.214; [class.static.data]/3)
@@ -1177,6 +1191,8 @@ cpp_item_fault(I, ML, W, Nt) :- ( I = declare(_, B) ; I = declaration(_, _, B, _
 cpp_item_fault(I, ML, W, Nt) :- ( I = declare(_, B) ; I = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), member(default_init(N, X), Ms), X = init(_), memberchk(member(T, N, _), Ms), ( T = arr(_, _) -> true ; catch(cpp_braced_scalar_type(T), _, fail) ), \+ ( ck_sub_term(Bq, T), compound(Bq), Bq = base(Q, _), is_list(Q), memberchk(static, Q) ), memberchk(dmi_line(N, ML), Ms), \+ cpp_dflt_fault(T, X, _),   % ... nor narrows, a static one judged where it is declared (1.6.214, cpp_static_narrow/4)
     nb_setval('$ir_fail_note', none), catch(( cpp_at_line(ML, cpp_narrow_list(T, X)), fail ), error(not_lowered(W), _), true), W \= template_without_body(_), nb_current('$ir_fail_note', Nt).   % (`Bx<int> a[2] = {{1}, {2}};' of the class's own template was refused by that word, 1.6.219)
 cpp_item_fault(concept(L, _, _), L, said(['unknown type name \'concept\'']), none) :- \+ ccl_std_at_least(20).
+%% ... A CONCEPT THAT ITS OWN DEFINITION NAMES (1.6.285; [temp.concept]/4: its name is declared before the constraint): `template <class T> concept C = C<T *>;' was evaluated without end
+cpp_item_fault(template(_, _, concept(L, N, E)), L1, said(['a concept definition cannot refer to itself']), gnotes([n(line(L), ['declared here'])])) :- ccl_std_at_least(20), cpp_self_concept(N, E, L, L1).
 cpp_item_fault(declaration(L, explicit, _, _), L, said(['\'explicit\' can only appear on non-static member functions']), none).
 cpp_item_fault(declaration(L, K, _, Vs), L, said([W]), none) :- memberchk(K-W, [mutable-'\'mutable\' can only be applied to member variables', virtual-'\'virtual\' can only appear on non-static member functions', friend-'\'friend\' used outside of class']), \+ ( K == friend, member(var(_, fn(_, _, _), _), Vs) ).   % (1.6.214)
 cpp_item_fault(I, L, said(Ws), none) :- ( I = function(L, _, _, N, Ps, _, _) ; I = declaration(L, _, _, Vs), member(var(N, fn(_, Ps, _), _), Vs) ; I = template(_, TPs, J), TPs \== [], ( J = function(L, _, _, N, Ps, _, _) ; J = declaration(L, _, _, [var(N, fn(_, Ps, _), _)]) ) ), atom(N), is_list(Ps), cpp_default_missing(Ps, Ws), \+ cpp_default_given(N, Ps).   % (a member's and an operator's form are the read's, ccl_cr_member_form/2)
@@ -1371,7 +1387,7 @@ cpp_twice_init(C, Inits, L, said(Ws), gnotes([n(line(L), ['previous initializati
 cpp_default_in(function(_, _, _, scoped(P, _), _, _, _), C) :- catch(cpp_scope_class(P, C), _, fail), atom(C), !.
 cpp_default_in(_, none).
 %% ... an instance of a class template (cpp_of_instance/1 names its template), whose text's names the read has asked: its members are not all known where it is made
-cpp_dflt_instance(C) :- ( nb_getval('$cpp_making', [_|_]) -> true ; C \== none, catch('$cpp_inst'(C, inst(_, _)), _, fail) ), !.
+cpp_dflt_instance(C) :- ( nb_getval('$cpp_making', [_|_]) -> true ; C \== none, catch('$cpp_inst'(C, inst(_, _)), _, fail), \+ cpp_class_spec_own(C) ), !.   % (an explicit specialization is a class of its own, 1.6.285)
 %% ... a function's name that nothing declares in its own default argument: the read's word (ccl_uses_check/1)
 cpp_default_self(I, Ps) :- ( I = template(_, _, J) -> true ; J = I ), ( J = function(_, _, _, N, _, _, _) ; J = declaration(_, _, _, [var(N, fn(_, _, _), _)|_]) ), atom(N), member(param(_, _, D), Ps), ck_sub_term(X, D), X == id(N), \+ cpp_decl_seen(d(N, _, _, _, _)), !.
 cpp_default_misfit(C, Ex, Ps, L, W) :- member(P, Ps), P = param(T, N, D), nonvar(D), D \== none, D \= init(_), \+ cpp_tdef_dep(D, Ex), \+ ( cpp_rc_free_names(D, Ns, []), member(X, Ns), \+ cpp_rc_known(X) ),
@@ -1559,12 +1575,15 @@ cpp_last_scope([], _, Ds, Ds).
 cpp_last_scope([X|Cs], D, Ds0, Ds) :- ( X =:= 0'< -> D1 is D + 1 ; X =:= 0'> -> D1 is D - 1 ; D1 = D ), ( X =:= 0':, D =:= 0 -> Ds1 = Cs ; Ds1 = Ds0 ), cpp_last_scope(Cs, D1, Ds1, Ds).
 %% ... an `override' whose bases' virtuals of the name all take other parameters: clang++'s `non-virtual member function
 %% marked 'override' hides virtual member function'; parameters that do not resolve are not compared; other qualifiers too (1.6.214)
-cpp_override_hides(C, Bs, M, Sp, V, Ps) :- ( nb_current('$cpp_class_ctx', Cx), Cx \== none -> D = Cx ; D = C ), catch(cpp_in_class(D, cpp_plain_params(Ps, Ps1)), _, fail), cpp_slot_quals(Sp, V, Cq),
+cpp_override_hides(C, Bs, M, Sp, V, Ps) :- ( cpp_bases_ctx(Bs, Cx) -> D = Cx ; D = C ), catch(cpp_in_class(D, cpp_plain_params(Ps, Ps1)), _, fail), cpp_slot_quals(Sp, V, Cq),
     findall(K-SPs, ( member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), cpp_virtual_slot(B, M, K, SPs, []) ), L),
     L \== [], forall(member(K-SPs, L), \+ ( cpp_slot_has_quals(M, K, Cq), cpp_params_agree(Ps1, SPs) )).
 %% ... the class's bases in scope, whose types the parameters may name before the class has its record (1.6.264; cpp_base_scope/2): `int_type overflow(int_type) override' over a
 %% std::basic_streambuf<char>, and one over a class of the program's between them
-cpp_with_bases(C, Bs, G) :- ( nb_current('$cpp_class_ctx', Cx), atom(Cx), Cx \== none -> Cs = [Cx, C] ; Cs = [C] ),
+%% ... the class around it too, but none that encloses such a base (1.6.285): `template <class F> struct I : B { int call(A a) override; };' of a class Fn that declares B, made in Fn's constructor, had
+%% Fn over its own member class B, and the search for a name in the two went round without end
+cpp_bases_ctx(Bs, Cx) :- nb_current('$cpp_class_ctx', Cx), atom(Cx), Cx \== none, \+ ( member(base(_, B0), Bs), ( B0 = virtual(B1) -> true ; B1 = B0 ), catch(cpp_base_name(B1, B), _, fail), atom(B), cpp_encl_chain(B, Es), memberchk(Cx, Es) ).
+cpp_with_bases(C, Bs, G) :- ( cpp_bases_ctx(Bs, Cx) -> Cs = [Cx, C] ; Cs = [C] ),
     findall(D-B, ( member(D, Cs), member(base(_, B0), Bs), ( B0 = virtual(B1) -> true ; B1 = B0 ), catch(cpp_base_name(B1, B), _, fail), atom(B) ), Ps), ( nb_current('$cpp_reg_base', R0) -> true ; R0 = [] ), append(Ps, R0, R), nb_setval('$cpp_reg_base', R),
     ( catch(G, E, ( nb_setval('$cpp_reg_base', R0), throw(E) )) -> nb_setval('$cpp_reg_base', R0) ; nb_setval('$cpp_reg_base', R0), fail ).
 %% ... with clang's note of each virtual function that it hides, and of what makes the two differ (1.6.214; Sema::NoteHiddenVirtualMethods)
@@ -1888,7 +1907,7 @@ cpp_note_refs_list([A|As]) :- cpp_note_refs(A), cpp_note_refs_list(As).
 %% the registries that hold class and template BODIES are facts, one row per name: a global list would be copied
 %% whole at every lookup (nb_getval copies), and libc++'s bodies are megabytes (the finding in RULES.md)
 cpp_reset(F/A) :- ( catch(abolish(F/A), _, true) -> true ; true ), dynamic(F/A).
-cpp_class_put(C, Cls) :- assertz('$cpp_cls'(C, Cls)), retractall('$cpp_clsn'(C, _, _, _)), ( Cls = cls(B, Data, Ms, Ss, Df, Sl) -> assertz('$cpp_clsl'(C, cls(B, Data, Ss, Df, Sl))), cpp_class_names(C, Ms), cpp_note_static_fns(C, Ms), cpp_note_decls(Ms, C), cpp_note_alloc_fns(C, Ms) ; true ).
+cpp_class_put(C, Cls) :- ( '$cpp_emptyc'(C, _) -> retractall('$cpp_emptyc'(_, _)) ; true ), assertz('$cpp_cls'(C, Cls)), retractall('$cpp_clsn'(C, _, _, _)), ( Cls = cls(B, Data, Ms, Ss, Df, Sl) -> assertz('$cpp_clsl'(C, cls(B, Data, Ss, Df, Sl))), cpp_class_names(C, Ms), cpp_note_static_fns(C, Ms), cpp_note_decls(Ms, C), cpp_note_alloc_fns(C, Ms) ; true ).
 %% THE LIGHT RECORD (0.119): a class's record is `cls(Base, Data, Members, Statics, Defaults, Slots)' and the members are 97% of it -- every
 %% method with its body -- so a lookup that wanted only the base copied the class: cpp_base_scope alone asked 44,764 times in a std::vector
 %% build, 2.6 seconds of its 9.6 for the copies. `cpp_class_l/2' answers the record WITHOUT the members, `cls(Base, Data, Statics, Defaults,
@@ -1972,6 +1991,7 @@ cpp_alias_openeds([], []).
 cpp_alias_openeds([A0|As0], [A|As]) :- cpp_alias_opened(A0, A), cpp_alias_openeds(As0, As).
 cpp_alias_quals([], T, T) :- !.
 cpp_alias_quals(Q, ptr(Q0, X), ptr(Q1, X)) :- !, append(Q, Q0, Q1).
+cpp_alias_quals(Q, memptr(C, Q0, X), memptr(C, Q1, X)) :- !, append(Q, Q0, Q1).   % (1.6.285)
 cpp_alias_quals(Q, base(Q0, S), base(Q1, S)) :- !, append(Q, Q0, Q1).
 cpp_alias_quals(_, T, T).
 %% AN UNNAMED TEMPLATE PARAMETER IS NAMED BY ITS POSITION at the three registration doors (`$anon1', `$anon2' ...),
@@ -1979,7 +1999,19 @@ cpp_alias_quals(_, T, T).
 %% with NEITHER named, and two bindings of one name `anon' answered the first to both, keying
 %% tuple_element<0, tuple<int &&>> as `tuple_element.tuple.int_rr.tuple.int_rr' -- an instance whose specialization
 %% then read `_Tp...' as the tuple itself and asked __type_pack_element for the tuple's element `tuple<int &&>'
-cpp_name_anon(TPs0, TPs) :- cpp_name_anon_(TPs0, 1, TPs).
+cpp_name_anon(TPs0, TPs) :- ( nb_getval('$cpp_in_lib', no), memberchk(requires(_), TPs0) -> cpp_class_params(TPs0, TPs1) ; TPs1 = TPs0 ), cpp_name_anon_(TPs1, 1, TPs).
+%% A LIBRARY'S CLASS TEMPLATE BEFORE A TEMPLATE'S PARAMETER IS THE PARAMETER'S TYPE, NO CONCEPT (1.6.285; [temp.param]/4): `template <std::array<int, 2> A>', which the read, that knows a header's templates by name
+%% alone, gives as a constrained type parameter
+cpp_class_params(Ps0, Ps) :- append(As, [requires(R)|Bs], Ps0), !, cpp_and_parts(R, Cs), findall(M-T, ( member(X, Cs), cpp_class_param_of(X, Ps0, M, T) ), MTs),
+    (   MTs == [] -> Ps = Ps0
+    ;   findall(X, ( member(X, Cs), \+ cpp_class_param_of(X, Ps0, _, _) ), Ds), cpp_class_params_typed(As, MTs, As1), ( Ds == [] -> append(As1, Bs, Ps) ; cpp_and_join(Ds, R1), append(As1, [requires(R1)|Bs], Ps) ) ).
+cpp_class_param_of(X, Ps, M, base([], [typedef(tmpl(C, As))])) :- nonvar(X), X = tmpl(C, [base([], [typedef(M)])|As]), atom(M), atom(C), memberchk(tparam(type, M, _), Ps), \+ catch('$cpp_concept'(C, _), _, fail), cpp_class_param_tmpl(C), !.
+cpp_class_params_typed([], _, []).
+cpp_class_params_typed([P0|Ps0], MTs, [P|Ps]) :- ( P0 = tparam(type, M, D), memberchk(M-T, MTs) -> P = tparam(T, M, D) ; P = P0 ), cpp_class_params_typed(Ps0, MTs, Ps).
+cpp_and_parts(R, Cs) :- ( nonvar(R), R = bin('&&', A, B) -> cpp_and_parts(A, C1), cpp_and_parts(B, C2), append(C1, C2, Cs) ; Cs = [R] ).
+cpp_and_join([R], R) :- !.
+cpp_and_join([A|Rs], bin('&&', A, R)) :- cpp_and_join(Rs, R).
+cpp_class_param_tmpl(C) :- ( '$cpp_tmplh'(C, _, class_def, _) -> true ; catch(cpp_hdr_item(C, template(_, _, declare(_, base(_, [S])))), _, fail), compound(S), functor(S, F, _), memberchk(F, [class, struct, union]) ), !.
 cpp_name_anon_([], _, []).
 cpp_name_anon_([tparam(K, anon, D)|Ps], I, [tparam(K, P, D)|Qs]) :- !, atom_concat('$anon', I, P), I1 is I + 1, cpp_name_anon_(Ps, I1, Qs).
 cpp_name_anon_([P|Ps], I, [P|Qs]) :- I1 is I + 1, cpp_name_anon_(Ps, I1, Qs).
@@ -2000,7 +2032,7 @@ cpp_register_tables(Units) :-
     cpp_reset('$cpp_fwd_def'/1), cpp_reset('$cpp_early'/3), cpp_reset('$cpp_use_wait'/2), cpp_reset('$cpp_late_faults'/3),   % (before the first instance, which the friends' and the bases' notes make: an unknown table's error was caught, and `char_traits<char>' was lost, 1.6.269)
     cpp_reset('$cpp_mused'/2), cpp_reset('$cpp_slots_late'/5), cpp_reset('$cpp_vtab'/3), cpp_reset('$cpp_slot_sig'/5), cpp_reset('$cpp_shipped_def'/4), cpp_reset('$cpp_shipped_name'/4),   % the tables' slots and the shipped members' definitions, for the constant evaluator (0.257)
     cpp_reset('$cpp_d0_strong'/1), cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_clsn'/4), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_mfspec'/5), cpp_reset('$cpp_nested_later'/6), cpp_reset('$cpp_ctor_acc'/3), cpp_reset('$cpp_mdefn'/7), cpp_reset('$cpp_mdecl'/5), cpp_reset('$cpp_strong_def'/1), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_odr'/1), cpp_reset('$cpp_inline_def'/1), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_explicit_def'/1), cpp_reset('$cpp_table'/2), cpp_reset('$cpp_ita_late'/6), cpp_reset('$cpp_vt_gmember'/3), cpp_reset('$cpp_vtt_sto'/2), cpp_reset('$cpp_ita_thunk'/3), cpp_reset('$cpp_thunk_alias'/1), cpp_reset('$cpp_thunk_plain'/1), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3), cpp_reset('$cpp_vb_self'/2),
-    cpp_reset('$cpp_dflt'/2), cpp_reset('$cpp_data_using'/3), cpp_reset('$cpp_gbind'/2), cpp_reset('$cpp_dflt_bad'/1), cpp_reset('$cpp_dflt_walk'/3), cpp_reset('$cpp_gvguard'/2), cpp_reset('$cpp_alias_open'/3), cpp_reset('$cpp_dmi_line'/3), cpp_reset('$cpp_sdef_line'/3), cpp_reset('$cpp_sdef_out'/2), cpp_reset('$cpp_static_inst'/2), cpp_reset('$cpp_dmi_ctor'/3), cpp_reset('$cpp_extern_full'/3), cpp_reset('$cpp_friends_pending'/1), cpp_reset('$cpp_auto_later'/2), cpp_reset('$cpp_localcls'/2), cpp_reset('$cpp_localst'/2), cpp_reset('$cpp_blktd'/2), cpp_reset('$cpp_autov'/3), cpp_reset('$cpp_src_var'/4), cpp_reset('$cpp_closure_made'/2), cpp_reset('$cpp_lam_auto'/1), cpp_reset('$cpp_lib_closure'/1), cpp_reset('$cpp_lambda_cls'/5), cpp_reset('$cpp_srcloc'/2), cpp_reset('$cpp_pf_closure'/3), cpp_reset('$cpp_closure_at'/3), cpp_reset('$cpp_closure_seq'/2), cpp_reset('$cpp_pf_local'/3), cpp_reset('$cpp_lname'/3), cpp_reset('$cpp_lcount'/2), cpp_reset('$cpp_lperm'/3), cpp_reset('$cpp_lgid'/2), cpp_reset('$cpp_nolink'/1), cpp_reset('$cpp_srcloc_fn'/1), cpp_note_srcloc_fns(Units), nb_setval('$cpp_fsig', none), nb_setval('$cpp_dflt_site', none), nb_setval('$cpp_lambda_memo', []), cpp_reset('$cpp_dtor_def'/1), nb_setval('$cpp_lambdas', 0), nb_setval('$cpp_gen_invs', []), nb_setval('$cpp_caller', none), nb_setval('$cpp_obj_cat', none), nb_setval('$cpp_closure_this', []), nb_setval('$cpp_temps', none), nb_setval('$cpp_making', []), nb_setval('$cpp_obj_const', none),
+    cpp_reset('$cpp_dflt'/2), cpp_reset('$cpp_data_using'/3), cpp_reset('$cpp_gbind'/2), cpp_reset('$cpp_dflt_bad'/1), cpp_reset('$cpp_dflt_walk'/3), cpp_reset('$cpp_gvguard'/2), cpp_reset('$cpp_alias_open'/3), cpp_reset('$cpp_dmi_line'/3), cpp_reset('$cpp_sdef_line'/3), cpp_reset('$cpp_sdef_out'/2), cpp_reset('$cpp_static_inst'/2), cpp_reset('$cpp_vt_inst'/4), cpp_reset('$ck_fault_text'/2), cpp_reset('$cpp_dmi_ctor'/3), cpp_reset('$cpp_extern_full'/3), cpp_reset('$cpp_friends_pending'/1), cpp_reset('$cpp_auto_later'/2), cpp_reset('$cpp_localcls'/2), cpp_reset('$cpp_localst'/2), cpp_reset('$cpp_blktd'/2), cpp_reset('$cpp_autov'/3), cpp_reset('$cpp_src_var'/4), cpp_reset('$cpp_closure_made'/2), cpp_reset('$cpp_lam_auto'/1), cpp_reset('$cpp_lib_closure'/1), cpp_reset('$cpp_lambda_cls'/5), cpp_reset('$cpp_srcloc'/2), cpp_reset('$cpp_pf_closure'/3), cpp_reset('$cpp_closure_at'/3), cpp_reset('$cpp_closure_seq'/2), cpp_reset('$cpp_pf_local'/3), cpp_reset('$cpp_lname'/3), cpp_reset('$cpp_lcount'/2), cpp_reset('$cpp_lperm'/3), cpp_reset('$cpp_lgid'/2), cpp_reset('$cpp_nolink'/1), cpp_reset('$cpp_srcloc_fn'/1), cpp_note_srcloc_fns(Units), nb_setval('$cpp_fsig', none), nb_setval('$cpp_dflt_site', none), nb_setval('$cpp_lambda_memo', []), cpp_reset('$cpp_dtor_def'/1), nb_setval('$cpp_lambdas', 0), nb_setval('$cpp_gen_invs', []), nb_setval('$cpp_caller', none), nb_setval('$cpp_obj_cat', none), nb_setval('$cpp_closure_this', []), nb_setval('$cpp_temps', none), nb_setval('$cpp_making', []), nb_setval('$cpp_obj_const', none),
     nb_setval('$cpp_nontrivial', []), nb_setval('$cpp_req_ctx', none), nb_setval('$cpp_nv', none), nb_setval('$cpp_lconsts', []),
     cpp_reset('$cpp_inline_decl'/2), cpp_reset('$cpp_acc'/3), cpp_reset('$cpp_cls_use'/2), cpp_reset('$cpp_acc_at'/5), cpp_reset('$cpp_ctor_acc'/5), cpp_reset('$cpp_sacc'/5), cpp_reset('$cpp_afriend'/2), cpp_reset('$cpp_bacc'/3), cpp_reset('$cpp_static_abi'/1), nb_setval('$cpp_body_ctx', none), nb_setval('$cpp_cur_fn', none), nb_setval('$cpp_acc_scope', none), nb_setval('$cpp_obj_expr', none),   % the access of a program class's members and its friends (0.117)
     cpp_reset('$cpp_concept'/2), cpp_reset('$cpp_ccm'/3), cpp_reset('$cpp_vtm'/3), cpp_reset('$cpp_friend_in'/3),   % the concepts by name, and the memos of a concept's satisfaction and a variable template's value (0.112)
@@ -2010,9 +2042,9 @@ cpp_register_units(Units) :-
     ( nb_current('$cpp_run_gen', RG0), integer(RG0) -> RG is RG0 + 1 ; RG = 1 ), nb_setval('$cpp_run_gen', RG),   % the run's number, which a memo kept in a global by a name holds (cpp_fn_candidates/2, 1.6.165): a command's files are a run each in one process
     cpp_register_tables(Units),
     cpp_reset('$cpp_lazy_c'/1), cpp_reset('$cpp_lazy_p'/1), nb_setval('$cpp_eh_used', no), nb_setval('$cpp_hdr_loaded', []), nb_setval('$cpp_budget', 0), nb_setval('$cpp_depth', 0), nb_setval('$cpp_class_ctx', none), ( catch(abolish('$cpp_hdr'/2), _, true) -> true ; true ), dynamic('$cpp_hdr'/2), dynamic('$cpp_hdr_ast'/2), dynamic('$cpp_hdr_plain'/3), dynamic('$cpp_hdr_nd'/3),
-    cpp_reset('$cpp_friend_fault'/2), cpp_reset('$cpp_cmpdef'/6), cpp_reset('$cpp_cmpgone'/4), cpp_reset('$cpp_friends_never'/1), cpp_reset('$cpp_ctor_va'/2), cpp_reset('$cpp_lib'/1), cpp_reset('$cpp_libfn'/1), cpp_reset('$cpp_math_decl'/1), cpp_reset('$cpp_nested_tmpl'/3), cpp_reset('$cpp_implicit_copy'/3), cpp_reset('$cpp_cmp_parts'/3), cpp_reset('$cpp_default_temp'/3), cpp_reset('$cpp_anon_bit'/3), nb_setval('$cpp_anon_bits', no), cpp_reset('$cpp_promoted'/1), cpp_reset('$cpp_deferred'/4), cpp_reset('$cpp_base_named'/1), cpp_reset('$cpp_implicit_assign'/3), nb_setval('$cpp_in_lib', no),
+    cpp_reset('$cpp_spec_decl'/2), cpp_reset('$cpp_friend_fault'/2), cpp_reset('$cpp_cmpdef'/6), cpp_reset('$cpp_cmpgone'/4), cpp_reset('$cpp_friends_never'/1), cpp_reset('$cpp_ctor_va'/2), cpp_reset('$cpp_lib'/1), cpp_reset('$cpp_libfn'/1), cpp_reset('$cpp_math_decl'/1), cpp_reset('$cpp_nested_tmpl'/3), cpp_reset('$cpp_implicit_copy'/3), cpp_reset('$cpp_cmp_parts'/3), cpp_reset('$cpp_default_temp'/3), cpp_reset('$cpp_anon_bit'/3), nb_setval('$cpp_anon_bits', no), cpp_reset('$cpp_promoted'/1), cpp_reset('$cpp_deferred'/4), cpp_reset('$cpp_base_named'/1), cpp_reset('$cpp_implicit_assign'/3), nb_setval('$cpp_in_lib', no),
     cpp_reset('$cpp_nxdef'/4), cpp_reset('$cpp_nxsrc'/3), cpp_reset('$cpp_nxval'/2), cpp_reset('$cpp_nxmval'/3), nb_setval('$cpp_nx_def', none), nb_setval('$cpp_nx_evaluating', []),   % the conditional noexcepts (0.199)
-    ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_implicit_ctor'/1), cpp_reset('$cpp_dctor_bad'/4), cpp_reset('$cpp_deleg'/3), cpp_reset('$cpp_nx_slot'/3), cpp_reset('$cpp_dtor_nx'/2), cpp_reset('$cpp_nx_lazy'/4),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
+    ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_implicit_ctor'/1), cpp_reset('$cpp_impl_wait'/5), cpp_reset('$cpp_emptyc'/2), cpp_reset('$cpp_dctor_bad'/4), cpp_reset('$cpp_deleg'/3), cpp_reset('$cpp_nx_slot'/3), cpp_reset('$cpp_dtor_nx'/2), cpp_reset('$cpp_nx_lazy'/4),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_ti_sto'/2), cpp_reset('$cpp_op_ns'/3),   % an operator function's namespace (1.6.196)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
@@ -2635,8 +2667,8 @@ cpp_item(declare(L, base(Q, [class(Kc, C0, Bs0, Ms0)])), Items) :- !, cpp_unknow
     ; cpp_is_lazy(C), cpp_slots_wait(C, Base, Defaults, Slots, Ms) -> Fns1 = []
     ; cpp_is_lazy(C) -> ( cpp_slot_fns(C, Base, Defaults, Slots, Ms, Fns1) -> true ; cpp_trace(item_member_fns(C)), fail )   % a lazy POLYMORPHIC class emits what its table names -- its own slot implementations -- and nothing else
     ; cpp_in_class(C, cpp_member_fns(Ms, C, Base, Defaults, Fns1)) -> true ; cpp_trace(item_member_fns(C)), fail ),   % a lazy class's members come as they are used
-    ( ( cpp_early_inst(C) ; \+ cpp_implicit_ctor_needed(C) ) -> Fns2 = [] ; cpp_in_class(C, cpp_inst_dctor(L, C, Base, Defaults, Fns2)) -> cpp_mangle(C, C, [], ICName), cpp_instance_note(ICName, C), assertz('$cpp_implicit_ctor'(ICName)) ; cpp_trace(item_implicit_ctor(C)), fail ),   % ... and the implicit one is NOTED where the class emits it, so a later naming does not emit it again (cpp_use_member takes a written `C()' of a lazy class by the same name: two identical definitions, which LLVM refuses)
-    ( ( cpp_early_inst(C) ; \+ cpp_implicit_dtor_needed(C) ) -> Fns3 = [] ; cpp_in_class(C, cpp_implicit_dtor(L, C, Fns3)) -> cpp_nx_note_dtor(C, Fns3) ; cpp_trace(item_implicit_dtor(C)), fail ),   % BOTH IMPLICIT MEMBERS ARE MADE IN THE CLASS (0.113), as its written members are: a default member initializer is written in the class's words ([class.mem]/7, a complete-class context), and libc++'s view sentinels write `sentinel_t<_Base> __end_ = sentinel_t<_Base>();' over their own alias `_Base' -- made outside, the implicit constructor named nothing and the instance was not emitted. `sentbase.cpp'.
+    ( ( cpp_early_inst(C) ; \+ cpp_implicit_ctor_needed(C) ; cpp_impl_waits(ctor, L, C, Base, Defaults) ) -> Fns2 = [] ; cpp_in_class(C, cpp_inst_dctor(L, C, Base, Defaults, Fns2)) -> cpp_mangle(C, C, [], ICName), cpp_instance_note(ICName, C), assertz('$cpp_implicit_ctor'(ICName)) ; cpp_trace(item_implicit_ctor(C)), fail ),   % ... and the implicit one is NOTED where the class emits it, so a later naming does not emit it again (cpp_use_member takes a written `C()' of a lazy class by the same name: two identical definitions, which LLVM refuses)
+    ( ( cpp_early_inst(C) ; \+ cpp_implicit_dtor_needed(C) ; cpp_impl_waits(dtor, L, C, Base, Defaults) ) -> Fns3 = [] ; cpp_in_class(C, cpp_implicit_dtor(L, C, Fns3)) -> cpp_nx_note_dtor(C, Fns3) ; cpp_trace(item_implicit_dtor(C)), fail ),   % BOTH IMPLICIT MEMBERS ARE MADE IN THE CLASS (0.113), as its written members are: a default member initializer is written in the class's words ([class.mem]/7, a complete-class context), and libc++'s view sentinels write `sentinel_t<_Base> __end_ = sentinel_t<_Base>();' over their own alias `_Base' -- made outside, the implicit constructor named nothing and the instance was not emitted. `sentbase.cpp'.
     ( cpp_is_lazy(C) -> true ; cpp_note_inline_defs(Fns1), cpp_note_inline_defs(Fns2), cpp_note_inline_defs(Fns3) ),   % defined in the class: inline ([dcl.inline]/4; 1.6.156)
     append(Fns0, Fns1, Fns01), append(Fns01, Fns2, Fns012), append(Fns012, Fns3, FnsA),
     cpp_own_fns(FnsA),   % a class's methods, where the constexpr evaluator finds them: `q.sum()' over a constant q (0.98)
@@ -2661,6 +2693,10 @@ cpp_item(function(L, nxif(E, Sto), Ret, N, Ps, V, Body), Out) :- !, ( cpp_class_
 %% instance, `template <> int N<int>::id() { ... }' and `int V<int>::a() { ... }', its static data member and a function template's
 %% `template <> int f<int>(int) { ... }' -- made whether the unit uses it or not, an external definition as clang++'s, `inline' alone
 %% linkonce (cpp_strong_note/2, ir_odr_link/2): each was the unit's own where it was used and nothing where it was not
+cpp_item(template(_, [], I0), Out) :- I0 = template(_, _, _), nb_getval('$cpp_in_lib', no), cpp_deep_fulls(I0, I), cpp_deep_path(I, Pth), append(Fr, [X], Pth), append(_, [tmpl(_, _)], Fr), X = tmpl(_, _), !, arg(1, I, L),   % ... two templates deep and more (1.6.285, cpp_deep_item/8)
+    (   cpp_mfspec_scoped(I, _, M, Args, method(_, Qs, Ret, _, Ps, V, Body)), Args \== none -> ( Body == none -> Out = [] ; cpp_spec_here(cpp_at_line(L, cpp_inst_own(( cpp_type(base([], [typedef(scoped(Fr, X))]), T), cpp_class_of_type(T, C), cpp_mfspec_def(L, C, none, M, Args, Qs, Ret, Ps, V) ))), Out) )
+    ;   cpp_deep_member(I, Member) -> cpp_spec_here(cpp_at_line(L, cpp_inst_own(cpp_spec_member_def(L, scoped(Fr, X), Member))), Out)
+    ;   Out = [] ).
 cpp_item(I, Out) :- nb_getval('$cpp_in_lib', no), ( I = template(_, [], I1) -> true ; I1 = I ), compound(I1), cpp_spec_member(I1, C, Pat, Member), \+ cpp_mfspec_item(I1, _, _, _, _, _), !, arg(1, I1, L), cpp_spec_here(cpp_at_line(L, cpp_inst_own(cpp_spec_member_def(L, tmpl(C, Pat), Member))), Out).
 cpp_item(template(_, [], I), Out) :- nb_getval('$cpp_in_lib', no), cpp_mfspec_item(I, C, Pat, M, Args, method(L, Qs, Ret, _, Ps, V, Body)), Body \== none, !, cpp_spec_here(cpp_at_line(L, cpp_inst_own(cpp_mfspec_def(L, C, Pat, M, Args, Qs, Ret, Ps, V))), Out).
 cpp_item(template(_, [], function(L, Sto, Ret, N, Ps, V, Body)), Out) :- nb_getval('$cpp_in_lib', no), ( atom(N) -> F = N ; N = tmpl(F, _), atom(F) ), Body = block(_), '$cpp_tmpl'(F, _, _), !, cpp_spec_here(cpp_at_line(L, cpp_inst_own(cpp_fspec_def(L, Sto, N, Ret, Ps, V))), Out).

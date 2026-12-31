@@ -172,6 +172,8 @@ ccl_fflag('-mlong-double-128', [ldbl-128]).
 %% ... and those of a value after the `='
 ccl_fflag_val('-fpack-struct=', pack, int).
 ccl_fflag_val('-fcf-protection=', cet, cet).
+ccl_fflag_val('-ftemplate-depth=', tdepth, int).
+ccl_fflag_val('-ftemplate-depth-', tdepth, int).
 ccl_fflag_val('-ffp-contract=', contract, contract).
 ccl_fflag_val('-ftrivial-auto-var-init=', autoinit, autoinit).
 ccl_fflag_val('-mcmodel=', cmodel, cmodel).

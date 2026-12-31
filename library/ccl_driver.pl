@@ -779,7 +779,7 @@ dr_inputs([F|Fs], Options, Flags, Objects) :-
 dr_input(F, _, _, Objs, Objs) :- \+ exists_file(F), F \== '/dev/null', !, dr_error(F, 0, ['no such file or directory']).   % as clang says it; a missing input compiled to `cicilang: ok' once
 dr_input(F, Options, Flags, Objs, Objs1) :-
     (   dr_header_ext(F), \+ ( member(O, [syntax_only, preprocess, ast, deps(_, print)]), memberchk(O, Options) ) -> dr_report(cicilang, error(flag_not_done(F, 'a precompiled header of it'), cicilang)), Objs = Objs1   % A HEADER GIVEN AS THE INPUT (1.6.214; clang's c-header) is checked, preprocessed and dumped as a source is, which editors and build tools ask; a build of one is a precompiled header, not done
-    ;   ( dr_ext(F, c) ; dr_cpp_ext(F) ; dr_header_ext(F) ; nb_current('$dr_as_lang', ALs), memberchk(F-_, ALs) ) -> nb_setval('$dr_file_errors', 0), nb_setval('$dr_fatal_said', no), catch(dr_c(F, Options, Flags, Objs, Objs1), E, dr_stop_caught(E, Objs, Objs1)), dr_deps_after(F, Options)   % -MD's and -MMD's file after the build (1.6.183)   % clang's stop at its twentieth error and after a fatal one (1.6.167, dr_error_count/0, dr_stop_check/0)
+    ;   ( dr_ext(F, c) ; dr_cpp_ext(F) ; dr_header_ext(F) ; nb_current('$dr_as_lang', ALs), memberchk(F-_, ALs) ) -> nb_setval('$dr_file_errors', 0), nb_setval('$dr_fatal_said', no), nb_setval('$cpp_deep_fresh', yes), catch(dr_c(F, Options, Flags, Objs, Objs1), E, dr_stop_caught(E, Objs, Objs1)), dr_deps_after(F, Options)   % -MD's and -MMD's file after the build (1.6.183)   % clang's stop at its twentieth error and after a fatal one (1.6.167, dr_error_count/0, dr_stop_check/0)
     ;   dr_ext(F, ll) -> dr_ll(F, Options, Flags, Objs, Objs1)
     ;   ( dr_ext(F, o) ; dr_ext(F, a) ; dr_ext(F, so) ; dr_ext(F, dylib) ) -> Objs = [F|Objs1]
     ;   dr_error(F, 0, ['unknown kind of file']), Objs = Objs1 ).
@@ -3426,10 +3426,12 @@ dr_diag(F, not_lowered(error_attr_call(N, M)), where(_, line(L))) :- !, dr_error
 dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a call of a function marked unavailable, in clang's words (1.6.25)
     ( M == none -> Ps = ['''', N, ''' is unavailable'] ; Ps = ['''', N, ''' is unavailable: ', M] ), dr_error(F, L, Ps),
     ( integer(DL), DL > 0 -> write(F), write(':'), write(DL), write(': note: '''), write(N), write(''' has been explicitly marked unavailable here'), nl ; true ).
+%% a template that names itself without end (1.6.285, cpp_deep_fix/0): clang's fatal error, after which the file has no word more
+dr_diag(F, not_lowered(template_depth(N, Is)), where(_, line(L))) :- !, dr_fatal(F, L, ['recursive template instantiation exceeded maximum depth of ', N]), dr_bt_items(Is), dr_note_line(F, L, ['use -ftemplate-depth=N to increase recursive template instantiation depth']), nb_setval('$dr_fatal_said', yes).
 %% a record that is declared only where its definition is wanted, with clang's note of the declaration (1.6.196, ir_inc_node/2)
 dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), ( ccl_lang(cpp) -> KT = Tag, Ks = [K, struct, class, union], atomic_list_concat(Tgs, '::', Tag), last(Tgs, Tag1) ; Tag1 = Tag, atomic_list_concat([K, ' ', Tag], KT), Ks = [K] ),
     ( U = result(Fn), catch(dr_fn_decl_line(F, Fn, FL), _, fail) -> dr_note_line(F, FL, ['\'', Fn, '\' declared here']) ; true ),
-    ( atom(A), sub_atom(A, _, 1, 0, ']') -> true ; member(K1, Ks), ( \+ ccl_lang(cpp), dr_tok_file(F, TsF), catch(dr_tag_seen(TsF, K1, Tag1, L, TL), _, fail) -> true ; catch(dr_tag_line(F, K1, Tag1, TL), _, fail) ) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
+    ( atom(A), sub_atom(A, _, 1, 0, ']') -> true ; dr_spec_decl(A, SL) -> dr_note_line(F, SL, ['forward declaration of \'', A, '\'']) ; member(K1, Ks), ( \+ ccl_lang(cpp), dr_tok_file(F, TsF), catch(dr_tag_seen(TsF, K1, Tag1, L, TL), _, fail) -> true ; catch(dr_tag_line(F, K1, Tag1, TL), _, fail) ) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
 dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
     dr_place(F, L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
 dr_diag(F, not_lowered(ref_member_temp_at(N, CL)), _) :- integer(CL), dr_value_text(ref_member_temp(N), Ps), !, dr_error(F, CL, Ps).   % at the class's line, its implicit constructor's (1.6.134, cpp_default_ctor_fault/3)
@@ -5871,8 +5873,19 @@ dr_brace_items([T|Ts], D, Cur, Its) :- dr_tok_depth(T, D, D1), dr_brace_items(Ts
 %% ... under a word whose stack is not the last word's (1.6.196; Sema's LastEmittedCodeSynthesisContextDepth): the marks nest, an
 %% instance's lambda within it
 dr_inst_say(F0) :- ( nb_current('$dr_inst', [Ns|_]) -> true ; Ns = [] ), ( nb_current('$dr_inst_last', Ns0) -> true ; Ns0 = [] ), Ns \== Ns0, nb_setval('$dr_inst_last', Ns), !,
-    forall(( member(n(L0, T, N, K), Ns), ( ccl_line_plain(L0, F, L) -> true ; L = L0, ( nb_current('$ccl_src_file', F) -> true ; F = F0 ) ) ), ( T == sub -> dr_note_line(F, L, ['while substituting into a lambda expression here']) ; ( ( N \== none, catch(dr_inst_line(F, L, N, K, L1), _, fail) -> true ; L1 = L ), dr_note_line(F, L1, ['in instantiation of ', T, ' requested here']) ) )).
+    dr_inst_items(Ns, F0, Is), dr_bt_say(Is).
 dr_inst_say(_).
+dr_inst_items(Ns, F0, Is) :- findall(i(F, L1, Ps), ( member(n(L0, T, N, K), Ns), ( ccl_line_plain(L0, F, L) -> true ; L = L0, ( nb_current('$ccl_src_file', F) -> true ; F = F0 ) ),
+    ( T == sub -> L1 = L, Ps = ['while substituting into a lambda expression here'] ; ( N \== none, catch(dr_inst_line(F, L, N, K, L1), _, fail) -> true ; L1 = L ), Ps = ['in instantiation of ', T, ' requested here'] ) ), Is).
+%% A BACKTRACE OF MORE THAN TEN CONTEXTS IS ITS FIRST FIVE AND ITS LAST FIVE (1.6.285; Sema::PrintInstantiationStack), with one note between them at the place of the first that is left out: ours ended after eight
+dr_bt_say(Is) :- ( nb_current('$dr_bt_limit', Lm) -> true ; Lm = 10 ), length(Is, N), ( Lm =\= 0, N > Lm -> A is (Lm + 1) // 2, B is Lm // 2, K is N - Lm, length(As, A), append(As, Rs, Is), length(Bs, B), append(Ms, Bs, Rs), Ms = [i(F, L, _)|_], ( K =:= 1 -> PS = '' ; PS = s ), dr_bt_items(As), dr_note_line(F, L, ['(skipping ', K, ' context', PS, ' in backtrace; use -ftemplate-backtrace-limit=0 to see all)']), dr_bt_items(Bs) ; dr_bt_items(Is) ).
+%% ... and of the contexts that a refusal's own notes begin with
+dr_bt_notes(Ns0, Ns) :- ( nb_current('$dr_bt_limit', Lm) -> true ; Lm = 10 ), Lm =\= 0, dr_bt_run(Ns0, Run, Rest), length(Run, N), N > Lm, !, A is (Lm + 1) // 2, B is Lm // 2, K is N - Lm, length(As, A), append(As, Rs, Run), length(Bs, B), append([n(P, _)|_], Bs, Rs), ( K =:= 1 -> PS = '' ; PS = s ),
+    append(As, [n(P, ['(skipping ', K, ' context', PS, ' in backtrace; use -ftemplate-backtrace-limit=0 to see all)'])|Bs], Ns1), append(Ns1, Rest, Ns).
+dr_bt_notes(Ns, Ns).
+dr_bt_run([n(P, [W|Ws])|Ns], [n(P, [W|Ws])|Run], Rest) :- atom(W), ( sub_atom(W, 0, _, _, 'in instantiation of ') ; sub_atom(W, 0, _, _, 'in evaluation of exception specification for ') ), !, dr_bt_run(Ns, Run, Rest).
+dr_bt_run(Ns, [], Ns).
+dr_bt_items(Is) :- forall(member(i(F, L, Ps), Is), dr_note_line(F, L, Ps)).
 dr_inst_line(F, L, N, K, L1) :- dr_vp_tokens(F, L, Xs), findall(LT, member(tok(id, N, LT), Xs), LTs), length(LTs, C), C > 0, I is min(K, C), nth1(I, LTs, LT), dr_line_file(LT, L1).
 dr_mnote_say :- ( nb_current('$dr_mnote', N) -> dr_mnote_one(N) ; true ).
 %% the note of a macro whose body wrote a format's or a size's call is that warning's alone (dr_token_line/4, 1.6.167)
@@ -6049,6 +6062,7 @@ dr_warn_note(fmt(_, _, security(printf)), F, L) :- !, dr_place(F, L), write(': n
 dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !, dr_place(F, L), write(': note: did you mean to use \'ll\'?'), nl.   % 1.6.109; an integer conversion's on a Darwin target (1.6.166)
 dr_warn_note(_, _, _).
 %% the notes that an error brings (1.6.196): n(Line, Words), and n(decl(N, L), Words) at the declaration of N that stands before line L
+dr_eval_notes(Ns0, F) :- dr_bt_notes(Ns0, Ns), Ns \== Ns0, !, dr_eval_notes(Ns, F).
 dr_eval_notes([], _).
 dr_eval_notes([at(_)|Ns], F) :- !, dr_eval_notes(Ns, F).   % a place alone (ir_rc_ci_out/2)
 dr_eval_notes([ci(Cs)|Ns], F) :- !, dr_ci_notes(Cs, F), dr_eval_notes(Ns, F).   % what asked the instance (1.6.214)
@@ -6122,6 +6136,8 @@ dr_local_line([_|Ts], N, L1, Fs, L) :- dr_local_line(Ts, N, L1, Fs, L).
 dr_local_top([f(_, O, I)|Fs], L) :- ( I > 0 -> L = I ; O > 0 -> L = O ; dr_local_top(Fs, L) ).
 dr_hint(H, HT) :- memberchk(H-W, [deref-'; dereference with *', addr-'; take the address with &', remove_amp-'; remove &', remove_star-'; remove *']), !, HT = [W].   % clang's words of a conversion's fix
 dr_hint(_, []).
+%% the line of an explicit specialization that is only declared, by the class's name in the words (1.6.285)
+dr_spec_decl(A, L) :- ccl_lang(cpp), atom(A), catch(( '$cpp_spec_decl'(C, full(L)), dr_class_spelled(C, A) ), _, fail), !.
 %% the line of a tag's first mention in a file's text, clang's `forward declaration of 'struct S'' (1.6.196)
 dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K0, _), tok(id, Tag, L0)|_], Ts), ( K == class_key -> memberchk(K0, [struct, class, union]) ; K0 == K ), !, L = L0.   % any class's key in C++ (1.6.214)
 %% ... IN C THE MENTION THAT THE PLACE SEES (1.6.214; C17 6.2.1/4, 6.7.2.3/8): a tag that a parameter list or a block mentions first is declared there alone, `int f(struct Q *p) { return p->a; }'
@@ -9042,6 +9058,9 @@ dr_lib_fn_name(F, N) :- sub_atom(F, 0, _, _, 'op.'), !, ir_inst_fname(none, F, N
 dr_lib_fn_name(F, N) :- ( catch(cpp_hdr_ns(F, Ps0), _, fail), is_list(Ps0) -> findall(P, ( member(P, Ps0), atom(P), P \== '__1' ), Ps) ; Ps = [std] ), atomic_list_concat(Fs, '.', F), last(Fs, M), append(Ps, [M], Ns), atomic_list_concat(Ns, '::', N).
 %% ... a line of a library's class (1.6.214)
 dr_lib_place(C, L, H) :- pp_header_files(Hs0), findall(P, ( member(P, Hs0), sub_atom(P, _, _, _, '/c++/') ), Hs), dr_lib_header(ctor(C, [], []), L, Hs, H), H \== none.
+%% ... a constraint's atom in a library's concept (1.6.285): `because 'is_integral_v<double>' evaluated to false' under std::integral's note
+dr_lib_concept(C, K, N, H, L) :- atom(C), pp_header_files(Hs), atom_concat('concept ', C, W0), atom_concat(W0, ' =', W), member(H, Hs), sub_atom(H, _, _, _, '/c++/'), catch(pp_read_text(H, Cs), _, fail), atom_codes(A, Cs), once(sub_atom(A, _, _, _, W)), !,
+    dr_file_tokens(H, Ts), append(_, [tok(_, concept, _), tok(id, C, L0)|R], Ts), !, dr_ctok(R, K, N, L0, L).
 %% ... the header that holds a body: the file of the run whose lines at the declaration's have the name
 dr_lib_header(D, _, _, none) :- ( ( D = fn(F, _, _) ; D = plain(F) ) -> \+ catch('$cpp_lib'(F), _, fail) ; arg(1, D, C), \+ cpp_lib_class(C) ), !.
 dr_lib_header(D, DL, Hs, H) :- integer(DL), DL > 0, dr_lib_names(D, N, C), member(H, Hs), catch(pp_read_text(H, Cs), _, fail), atom_codes(A, Cs), once(sub_atom(A, _, _, _, N)), ( C == none -> true ; once(sub_atom(A, _, _, _, C)) ),
@@ -9053,7 +9072,7 @@ dr_lib_wordch(Ch) :- char_code(Ch, K), ( K >= 97, K =< 122 ; K >= 65, K =< 90 ; 
 %% THE NOTES OF WHAT ASKED AN INSTANCE WHOSE BODY HAS AN ERROR (1.6.214; Sema::PrintInstantiationStack), under the error and before its own notes: `in
 %% instantiation of function template specialization 'f<C>' requested here' at the call's line, and each instance whose body asked it
 dr_inst_of(not_lowered(W), _) :- ( W == this_not_captured ; W = with_notes(this_not_captured, _) ), !.   % ... none of an error that the template's own text has (1.6.219, ir_inst_defined/1)
-dr_inst_of(not_lowered(W), Wh) :- ccl_lang(cpp), \+ nb_current('$dr_dry', yes), ( nonvar(Wh), Wh = where(Name, _), atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail) -> true ; catch('$cpp_inst_err'(W0-L0, Name), _, fail), W0 =@= W, ( Wh = where(_, line(L)), integer(L), integer(L0) -> L == L0 ; true ), \+ ( nonvar(Wh), Wh = where(_, line(L2)), cpp_rc_def_said(W, L2) ) ), !, nb_setval('$dr_err_inst', Name), catch(ir_inst_chain(Name, 8, Ns), _, Ns = []), nb_setval('$dr_err_chain', Ns).
+dr_inst_of(not_lowered(W), Wh) :- ccl_lang(cpp), \+ nb_current('$dr_dry', yes), ( nonvar(Wh), Wh = where(Name, _), atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail) -> true ; catch('$cpp_inst_err'(W0-L0, Name), _, fail), W0 =@= W, ( Wh = where(_, line(L)), integer(L), integer(L0) -> L == L0 ; true ), \+ ( nonvar(Wh), Wh = where(_, line(L2)), cpp_rc_def_said(W, L2) ) ), !, nb_setval('$dr_err_inst', Name), catch(ir_inst_chain(Name, 2000, Ns), _, Ns = []), nb_setval('$dr_err_chain', Ns).
 dr_inst_err_say(F0) :- ( nb_current('$dr_inst', [_|_]) -> nb_setval('$dr_err_chain', []), dr_inst_say(F0) ; nb_current('$dr_err_chain', Ns), Ns \== [] -> nb_setval('$dr_err_chain', []), nb_setval('$dr_inst', [Ns]), dr_inst_say(F0), nb_setval('$dr_inst', []) ; nb_setval('$dr_inst_last', []) ), nb_setval('$dr_err_inst', none).
 %% AN ERROR IN A HEADER IS LED BY THE INCLUDES THAT BROUGHT IT, AS CLANG LEADS IT (1.6.37): `In file included from
 %% main.c:1:', the outermost first, a line for each header between -- the chain of each header of the unit, noted after

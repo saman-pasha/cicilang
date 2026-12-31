@@ -316,10 +316,11 @@ cpp_stmt_(Ctx, if_consteval(L, Neg, T, E), ifce(L, CT1, RT1)) :- !,
 %% `await_resume()'. The lowering is LLVM's switch-resumed coroutine.
 cpp_stmt_(Ctx, co_return(L, none), S) :- !, cpp_stmt(Ctx, block([expr(L, call(member(id('$promise'), return_void), [])), coro_return(L)]), S).
 cpp_stmt_(Ctx, co_return(L, E), S) :- !, cpp_stmt(Ctx, block([expr(L, call(member(id('$promise'), return_value), [E])), coro_return(L)]), S).
+cpp_stmt_(Ctx, coro_params(L, Cs), '$splice'(Ds)) :- !, cpp_coro_copies(Cs, Ctx, L, Ds, Is), nb_setval('$cpp_coro_cinit', Is).   % each copy's object declared, made after the state's allocation (1.6.285)
 cpp_stmt_(Ctx, coro_promise(L, PT, Init), D) :- !, cpp_stmt(Ctx, declaration(L, none, PT, [var('$promise', PT, Init)]), S),   % THE PROMISE IS CONSTRUCTED ONCE THE STATE IS ALLOCATED ([dcl.fct.def.coroutine]/5, /10; 0.205): its storage declared here, where the lowering's `llvm.coro.id' takes it, and its constructor and its destructor's defer after the allocation (below)
     ( S = '$splice'([D|Rest]), D = declaration(_, _, _, _) -> true ; D = S, Rest = [] ), nb_setval('$cpp_coro_pinit', Rest).
 cpp_stmt_(Ctx, coro_begin(L, P, As), '$splice'([coro_begin(L, P, A, F)|Rest])) :- !, cpp_coro_alloc(Ctx, L, As, A, F),   % the coroutine state's allocation (0.202), then the promise's construction: where `get_return_object_on_allocation_failure()' answers a null state, no promise was built and none is destroyed -- it was built first and destroyed on that return
-    ( nb_current('$cpp_coro_pinit', Rest0) -> Rest = Rest0 ; Rest = [] ), nb_setval('$cpp_coro_pinit', []).
+    ( nb_current('$cpp_coro_pinit', Rest0) -> true ; Rest0 = [] ), nb_setval('$cpp_coro_pinit', []), ( nb_current('$cpp_coro_cinit', CRest) -> true ; CRest = [] ), nb_setval('$cpp_coro_cinit', []), append(CRest, Rest0, Rest).
 cpp_stmt_(_, coro_return(L), coro_return(L)) :- !.
 cpp_stmt_(_, coro_done(L), coro_done(L, D)) :- !, cpp_coro_dealloc(D).
 cpp_stmt_(Ctx, coro_body(L, S0), coro_body(L, S)) :- !, cpp_stmt(Ctx, S0, S).
@@ -846,12 +847,29 @@ cpp_coro_skeleton(Ret, Params, block(Ss), block(Sk)) :- cpp_coro_can(Ss), ( cpp_
     ( Ss = [S1|_], arg(1, S1, L), integer(L) -> true ; L = 0 ), P = id('$promise'), append(Ss, [coro_falloff(L)], Ss2),
     cpp_promise_init(PT, Params, Init), cpp_coro_guard(L, P, block(Ss2), Guarded),
     findall(A, ( member(Pm, Params), cpp_coro_param_arg(Pm, A) ), AllocArgs),
-    Sk = [coro_promise(L, PT, Init), coro_begin(L, '$promise', AllocArgs),
+    findall(c(N, T), ( member(Pm, Params), cpp_coro_param_copied(Pm, N, T) ), Cps),
+    Sk = [coro_params(L, Cps), coro_promise(L, PT, Init), coro_begin(L, '$promise', AllocArgs),
           coro_ret(L, call(member(P, get_return_object), [])),
           expr(L, co_await_raw(call(member(P, initial_suspend), []), initial)),
           coro_body(L, Guarded),
           expr(L, co_await_raw(call(member(P, final_suspend), []), final)),
           coro_done(L)].
+cpp_coro_copies([], _, _, [], []).
+cpp_coro_copies([c(N, T)|Cs], Ctx, L, [D1, D|Ds], Is) :- ccl_gensym('$cp', R), cpp_stmt(Ctx, declaration(L, none, T, [var(R, ref([], T), id(N))]), D0), cpp_coro_named(D0, N, '$param'(N), D1), cpp_stmt(Ctx, declaration(L, none, T, [var(N, T, move(id(R)))]), S),
+    ( S = '$splice'([D|Rest]), D = declaration(_, _, _, _) -> true ; D = S, Rest = [] ), cpp_coro_copies(Cs, Ctx, L, Ds, Is1), append(Rest, Is1, Is).
+%% ... the copy's name in the walked body, `a$co', which the parameter's own stands beside
+cpp_coro_body(block([coro_params(_, Cs)|_]), B0, B) :- Cs = [_|_], !, findall(N-M, ( member(c(N, _), Cs), atom_concat(N, '$co', M) ), Ns), cpp_coro_renamed(B0, Ns, B).
+cpp_coro_body(_, B, B).
+cpp_coro_named(T, N, M, T1) :- ( T == id(N) -> T1 = id(M) ; compound(T) -> T =.. [F|As], findall(X, ( member(A, As), cpp_coro_named(A, N, M, X) ), Bs), T1 =.. [F|Bs] ; T1 = T ).
+cpp_coro_renamed(T, _, T) :- \+ compound(T), !.
+cpp_coro_renamed(id('$param'(N)), _, id(N)) :- !.
+cpp_coro_renamed(id(N), Ns, id(M)) :- atom(N), memberchk(N-M, Ns), !.
+cpp_coro_renamed(var(N, T0, I0), Ns, var(M, T, I)) :- atom(N), !, ( memberchk(N-M, Ns) -> true ; M = N ), cpp_coro_renamed(T0, Ns, T), cpp_coro_renamed(I0, Ns, I).
+cpp_coro_renamed([X|Xs], Ns, [Y|Ys]) :- !, cpp_coro_renamed(X, Ns, Y), cpp_coro_renamed(Xs, Ns, Ys).
+cpp_coro_renamed(T, Ns, T1) :- T =.. [F|As], cpp_coro_renamed(As, Ns, Bs), T1 =.. [F|Bs].
+%% ... A PARAMETER OF CLASS TYPE BY VALUE IS COPIED INTO THE COROUTINE STATE ([dcl.fct.def.coroutine]/13; 1.6.285), moved from the parameter once the state is there and before the promise is made, and destroyed after
+%% it: the body read the caller's temporary, which the end of the full expression had destroyed
+cpp_coro_param_copied(Pm, N, T) :- ( Pm = param(T0, N) ; Pm = param(T0, N, _) ), atom(N), N \== this, N \== anon, \+ T0 = pack(_), catch(cpp_type(T0, T), _, fail), \+ T = ref(_, _), \+ T = rref(_, _), ( cpp_class_of_type(T, _) -> true ; catch(cpp_record_type(T), _, fail) ), !.
 %% THE PROMISE TYPE ([dcl.fct.def.coroutine]/4; 0.110): `std::coroutine_traits<R, P1, ..., Pn>::promise_type', the
 %% implicit object parameter first for a method, as an lvalue reference -- asked through the traits where the program
 %% specializes them (their primary is `R::promise_type' anyway, so a program that does not is served the short way)
@@ -1162,9 +1180,11 @@ cpp_conv_member(How, C, RT, CT0, RCT) :- cpp_conv_member_(exact, How, C, RT, CT0
 cpp_conv_member(How, C, RT, CT0, RCT) :- cpp_conv_member_(fits, How, C, RT, CT0, RCT, _), !.
 %% the type that a conversion function of the class gives, `operator auto()''s and `operator auto *()''s by its declaration, which deduced it (1.6.284; [class.conv.fct]/4): `double d = t;' over one was `no viable conversion'
 cpp_conv_ct(C, CT0, CT) :- cpp_has_auto(CT0), !, cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT1)), Ps, _, _), Ms), CT1 == CT0, cpp_mangle_q(C, operator(conv(CT0)), Qs, Ps, Name), catch(ccl_declared(Name, fn(CT, _, _)), _, fail), \+ cpp_has_auto(CT), !.
+cpp_conv_ct(C, CT0, CT) :- cpp_has_decltype(CT0), cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT1)), _, _, _), Ms), CT1 == CT0, cpp_this_type(C, Qs, [], ThisT), catch(cpp_in_class(C, cpp_with_params([param(ThisT, this)], [], cpp_type(CT0, CT1a))), error(not_lowered(_), _), fail), !, CT = CT1a.   % `operator decltype(f())() const' over a member f (1.6.285)
 cpp_conv_ct(C, CT0, CT) :- cpp_in_class(C, cpp_type_or_self(CT0, CT)).
 cpp_conv_member_(Mode, How, C, RT, CT0, RCT) :- cpp_conv_member_(Mode, How, C, RT, CT0, RCT, _).
-cpp_conv_member_(Mode, How, C, RT, CT0, RCT, Qs) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), ( How == explicit -> true ; \+ cpp_is_explicit(C, Qs) ),
+cpp_conv_member_(Mode, How, C, RT, CT0, RCT, Qs) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), ( memberchk(requires(_), Qs) -> cpp_method_viable(C, Qs, []) ; true ), (   % (one whose constraint does not hold is no candidate, 1.6.285)
+        How == explicit -> true ; \+ cpp_is_explicit(C, Qs) ),
     cpp_conv_ct(C, CT0, CT), ccl_resolve_type(CT, RCT0), cpp_conv_result_type(RCT0, RCT), cpp_conv_mode(Mode, RT, RCT), \+ cpp_conv_explicit_other(C, Qs, RT, RCT).
 cpp_conv_member_(Mode, How, C, RT, CT0, RCT, Qs) :- cpp_base_scope(C, B), cpp_conv_member_(Mode, How, B, RT, CT0, RCT, Qs).
 %% ... AN EXPLICIT ONE GIVES ITS OWN TYPE ALONE, or one that a qualification makes of it ([over.match.conv]/1.1; 1.6.214): `long l(s);', `double f{s};',
@@ -1890,7 +1910,7 @@ cpp_throw_movable(E) :- cpp_implicitly_movable(E), E = id(N), ccl_locals(Fs), ap
 %% A RETURNED VALUE OF THE RESULT'S CLASS IS CONSTRUCTED through its copy or move constructor where its class has a destructor,
 %% or a copy or a move constructor with a body of its own (0.197: such a class without a destructor was copied as its bytes,
 %% and the constructor's effects were lost); a defaulted one is memberwise, which the bytes are where nothing is destroyed
-cpp_ret_constructs(C) :- cpp_dtor(C, _), !.
+cpp_ret_constructs(C) :- cpp_dtor_there(C), !.
 cpp_ret_constructs(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, [P], I, _), Ms), I \= memberwise(_, _), ( cpp_special_param(P, C, ref) ; cpp_special_param(P, C, rref) ), !.
 cpp_ret_constructs(C) :- cpp_plain_copied(C).
 cpp_ret_constructs(C) :- cpp_deep_copied(C).   % ... or holds one whose copy is a function's (1.6.196)
@@ -2521,6 +2541,7 @@ cpp_ref_init_asked(T) :- catch(ccl_resolve_type(T, RT), _, fail), ( RT = rref(_,
 %% function's name, qualified too, is no rvalue of the misfit's pair (cpp_rvalue_lref_pair/2)
 cpp_ref_init_unasked(X0) :- catch(ccl_resolve_type(X0, X), _, fail), X = base(_, S), memberchk(void, S), !.
 cpp_generated_init(T) :- compound(T), ( T = id(X), atom(X), sub_atom(X, 0, 1, _, '$') -> true ; T =.. [_|As], member(A, As), cpp_generated_init(A) ), !.   % a name that the desugaring made stands in it
+cpp_ref_init_words(T, I, W) :- \+ nb_current('$cpp_lam_this', yes), ck_sub_term(Y, I), Y == this, catch(ccl_type_of(id(this), ptr(_, base(_, [typedef(Cx)]))), _, fail), atom(Cx), cpp_closure_class(Cx), !, cpp_quiet_type(Cx, I, I1, _), nb_setval('$cpp_lam_this', yes), ( catch(cpp_ref_init_words(T, I1, W), _, fail) -> nb_setval('$cpp_lam_this', no) ; nb_setval('$cpp_lam_this', no), fail ).   % the captured this, in a lambda's body (1.6.285): `[this]() -> A & { return *this; }' was the closure's
 cpp_ref_init_words(T, I, W) :- cpp_lref_misfit([param(T, '$r')], [I], K, RT, AT), \+ cpp_auto_result(AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), !, cpp_lref_words(K, RT, RS, AS, W).   % an initializer's undeduced `auto' says nothing (1.6.135): `double &l = t5(a);' over an `auto &&t5(A &&)' was `... unrelated type 'auto''
 cpp_ref_init_words(T, I, W) :- cpp_rref_lvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_prvalue(T, I, W), !.
@@ -3401,9 +3422,9 @@ cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param
 %% A BRACED ARGUMENT TO A REFERENCE TO AN ARRAY OF SCALARS binds a temporary array of its items ([dcl.init.list]/3.10,
 %% [dcl.init.ref]/5.3; 0.206): `std::to_array({7, 8, 9})' over `to_array(_Tp (&&)[_Size])' reached the lowering as a bare
 %% braced list
-cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), ( PT = ref(_, AT0) ; PT = rref(_, AT0) ), catch(ccl_resolve_type(AT0, arr(_, ET0)), _, fail), catch(cpp_type(ET0, ET), _, fail), \+ cpp_elem_class(ET, _), !,
-    length(Items, N), AT = arr(int(N), ET), ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, AT),
-    A1 = stmt_expr(block([declaration(0, none, AT, [var(Tmp, AT, init(Items))]), expr(0, id(Tmp))])), cpp_copies_(Ps, As, Bs).
+cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), ( PT = ref(_, AT0) ; PT = rref(_, AT0) ), catch(ccl_resolve_type(AT0, arr(_, ET0)), _, fail), catch(cpp_type(ET0, ET), _, fail), \+ ( cpp_elem_class(ET, EC), ( nb_getval('$cpp_in_lib', yes) -> true ; cpp_elem_made(EC) ) ), !,   % (a class of data alone too, 1.6.285: `f({{1, true}, {2, false}})' over `const P<int, bool> (&)[2]' reached the lowering as a list)
+    length(Items, N), AT = arr(int(N), ET), ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, AT), ( cpp_elem_class(ET, _) -> cpp_init_convs(AT, init(Items), I1) ; I1 = init(Items) ),
+    A1 = stmt_expr(block([declaration(0, none, AT, [var(Tmp, AT, I1)]), expr(0, id(Tmp))])), cpp_copies_(Ps, As, Bs).
 %% ... AND ONE TO A REFERENCE TO AN ARRAY OF OBJECTS a temporary array of objects (0.208; cpp_obj_array/5, an initializer_list's
 %% array's road): each element built in place from its item, in order, and destroyed at the end of the full-expression, the last
 %% first -- `std::to_array<std::string>({"x", "yy"})' was refused, `not lowered yet: expr(init(...))'
