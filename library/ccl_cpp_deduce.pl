@@ -542,6 +542,8 @@ cpp_targ_faulty_(V, KT, _) :- ( ccl_resolve_type(KT, RT), ( ccl_is_bool_type(RT)
 %% through it (`'$cpp_gagg:'') and its address is static. `name<"hello">()' over `template <Str S> const char *name() { return
 %% S.s; }' bound S to the literal itself and was refused `no_member(s, const char *)'. An argument that is already such an object
 %% (a parameter handed on) is that object; one the evaluator cannot convert keeps the argument as it is.
+%% ... a block's constexpr object's own value (1.6.283; [temp.arg.nontype]/1), a plain struct's too: `constexpr A k{3}; F<k>().g()' was `template_argument_not_constant', the object no other unit nor instance sees
+cpp_class_nttp(K0, Acc, id(Nk), id(N)) :- K0 = base(_, [typedef(_)]), atom(Nk), \+ cpp_tpo_name(id(Nk)), cpp_subst(K0, Acc, K), cpp_local_tpo(Nk, K, N), !.
 cpp_class_nttp(K0, Acc, A, id(N)) :- K0 = base(_, [typedef(_)]), \+ cpp_tpo_name(A),
     cpp_subst(K0, Acc, K), K = base(Q, [typedef(TN)]),
     (   atom(TN), \+ catch(cpp_class_l(TN, _), _, fail), \+ catch(ccl_typedef_of(TN, _), _, fail), catch(cpp_ctad_args(TN, [A], TArgs), error(not_lowered(_), _), fail)
@@ -549,8 +551,11 @@ cpp_class_nttp(K0, Acc, A, id(N)) :- K0 = base(_, [typedef(_)]), \+ cpp_tpo_name
     ;   T0 = K ),
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), cpp_class_of_type(T, C), !,
     ( A = compound_lit(_, init(Items)) -> I = init(Items) ; I = '$cpp_walked'(A) ),
-    catch(cpp_fold_ctor_value(T, C, I, Init), _, fail),
-    ( T = base(TQ, TS), \+ memberchk(const, TQ) -> CT = base([const|TQ], TS) ; CT = T ),
+    catch(cpp_fold_ctor_value(T, C, I, Init), _, fail), cpp_tpo_put(T, Init, N).
+%% ... its name in a function is another object's in the next, so an argument is the object of its value before any instance is looked for
+cpp_local_tpo(Nk, K, N) :- nb_getval('$cpp_in_lib', no), catch(ccl_fr_find('$ccl_scope', '$lagg'(Nk), agg(T1, Init1)), _, fail), cpp_rec_tag(T1, C1), ( K == none -> T = T1 ; catch(cpp_type(K, T), error(not_lowered(_), _), fail), cpp_rec_tag(T, C), C == C1 ),
+    ( Init1 = '$value'(V0) -> V = V0 ; catch(cpp_eval_init(T, Init1, [], _, V), _, fail) ), cpp_eval_init_term(V, Init), cpp_tpo_put(T, Init, N).
+cpp_tpo_put(T, Init, N) :- ( T = base(TQ, TS), \+ memberchk(const, TQ) -> CT = base([const|TQ], TS) ; CT = T ),
     term_to_atom(CT-Init, At), atom_codes(At, Cs), ccl_fold(Cs, 7, 31, F1), ccl_fold(Cs, 11, 37, F2), atomic_list_concat(['$tpo_', F1, '_', F2], N),
     (   cpp_instance_done(N) -> true
     ;   cpp_instance_note(N, tpo), ccl_gdeclare([N-CT]), ccl_tables_changed, atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(CT, Init, global)),
@@ -1113,13 +1118,15 @@ cpp_subst(class(K, C, Bs, Ms), B, class(K, C, Bs1, Ms1)) :- is_list(Ms), member(
 cpp_subst(requires_expr(Ps, Rs), B, requires_expr(Ps1, Rs1)) :- !, cpp_param_packs(Ps, B, B1), cpp_subst(Ps, B1, Ps1), cpp_subst(Rs, B1, Rs1).   % A REQUIRES-EXPRESSION'S OWN PARAMETER PACK expands with the bindings as a function's does (0.126): `requires(_Fn &&__fn, _Args &&...__args) { std::invoke(std::forward<_Fn>(__fn), std::forward<_Args>(__args)...); }' is the concept `invocable', its parameters became `__args$1', `__args$2' and its body kept `__args' -- found nowhere, so an enclosing function's variable of that name was found: libc++ 21's `__try_constant_folding(..., basic_format_args __args)' made `std::ranges::find_first_of(__fmt, array{'{', '}'})' fail `indirectly_comparable', and every std::format and std::print with it (stdformat.cpp, stdprint.cpp, reqpack.cpp)
 cpp_subst(fn(R, Ps, X), B, fn(R1, Ps1, X1)) :- !, cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst(Ps, B1, Ps2), cpp_params_own(tmpl, Ps2, Ps1), cpp_subst(X, B1, X1).
 cpp_subst(memptr(C0, Q, T0), B, memptr(C, Q, T)) :- !,                                          % the CLASS of a pointer to member is a bare name in the term, so the binding is read by hand: `_Rp _Tp::*'
-    ( atom(C0), memberchk(C0-A, B), cpp_class_of_type(A, C1) -> C = C1 ; C = C0 ), cpp_subst(T0, B, T).
+    ( atom(C0), memberchk(C0-A, B), ( cpp_class_of_type(A, C1) -> true ; cpp_rec_tag(A, C1), atom(C1) ) -> C = C1 ; C = C0 ), cpp_subst(T0, B, T).   % (a plain struct's too, 1.6.283: `T g(const C &, T C::*)' over one was `no matching function')
 cpp_subst(template(L, TPs, M), B, template(L, TPs1, M1)) :- !, cpp_shadow(TPs, B, B10), cpp_later_params(M, TPs, B10, B1), cpp_subst_tparams(TPs, B1, TPs1), cpp_subst(M, B1, M1).   % a member template's own parameters shadow; its defaults and value types take the class's bindings (`class _Ap = _Alloc')
 %% A BASE CLAUSE NAMING A BOUND TYPE PARAMETER takes the class the parameter is bound to (0.93): libc++ 18 builds its
 %% containers on `__compressed_pair_elem<_Tp, _Idx, true> : private _Tp' (and its tuple on `__tuple_leaf<_Ip, _Hp, true> :
 %% private _Hp'), and a base clause is `base(Access, Name)' with the name a BARE ATOM, which the walk below left as it was
 %% -- the instance then refused base_not_registered('_Tp', ...). The overloaded functor is told apart by its first argument:
 %% a type is `base(Qualifiers, Specifiers)', a base clause `base(none | public | private | protected, Name)'.
+%% ... and a friend that is the template's parameter (1.6.283; [class.friend]/3), `friend T;', the class it is bound to; one of no class befriends nothing
+cpp_subst(friend_class(P), B, friend_class(X)) :- atom(P), memberchk(P-A, B), !, ( cpp_bound_base(A, X) -> true ; X = '$no_friend' ).
 cpp_subst(base(Acc, virtual(P)), B, base(Acc, virtual(X))) :- cpp_base_access(Acc), atom(P), memberchk(P-A, B), cpp_bound_base(A, X), !.
 cpp_subst(base(Acc, P), B, base(Acc, X)) :- cpp_base_access(Acc), atom(P), memberchk(P-A, B), cpp_bound_base(A, X), !.
 %% ... AND A CONSTRUCTOR INITIALIZER NAMING THAT PARAMETER names the class it is bound to (0.100): libc++'s

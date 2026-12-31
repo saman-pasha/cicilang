@@ -1314,7 +1314,7 @@ ccl_parts_batch(Ps, _, [], Ps).
 %% (cicilang++ never runs over a store, where such a clause would be refused). The names are the desugaring's index
 %% names (cpp_index_name/2); an item with none is never asked for by name and is left out.
 ccl_ast_file(F, A) :- atom_length(F, N), N1 is N - 4, sub_atom(F, 0, N1, 4, B), atom_concat(B, '.ast.pl', A).
-ccl_ast_write(F, unit(Is)) :- ccl_ast_file(F, A), ccl_flat_items([], Is, Flat), cpp_ns_quals(Flat, Qs),
+ccl_ast_write(F, unit(Is)) :- ccl_ast_file(F, A), ccl_flat_items([], Is, Flat), cpp_ns_tables, cpp_ns_quals(Flat, Qs),
     ccl_ast_head(H), ccl_tmp_name(A, T), write_file_from_codes(T, H), ccl_ast_chunks(Flat, Qs, 100, T), ccl_ast_nds(T), rename_file(T, A).
 %% ... and its functions of `nodiscard' (1.6.214, ccl_lib_nd_note/2)
 ccl_ast_nds(T) :- ( nb_current('$ccl_hdr_nds', L0), L0 \== [] -> sort(L0, L), findall(A, ( member(nd(N, C, K), L), term_to_atom('$cpp_hdr_nd'(N, C, K), A0), atom_concat(A0, '.\n', A) ), As), ccl_append_parts(T, As) ; true ).

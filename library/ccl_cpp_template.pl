@@ -147,7 +147,7 @@ cpp_targs_fault_at(N, TPs0, Args, Kd, AL, W, At, Ps) :- \+ ( member(A, Args), co
 cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ), cpp_targs_params(TPs0, TPs), length(Args, NA), length(TPs, NP),
     (   \+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ), NA > NP -> How = many, P = none
     ;   ( append(Pre, [tparam(K9, P9, D9)|_], TPs), cpp_pack_kind(K9) -> ( K9 == pack, \+ memberchk(ttp(P9, _), TPs0) -> K8 = type ; K9 = vpack(K8) -> true ; K8 = template ), length(Pre, N9), findall(tparam(K8, P9, D9), ( between(1, NA, X9), X9 > N9 ), Es), append(Pre, Es, TPs2) ; TPs2 = TPs ),   % the pack takes every argument after its place, `template <class... Ts, bool F = false>'
-        nth0(J, Args, A1), nth0(J, TPs2, tparam(K2, P, _)), ( cpp_targ_misfits(K2, A1, [W]) -> true ; compound(K2), \+ cpp_pack_kind(K2), A1 = id(V), atom(V), cpp_local(V), \+ ( catch(cpp_targ_bound(K2, A1, A2), _, fail), A2 \= id(_) ), W = 'non-type template argument is not a constant expression' ; compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), cpp_targ_unfit(RT, KT, A1, W) )), _, fail) ) -> How = kind(W) ).
+        nth0(J, Args, A1), nth0(J, TPs2, tparam(K2, P, _)), ( cpp_targ_misfits(K2, A1, [W]) -> true ; compound(K2), \+ cpp_pack_kind(K2), A1 = id(V), atom(V), cpp_local(V), \+ ( catch(cpp_targ_bound(K2, A1, A2), _, fail), ( A2 \= id(_) -> true ; cpp_tpo_name(A2) ) ), W = 'non-type template argument is not a constant expression' ; compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), cpp_targ_unfit(RT, KT, A1, W) )), _, fail) ) -> How = kind(W) ).
 %% ... or whose value its parameter's type does not take, a converted constant ([temp.arg.nontype]/2; 1.6.214): `f<1.5>()', `g<300>()' of a `char' and `h<0>()' of an `int *' were
 %% called with the value cut to the type, with no word; the read's faulty arguments are asked (ccl_targ_const/2)
 cpp_targ_unfit(ptr(_, _), KT, A, W) :- ( A = int(_) -> ir_type_aka(KT, T), atomic_list_concat(['conversion from \'int\' to \'', T, '\' is not allowed in a converted constant expression'], W) ; A = str(_), W = 'pointer to subobject of string literal is not allowed in a template argument' ), !.
@@ -208,6 +208,12 @@ cpp_template_defined(typedef(_, _)).
 %% template arguments as the bindings take them: a type resolved, an expression desugared and folded to its constant
 cpp_targ_values([], []).
 cpp_targ_values([A0|As], [A|Bs]) :- cpp_targ_value(A0, A), cpp_targ_values(As, Bs).
+%% ... A CLASS'S VALUE THAT A CONSTRUCTOR MAKES, `F<A{3}>' and `w<A(6)>' (1.6.283; [temp.arg.nontype]/1), keeps its form, each argument its value: the parameter's object runs the constructor (cpp_class_nttp/4), as a function template's argument does. Walked here, where no
+%% statement holds a temporary, it was `no matching constructor for initialization of 'A''
+cpp_targ_prvalue(A0, A) :- nb_getval('$cpp_in_lib', no), nonvar(A0), ( A0 = braced_temp(call(F, Vs)), A = braced_temp(call(F, Ws)) ; A0 = call(F, Vs), A = call(F, Ws) ), Vs = [_|_], ( F = id(N), atom(N) -> true ; F = scoped(_, _) ), \+ ( F = id(N1), cpp_names_function(N1) ),
+    cpp_targ_prv_name(F, F1), catch(cpp_type(base([], [typedef(F1)]), T), _, fail), cpp_class_of_type(T, C), atom(C), \+ cpp_lib_class(C), cpp_has_ctors(C), \+ cpp_aggregate_class(C), \+ ( member(V, Vs), nonvar(V), V = init(_) ), cpp_targ_values(Vs, Ws), \+ ( member(W, Ws), cpp_is_type(W) ).
+cpp_targ_prv_name(id(N), N) :- !.
+cpp_targ_prv_name(F, F).
 cpp_targ_value(type(T0), T) :- !, cpp_type(T0, T).
 cpp_targ_value('$tref'(E), A) :- !, ( cpp_ref_targ(E, A0) -> A = A0 ; cpp_targ_value(E, A) ).
 cpp_targ_value(A0, A) :- cpp_ns_object_targ(A0, K), !, cpp_targ_value(id(K), A).   % a namespace's object or function whose name a file's type has (1.6.196): `w<n::E>()' over `long E[4]' beside `enum class E'
@@ -249,6 +255,8 @@ cpp_targ_value(A0, A) :- cpp_is_type(A0), !, cpp_type_named(A0, A).   % an argum
 cpp_targ_value(pack(X), pack(X)) :- !.
 cpp_targ_value(A0, A) :- cpp_member_targ(A0, N), !, ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, A0, A1), ( A1 = cast(memptr(C, Q, T), X), is_list(Q) -> A = cast(memptr(C, [mname(N)|Q], T), X) ; A = A1 ).
 cpp_targ_value(A0, A0) :- A0 = cast(memptr(_, Q, _), _), is_list(Q), memberchk(mname(_), Q), !.
+cpp_targ_value(A0, id(N)) :- ( A0 = id(Nk) ; A0 = base([], [typedef(Nk)]) ), atom(Nk), cpp_local_tpo(Nk, none, N), !.   % (1.6.283)
+cpp_targ_value(A0, A) :- cpp_targ_prvalue(A0, A), !.   % (1.6.283)
 cpp_targ_value(A0, A) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, A0, A1),   % IN THE CLASS the argument is written in, as a decltype's expression is: libc++'s __value_func::swap declares `aligned_storage<sizeof(__buf_)>::type __tempbuf', and walked with no context `__buf_' was a name with no type and the bound did not fold
     ( A1 = bool(_) -> A = A1 ; cpp_watched_value(A1, V) -> cpp_typed_value(A1, V, A) ; \+ cpp_lvalue(A1), cpp_unfolded_said(A1, 0, targ_not_constant) ; A = A1 ).   % an object's name may be a reference parameter's, `QR<g>' over `template <int &R>', which reads nothing
      % one that is no constant expression is refused in clang++'s words (1.6.196): `T<f(0)>' that divides by zero built
@@ -486,6 +494,7 @@ cpp_decltype_of(stmt_expr(block(Is)), R) :- append(_, [expr(_, call(id(F), _))],
 cpp_decltype_of(move(X), rref([], T)) :- ccl_type_of(X, T0), T0 \== unknown, !, ccl_unref(T0, T).
 cpp_decltype_of(id(N), T) :- atom(N), ccl_declared(N, T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), catch(cpp_type(T0, T1), error(not_lowered(_), _), fail), ( T1 = ref(_, _) ; T1 = rref(_, _) ), !, T = T1.   % `decltype(x)' of an UNPARENTHESIZED NAME is its DECLARED type, the reference kept ([dcl.type.decltype]/1.3; 0.121): `std::forward<decltype(__rhs_alt)>(__rhs_alt)' in libc++'s variant copy took the alternative by value, forwarded it as an rvalue and moved the source's string out
 cpp_decltype_of(comma(_, B), T) :- cpp_decltype_paren(B, T), !.   % A COMMA IS OF ITS RIGHT OPERAND'S TYPE AND VALUE CATEGORY ([expr.comma]/1; 1.6.13): `decltype(g(), b)' and `decltype((g(), b))' are `int &', never b's declared type
+cpp_decltype_of(E, rref([], T)) :- E = index(_, _), cpp_xvalue_object(E), cpp_exact_type(E, T), T \== unknown, !.   % an element of an xvalue's or a prvalue's array (1.6.283; [expr.sub]/2): `decltype(f().a[0])' was `int &'
 cpp_decltype_of(E, ref([], T)) :- ( E = deref(_) ; E = index(_, _) ; E = assign(_, _, _) ; E = preinc(_) ; E = predec(_) ), cpp_exact_type(E, T), T \== unknown, !.   % (an assignment and a prefix step are lvalues too, [expr.ass]/1 and [expr.pre.incr]/1; 1.6.13) AN LVALUE EXPRESSION IS `T &' ([dcl.type.decltype]): `using __reference = decltype(*__first)' is `const string &' for a `const string *', and read as the plain `string' the range insert's `forward<__reference>' handed an RVALUE on -- the MOVE constructor took each element out of the caller's range
 %% decltype OF A CONDITIONAL over two glvalues of one value category is a reference to their common type, the
 %% qualifiers of both ([expr.cond]/4; 0.109), and decltype OF A CALL through a function reference or pointer is its

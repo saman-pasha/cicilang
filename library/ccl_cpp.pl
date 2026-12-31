@@ -359,13 +359,21 @@ cpp_qd_split(class(K, scoped(Qs, T), Bs, Ms), Qs, T, class(K, T, Bs, Ms)) :- Ms 
 %% namespace -- `struct q::A::B' becomes a block of its own, above -- and a union's as a struct's: `namespace q { struct A { union U;
 %% }; union A::U { ... }; }' was `variable has incomplete type 'union A.U'', since the class's road takes a struct's alone
 %% ... whose own members may hold the class, complete at the definition (1.6.214): `class O { struct I; }; struct O::I { O o; };' was `field has incomplete type 'O''
+%% ... AT ITS OWN PLACE WHERE IT NAMES WHAT STANDS BETWEEN THE TWO (1.6.283; [class.nest]/3, [basic.lookup.unqual]/7), the private implementation's common form: `struct W { struct I; I *p; }; template <class T> struct K { ... }; struct W::I { K<int> k; };'
+%% was `template_without_body('K')', and a base class, a function template and an overload between them were not seen either. The registration makes the nested class where the item stands (cpp_nested_def/3)
 cpp_qd_nested(Is, Js) :- findall(nd(P, A, T, S1), ( cpp_qd_def_at(Is, [], P, S), cpp_qd_split(S, [A], T, S1), atom(A), atom(T),
-        cpp_qd_class_at(Is, P, A, Ms), cpp_qd_has_nested(Ms, T) ), NDs),
+        cpp_qd_class_at(Is, P, A, Ms), cpp_qd_has_nested(Ms, T), \+ cpp_qd_stays(Is, P, A, T, S1) ), NDs),
     ( NDs == [] -> Js = Is ; cpp_qd_nest_items(Is, [], NDs, Js) ).
 %% a definition by a qualified name, S, at the path P: at file scope or in a namespace's block
 cpp_qd_def_at(Is, P0, P, S) :- member(I, Is),
     (   I = namespace(_, N0, Js), is_list(Js), cpp_qd_seg(N0, N) -> append(P0, [N], P1), cpp_qd_def_at(Js, P1, P, S)
     ;   I = declare(_, base(_, [S])), compound(S), P = P0 ).
+cpp_qd_stays(Is, P, A, T, S1) :- cpp_qd_flat(P, Is, Fs), append(_, [declare(_, base(_, [C]))|Rest], Fs), compound(C), cpp_qd_class_of(C, A, _, _, _), append(Mid, [declare(_, base(_, [S]))|_], Rest), compound(S), cpp_qd_split(S, [A], T, _), !,
+    findall(N, ( member(X, Mid), cpp_ns_declares_now(X, N), N \== A, N \== T ), Ns0), sort(Ns0, Ns), Ns \== [], cpp_qd_names_any(S1, Ns), !.
+cpp_qd_flat([], Is, Is) :- !.
+cpp_qd_flat([N|P], Is, Fs) :- findall(Gs, ( member(namespace(_, N0, Js), Is), is_list(Js), cpp_qd_seg(N0, N), cpp_qd_flat(P, Js, Gs) ), Gss), append(Gss, Fs).
+cpp_qd_names_any(X, Ns) :- atom(X), !, memberchk(X, Ns).
+cpp_qd_names_any(X, Ns) :- compound(X), X =.. [_|As], member(A, As), cpp_qd_names_any(A, Ns), !.
 cpp_qd_class_item(Is, A, Ms) :- member(declare(_, base(_, [C])), Is), cpp_qd_class_of(C, A, Ms, _, _), !.
 cpp_qd_has_nested(Ms, T) :- member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, none), !.
 cpp_qd_nest_items([], _, _, []).
@@ -2564,6 +2572,7 @@ cpp_item(declaration(L, _, _, Vs), _) :- nb_getval('$cpp_in_lib', no), ccl_std_a
     forall(( member(var(N, fn(Ret, Ps, _), _), Vs), atom(N), is_list(Ps) ), ( forall(( member(P, Ps), ( P = param(T, PN) ; P = param(T, PN, _) ), PN \== this, ir_vol_top(T, A) ), cpp_warn(vol_param(A))), ( ir_vol_top(Ret, A) -> cpp_warn(vol_ret(A)) ; true ) )),
     nb_setval('$cpp_line', L0), fail.
 cpp_item(declare(L, base(_, [S])), _) :- cpp_member_enums_check(L, S), fail.   % a class's enumerator that is no constant (1.6.218)
+cpp_item(declare(_, base(_, [S])), []) :- compound(S), nb_getval('$cpp_in_lib', no), cpp_qd_split(S, Qs, T, _), Qs = [_|_], atom(T), catch(cpp_scope_class(Qs, C), _, fail), atomic_list_concat([C, '.', T], Name), catch('$cpp_nested'(Name, _, _, _, _), _, fail), !.   % one made where it was registered (1.6.283, cpp_nested_def/3)
 cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items) :- ( cpp_class_item_name(C0, C) -> true ; C = C0 ), '$cpp_friends'(C, Fs), Fs \== [], !,   % the program's hidden friends, emitted with their class
     retract('$cpp_friends'(C, Fs)), assertz('$cpp_friends'(C, [])),
     cpp_item(declare(L, base(Q, [class(K, C0, Bs, Ms)])), Items0),
@@ -2627,7 +2636,7 @@ cpp_item(declaration(L, Sto, B, Vs0), Out) :- nb_getval('$cpp_in_lib', no), cpp_
 %% namespace scope, as a local's (cpp_decl_pieces/6): the template's name as the type, its arguments deduced from the initializer.
 %% Each was `variable has incomplete type 'Box''
 cpp_item(declaration(L, Sto, B0, [var(N, base(Q, [typedef(TN0)]), I)|Vs]), Out) :- atom(N), cpp_ctad_name(TN0, TN), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),
-    cpp_init_args(I, As), ( As \== [] ; I == init([]) ), cpp_ctad_init(TN, I, As, Args), !,
+    cpp_init_args(I, As), ( As \== [] ; I == init([]) ), cpp_ctad_init(TN, I, As, Args), !, cpp_at_line(L, cpp_ctad_ext(TN)),
     ( Vs == [], catch('$cpp_split'(L, N, Vs1), _, fail) -> true ; Vs1 = Vs ), cpp_ctad_one(L, N, TN, Args, Vs1),
     T1 = base(Q, [typedef(tmpl(TN, Args))]), ( B0 = base(Q0, [typedef(TN0)]) -> B1 = base(Q0, [typedef(tmpl(TN, Args))]) ; B1 = B0 ),
     cpp_item(declaration(L, Sto, B1, [var(N, T1, I)|Vs]), Out).

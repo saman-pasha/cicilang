@@ -261,7 +261,7 @@ cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs = [_|_], nb_getval('$cpp_in_lib
 cpp_expr(_, braced_temp(call(F, Vs)), _) :- Vs = [_|_], nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), catch(cpp_class_of_type(T, C), _, fail), \+ cpp_lib_class(C), cpp_aggregate_class(C), findall(item([], V), member(V, Vs), Items),   % ... and of an aggregate class
     ( cpp_list_excess(T, Vs) -> cpp_refuse_stmt(excess_elements(struct)) ; true ), cpp_narrow_list(T, init(Items)), fail.
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_ctad(F, TN, Args, F1), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),   % A BRACED TEMPORARY OF A CLASS TEMPLATE'S NAME deduces as a braced declaration does, the list first (cpp_ctad_init/4; 0.201): `std::vector{4, 5}' is a vector<int> of two, where the call road deduced through `vector(size_type, const value_type &)' and made four copies of 5
-    findall(item([], V), member(V, Vs), Items), cpp_ctad_init(TN, init(Items), Vs, Args), !, cpp_expr(Ctx, braced_temp(call(F1, Vs)), E).
+    findall(item([], V), member(V, Vs), Items), cpp_ctad_init(TN, init(Items), Vs, Args), !, cpp_ctad_ext(TN), cpp_expr(Ctx, braced_temp(call(F1, Vs)), E).
 cpp_expr(_, braced_temp(call(F, Vs)), _) :- Vs = [_|_], nb_getval('$cpp_in_lib', no), F = id(Nm), atom(Nm), findall(item([], V), member(V, Vs), Items), cpp_braces_barred(prog, base([], [typedef(Nm)]), init(Items)), !.   % (1.6.214)
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs \== [], cpp_braced_class(F, _, C), '$cpp_inst'(C, inst(initializer_list, [ET])), \+ ( Vs = [V], cpp_value_related(V, C) ), !, findall(item([], V1), member(V1, Vs), Items), cpp_init_list(Ctx, ET, Items, E).   % a written list, `std::initializer_list<int>{1, 2}' (1.6.214): `no matching constructor'
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_class(F, T, C), findall(item([], V), member(V, Vs), Items), cpp_il_braced(C, Items, ET), !,
@@ -330,6 +330,7 @@ cpp_expr(Ctx, arrow(X, N), E) :- !, cpp_expr(Ctx, X, X0), cpp_arrow_object(X0, X
     (   cpp_pointee_class_of(X1, C), cpp_data_member(C, N, Hops), Hops \== [] -> cpp_access(X1, N, Hops, E)
     ;   atom(N), cpp_pointee_class_of(X1, C), \+ cpp_data_member(C, N, _), catch(cpp_static_method_class(C, N, _), _, fail) -> cpp_expr(Ctx, scoped([C], N), E)
     ;   cpp_pointee_class_of(X1, C), \+ cpp_data_member(C, N, _), cpp_static_through_object(C, N, E0) -> cpp_static_object_kept(X, X1, E0, E)
+    ;   atom(N), nb_getval('$cpp_in_lib', no), cpp_scalar_arrow(X1, XT) -> cpp_no_arrow(N, XT)   % ... nor has a scalar's pointer (1.6.283): `decltype(p->zz, 1)' over an int * was no substitution failure
     ;   E = arrow(X1, N) ).
 cpp_expr(Ctx, bin('<=>', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1),         % C++20: the three-way comparison, an int for scalars (-1, 0, 1); a class's operator<=> when it has one
     (   nb_getval('$cpp_in_lib', no), ( cpp_op_operand(A1) -> true ; cpp_op_operand(B1) ) -> ( cpp_operator('<=>', A1, [B1], none, E0), E0 \== none -> E = E0 ; cpp_rev_ordering(A1, B1, E) -> true ; cpp_no_ordering(A1, B1) )   % ... of the program's code as each operator is (1.6.280)
@@ -405,6 +406,8 @@ cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B,
     ;   ccl_type_of(A1, AT), AT \== unknown, ccl_resolve_type(AT, arr(_, _)) -> ( ( B1 = move(B0) ; B1 = ccast(static, rref(_, _), B0) ) -> true ; B0 = B1 ), E = call(id(memcpy), [addr(A1), addr(B0), sizeof_type(AT)])   % an array assigned (the memberwise assignment's): its bytes
     ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), cpp_class_of_type_of(B1, C), cpp_implicit_assign(C, B1, Name)   % THE IMPLICIT MEMBERWISE ASSIGNMENT, where no operator= is written
     ->  cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_assign_called(call(id(Name), [Obj, B2]), B2, E1), cpp_rhs_first(E1, E)
+    ;   nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(A1, C), cpp_dtor(C, _), \+ cpp_lib_class(C), \+ cpp_class_of_type_of(B1, C), ccl_type_of(B1, BT), BT \== unknown, ( cpp_deep_copied(C) -> true ; cpp_plain_copied(C) ), cpp_converting_ctor(C, B1)   % ... of a class with a destructor that its members' own assignments serve (1.6.283): `k = 7;'
+    ->  cpp_ambig_assign(C, A1, cpp_as_copy_init(C, cpp_temporary(base([], [typedef(C)]), C, [B1], B2))), cpp_implicit_assign(C, B2, Name), cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B2], [B3]), cpp_assign_called(call(id(Name), [Obj, B3]), B3, E1), cpp_rhs_first(E1, E)
     ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), \+ B1 = move(_) -> ( nb_getval('$cpp_in_lib', no), cpp_assign_apart(C, B1) -> cpp_assign_words(A1, B1, Wa), cpp_refuse_stmt(Wa) ; cpp_refuse(0, assignment_to_a_class_with_destructor(C)) )   % the old value would never be destroyed, the new freed twice; a move into a fresh slot is the holder's business
     ;   nb_getval('$cpp_in_lib', no), cpp_overload_marker(B1), ccl_type_of(A1, AT0), AT0 \== unknown, ccl_unref(AT0, AT), \+ ( cpp_conv_to(B1, AT, B2), B2 \== B1, \+ cpp_set_ret_other(B2, AT) ), cpp_set_misfit(B1, AT, W0)   % ... and one that has none of the place's type (1.6.214)
     ->  ( B = '$member_init'(_) -> W = W0 ; ir_type_aka(AT, AS), ( W0 = with_notes(_, Ns) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(assigning, '<overloaded function type>', AS), Ns, W) ), cpp_refuse_stmt(W)
@@ -456,7 +459,7 @@ cpp_expr(Ctx, compound_lit(T0, init(Items)), stmt_expr(block(Ss))) :- ccl_global
     findall(E2, ( member(item(_, E1), Is), once(cpp_expr(Ctx, E1, E10)), once(cpp_il_item(ET, E10, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss).
 cpp_expr(Ctx, '$cpp_dyn_record'(T0, I0), compound_lit(T, I2)) :- !, cpp_type(T0, T), cpp_list_sans_empty(drop, T, I0, I), cpp_expr(Ctx, I, I9), cpp_set_items(I9, T, I1), cpp_items_elide(T, I1, I2).   % a global record's list, its value the object and no temporary (cpp_dyn_record_value/3); a closure and an overload set by their member's type (1.6.214), `Op op = { [](int a) { return a; }, f() };' being refused
 cpp_expr(Ctx, ccast(functional, base([], [typedef(K)]), X), E) :- nb_getval('$cpp_in_lib', no), cpp_alias_record(K, K1), !, cpp_expr(Ctx, call(id(K1), [X]), E).   % ... `L(4)' too
-cpp_expr(Ctx, compound_lit(T0, I), E) :- !, cpp_type(T0, T), ( nb_getval('$cpp_in_lib', no), I = init([_|_]) -> cpp_narrow_list(T, I) ; true ), cpp_expr(Ctx, I, I2), ( cpp_list_converts(I2) -> nb_setval('$cpp_raw_items', none), cpp_init_convs(T, I2, I1) ; cpp_set_items(I2, T, I1) ), cpp_held_list(T, I1, E).   % an item that names an overload set, by its member's type (1.6.214): `P{g, g}'
+cpp_expr(Ctx, compound_lit(T0, I), E) :- !, cpp_type(T0, T), ( nb_getval('$cpp_in_lib', no), I = init([_|_]) -> cpp_narrow_list(T, I) ; true ), cpp_expr(Ctx, I, I2), ( cpp_list_converts(I2) -> nb_setval('$cpp_raw_items', none), cpp_init_convs(T, I2, I1) ; cpp_set_items(I2, T, I1) ), cpp_ref_items_held(T, I1, I3), cpp_held_list(T, I3, E).   % an item that names an overload set, by its member's type (1.6.214): `P{g, g}'
 %% `Gen{h}' inside the class template Gen is read as a functional cast (the reader knows Gen as a template there):
 %% to an AGGREGATE of another class's value it is LIST-INITIALIZATION ([dcl.init.list]), the first member from it --
 %% a coroutine's `return Gen{handle}' (0.108)
@@ -967,6 +970,7 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     ->  cpp_int_ptr_term(Site, other, ptr_fp, TA, B, TB, W) ).
 %% A POINTER TO MEMBER TAKES A NULL POINTER CONSTANT, ONE OF ITS OWN TYPE AND ONE OF A BASE'S MEMBER ([conv.mem]/1, /2; 1.6.214): `int A::*p = &B::j;', a member of another
 %% type, a derived class's, one by a virtual base and an integer were built, at each site, and so was a pointer to member for an integer and a pointer
+cpp_memptr_misfit(memptr(_, _, _), RB, _, _) :- cpp_rec_tag(RB, _), !, fail.   % (a class's value, by its conversion or with none, 1.6.283)
 cpp_memptr_misfit(memptr(C0, _, M0), RB, B, K) :- !, B \== nullptr, \+ cpp_null_literal(B), \+ RB = base(_, [nullptr_t]), \+ cpp_fn_set_src(B),
     (   RB = memptr(D0, _, N0) -> cpp_mp_class(C0, C), cpp_mp_class(D0, D), once(ccl_resolve_type(M0, M)), once(ccl_resolve_type(N0, N)),
         (   C \== D -> ( cpp_derives(C, D) -> ( cpp_mp_types(M, N, _) -> true ; cpp_vbases_of(C, Vs), memberchk(D, Vs), V = virtual ) ; true ), ( V == virtual -> dr_class_spelled(D, S1), dr_class_spelled(C, S2), K = virtual(S1, S2) ; K = fntype(classes(C, D)) )
@@ -1582,7 +1586,7 @@ cpp_assign_name(scoped(P, operator('=')), arrow, id(this), P) :- P \== [global].
 cpp_assign_named(M, _) :- var(M), !, fail.
 cpp_assign_named(operator('='), []).
 cpp_assign_named(scoped(P, operator('=')), P).
-cpp_assign_object(Ctx, K, X0, Path, O) :- cpp_expr(Ctx, X0, X1), ( K == arrow -> cpp_arrow_object(X1, P1), X = deref(P1) ; X = X1 ), ( Path == [] -> O = X ; cpp_qual_object(X, Path, operator('='), _, O) ).
+cpp_assign_object(Ctx, K, X0, Path, O) :- cpp_expr(Ctx, X0, X1), ( K == arrow -> cpp_arrow_object(X1, P1), X = deref(P1) ; X = X1 ), ( Path == [] -> O = X ; cpp_qual_object(X, Path, operator('='), C, O0), ( catch(ccl_type_of(O0, OT), _, fail), cpp_rec_tag(OT, Tg), atom(C), atom_concat(C, '.nv', Tg) -> O = deref(cast(ptr([], base([], [typedef(C)])), addr(O0))) ; O = O0 ) ).   % (a base over a virtual base by its own type, 1.6.283: `e.D::operator=(a)' was `no viable overloaded '=''
 %% ... of a record that writes no operator=, or none that copies while the argument is one of the class
 cpp_assigns_itself(O, A) :- cpp_class_of_type_of(O, C), !, ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ),
     (   \+ member(method(_, _, _, operator('='), _, _, _), Ms), \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail) -> true
@@ -2083,8 +2087,10 @@ cpp_new_items(Items0, T, P, Bt, Placed, K) :- findall(V, ( member(I, Items0), ( 
 cpp_new_items_([], _, _, _, K, [], K).
 cpp_new_items_([V0|Is], T, P, Bt, K0, [expr(0, '$cpp_make'(index(id(P), int(K0)), T, V))|Ss0], K) :- ( V0 = item(_, V) -> true ; V = V0 ), V \= init(_), cpp_class_of_type(T, C), cpp_has_ctors(C),   % an item that is a prvalue of the element's class is the element (1.6.196)
     ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), cpp_raw_made(Cx, V, C), !, K1 is K0 + 1, ( Bt == none -> Ss0 = Ss ; Ss0 = [expr(0, preinc(id(Bt)))|Ss] ), cpp_new_items_(Is, T, P, Bt, K1, Ss, K).
+cpp_new_items_([V0|Is], T, P, Bt, K0, [expr(0, '$cpp_make'(index(id(P), int(K0)), T, braced_temp(call(id(C), As))))|Ss0], K) :- ( V0 = item(_, V) -> true ; V = V0 ), V = init(Sub), nb_getval('$cpp_in_lib', no), \+ member(item([_|_], _), Sub), cpp_class_of_type(T, C), atom(C), \+ cpp_lib_class(C), cpp_il_ctor(C, _), !,   % a list for a class with an initializer_list constructor (1.6.283): `new L[2]{{1}, {2, 3}}' was `no matching constructor'
+    findall(X, member(item(_, X), Sub), As), K1 is K0 + 1, ( Bt == none -> Ss0 = Ss ; Ss0 = [expr(0, preinc(id(Bt)))|Ss] ), cpp_new_items_(Is, T, P, Bt, K1, Ss, K).
 cpp_new_items_([V0|Is], T, P, Bt, K0, [expr(0, new_at([addr(index(id(P), int(K0)))], N1))|Ss0], K) :- ( V0 = item(_, V) -> true ; V = V0 ),
-    ( V = init(Sub) -> ( member(item([_|_], _), Sub) -> N1 = new_brace(T, [compound_lit(T, V)]) ; findall(X, member(item(_, X), Sub), As), N1 = new(T, As) ) ; N1 = new(T, [V]) ),   % (a designated list whole, 1.6.214: `new T[2]{{.b = 4}, {5}}' put the 4 in the first member)
+    ( V = init(Sub) -> ( member(item([_|_], _), Sub) -> N1 = new_brace(T, [compound_lit(T, V)]) ; findall(X, member(item(_, X), Sub), As), N1 = new(T, As) ) ; N1 = new(T, [V]) ),% (a designated list whole, 1.6.214: `new T[2]{{.b = 4}, {5}}' put the 4 in the first member)
     ( Bt == none -> Ss0 = Ss ; Ss0 = [expr(0, preinc(id(Bt)))|Ss] ), K1 is K0 + 1, cpp_new_items_(Is, T, P, Bt, K1, Ss, K).
 %% `new T[n]' OF A SCALAR OR OF A CLASS WITH NOTHING TO RUN (0.202): the array allocation function's block over n elements; `new T[n]()'
 %% and `new T[n]{a, b}' value-initialize, its bytes zero, the items stored over them ([expr.new]/24) -- calloc's before
@@ -2226,8 +2232,14 @@ cpp_qualified_hides(N) :- nb_current('$cpp_qname', q(N0, Sc)), N0 == N, nb_getva
 %% one as the callee -- `::k(6)' and `n::k(6)' of a function emitted as `k' beside `int (*k)(int) = dbl;' called dbl, where
 %% clang++ calls the file's `k'. It is `call(global_fn(k), ...)', which the inference types by the file's declaration and
 %% the lowering calls by its symbol (ir_global_call/5)
-cpp_global_callee(call(id(N), As), call(global_fn(N), As)) :- atom(N), cpp_local_object(N), catch(ccl_gdeclared(N, T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
+cpp_global_callee(call(id(N), As), E) :- atom(N), cpp_local_object(N), catch(ccl_gdeclared(N, T), _, fail), catch(ccl_resolve_type(T, fn(RT, Ps, V)), _, fail), !, ( cpp_global_thunk(N, RT, Ps, V, K) -> E = call(id(K), As) ; E = call(global_fn(N), As) ).
 cpp_global_callee(E, E).
+%% ... one of the program that gives a pointer or a plain struct through a function of a name apart (1.6.283), so that the safe part follows what its result borrows: `int g = 4; int *p = ::g(&k);' was `plain pointer not consumed', and a
+%% range-for's `begin' beside a local begin
+cpp_global_thunk(N, RT, Ps, false, K) :- nb_getval('$cpp_in_lib', no), is_list(Ps), cpp_fn_of_program(N), catch(ccl_resolve_type(RT, RR), _, fail), ( RR = ptr(_, _) -> true ; RR = base(_, [struct(_, _)]) ), \+ ( member(P, Ps), cpp_param_type_of(P, PT), \+ cpp_thunk_simple(PT) ),
+    atom_concat(N, '.$g', K), ( cpp_instance_done(K) -> true ; cpp_instance_note(K, N), findall(PT1, ( member(P1, Ps), cpp_param_type_of(P1, PT1) ), PTs), findall(param(T1, X), ( nth1(I, PTs, T1), atomic_list_concat(['$a', I], X) ), Qs),
+        findall(A, ( member(param(T2, X2), Qs), ( T2 = rref(_, _) -> A = move(id(X2)) ; A = id(X2) ) ), Bs), ccl_gdeclare([K-fn(RT, Qs, false)]), cpp_isolated(cpp_add_instance_items([function(0, static, RT, K, Qs, false, block([return(0, call(id(N), Bs))]))])) ).
+cpp_thunk_simple(T) :- catch(ccl_resolve_type(T, R), _, fail), ( memberchk(R, [ref(_, _), rref(_, _), ptr(_, _), base(_, [struct(_, _)])]) -> true ; ccl_is_arith(R) ).
 %% A LOCAL OBJECT OF THE NAME, NEVER A FUNCTION THAT A FRAME HOLDS (1.6.38): ccl_declare/2 puts a declaration into the innermost
 %% open frame, and a header's function declared while a body is walked stands there as `fn(...)' -- `floor', where `std::floor(2.7)'
 %% stood beside <chrono>: the call went to the file's `floor', chrono's template, and `stdabs.cpp', `fmtchrono.cpp' and
@@ -2502,7 +2514,7 @@ cpp_call(_, tmpl(N, TArgs), As, E) :- cpp_template(N, _, typedef(_, _)), !,     
 %% aggregate, its data members in order (C++20's aggregate deduction). libc++'s C++23 `__allocate_at_least' returns
 %% one, and with the bare name deduced for `auto __buffer' its `.ptr' had no type -- `std::addressof' then refused
 %% `cannot_deduce', which is where `s + "!"' stopped at that level.
-cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_name(N, N), cpp_ctad_args(N, As, Args), !, cpp_call(Ctx, tmpl(N, Args), As, E).   % no argument too: the template's defaults (0.201, cpp_ctad_args_/3)
+cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_name(N, N), cpp_ctad_args(N, As, Args), !, cpp_ctad_ext(N), cpp_call(Ctx, tmpl(N, Args), As, E).   % no argument too: the template's defaults (0.201, cpp_ctad_args_/3)
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
 cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
@@ -2593,6 +2605,12 @@ cpp_dropped(X, stmt_expr(block([expr(0, assign('=', id(Tmp), X)), expr(0, id(Tmp
     ccl_gensym('$tmpv', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
 cpp_dropped(cond(C, A, B), cond(C, A1, B1)) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_dropped_arm(A, A1), cpp_dropped_arm(B, B1), \+ ( A1 == A, B1 == B ), !.   % ... one such call beside an object made there, `c ? get(1) : R(2);', or a throw: under a flag, set where the arm is taken
 cpp_dropped(X, X).
+%% ... AND A CALL'S VALUE THAT A REFERENCE MEMBER OF A TEMPORARY AGGREGATE BINDS (1.6.283; [class.temporary]/6.9): `h({f(), 3})' over `struct R { const A &e; int s; }' never destroyed what f gave
+cpp_ref_items_held(T, init(Items), init(Items1)) :- nb_getval('$cpp_in_lib', no), ccl_global('$cpp_temps', Ts, none), is_list(Ts), member(item([], V), Items), nonvar(V), V = call(_, _), \+ ( member(item(D, _), Items), D \== [] ), catch(cpp_agg_ref_members(T, Ms), _, fail),
+    member(member(MT0, _, _), Ms), nonvar(MT0), ( MT0 = ref(_, _) ; MT0 = rref(_, _) ), !, cpp_ref_items_held_(Ms, Items, Items1).
+cpp_ref_items_held(_, I, I).
+cpp_ref_items_held_([member(MT, _, _)|Ms], [item([], V)|Is], [item([], V1)|Js]) :- !, ( nonvar(MT), ( MT = ref(_, _) ; MT = rref(_, _) ), nonvar(V), V = call(_, _) -> cpp_dropped(V, V1) ; V1 = V ), cpp_ref_items_held_(Ms, Is, Js).
+cpp_ref_items_held_(_, Is, Is).
 cpp_dropped_arm(cond(C, A0, B0), cond(C, A, B)) :- !, cpp_dropped_arm(A0, A), cpp_dropped_arm(B0, B).   % `c ? mk(1) : c ? D(2) : mk(3);' (1.6.214)
 cpp_dropped_arm(A, stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, assign('=', id(F), int(1))), expr(0, id(Tmp))]))) :- catch(cpp_member_prvalue(A, T, Dtor), error(not_lowered(_), _), fail), !,
     ccl_gensym('$tmpv', Tmp), ccl_declare(Tmp, T), ccl_gensym('$tf', F), ccl_declare(F, base([], [int])), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, flag(F, Dtor))|Ts]).
@@ -2715,8 +2733,10 @@ cpp_list_wins(c(W1, _)-R1, c(W2, _)-R2) :- cpp_list_cmps(R1, R2, Cs), \+ memberc
 cpp_tie_cut(N, h(A, TPs, F, B, C), h(A, TPs, F1, B, C)) :- F = function(L, S, R, M, Ps, V, Bd), length(P1, N), append(P1, [_|_], Ps), !, F1 = function(L, S, R, M, P1, V, Bd).
 cpp_tie_cut(_, H, H).
 cpp_lit_unconst(T0) :- T0 \== none, cpp_type_or_self(T0, T1), ccl_unref(T1, T2), catch(ccl_resolve_type(T2, ptr(_, P)), _, fail), \+ cpp_type_const(P).
-cpp_lists_once([], _, []).
-cpp_lists_once([C|Cs], Seen, Ds) :- ( member(X, Seen), ( cpp_same_params(X, C) -> true ; cpp_params_key(X, K), cpp_params_key(C, K) ) -> Ds = Ds1 ; Ds = [C|Ds1] ), cpp_lists_once(Cs, [C|Seen], Ds1).
+%% ... each candidate's parameters written once (1.6.283): every pair asked both again, and 64 overloads called 64 times asked them 258,048 times, more than half of the build
+cpp_lists_once([], _, []) :- !.
+cpp_lists_once([C], [], [C]) :- !.
+cpp_lists_once([C|Cs], Seen, Ds) :- findall(K, ( member(P, C), arg(1, P, T), cpp_param_core(T, K) ), Ks), cpp_params_key(C, K1), ( \+ \+ memberchk(s(Ks), Seen) -> Ds = Ds1 ; \+ \+ memberchk(k(K1), Seen) -> Ds = Ds1 ; Ds = [C|Ds1] ), cpp_lists_once(Cs, [s(Ks), k(K1)|Seen], Ds1).
 cpp_lists_call(none, F, As, _) :- cpp_refuse_nofn(F, As).
 cpp_lists_call(tie(Ts), F, As, E) :- ( Ts = [c(plain, Ps), c(H, _)], H \== plain -> cpp_set_call(tie(F-Ps, F-H), As, E) ; member(c(H0, _), Ts), compound(H0) -> cpp_lists_tie_notes(F, Ts, As, Ns), cpp_tied_word(fn([F]), As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W) ; findall(P, member(c(_, P), Ts), Pss), cpp_refuse_tied(fn([F]), these(Pss), As) ).
 cpp_lists_call(best(c(W, Ps)), F, As, E) :- cpp_ell_list_check(Ps, As, function), ( W == plain -> cpp_fn_defined(F, As, Ps, D), cpp_free_call(F, Ps, D, As, E) ; cpp_tmpl_call(F, As, E) ).
@@ -2759,6 +2779,7 @@ cpp_list_elem(E, I, K) :- once(cpp_list_rank(E, [I], K)).
 cpp_list_elem_like(K1, K2) :- ( K1 == K2 -> true ; K1 = item(X), K2 = item(Y), cpp_arg_type(X, T), cpp_arg_type(Y, U), cpp_same_type(T, U) ), !.
 %% ... a class's or a plain struct's: an aggregate's members, else its constructors, each item one that its parameter takes
 cpp_list_class(T, [], bad) :- catch(cpp_default_ctor_fault(T, init([]), _), _, fail), !.   % (1.6.256)
+cpp_list_class(T, Xs, 4) :- Xs = [_|_], cpp_class_of_type(T, C), atom(C), \+ cpp_lib_class(C), cpp_il_ctor(C, _), findall(item([], X), member(X, Xs), Is), catch(cpp_il_braced(C, Is, _), _, fail), !.   % one that the class's initializer_list constructor takes (1.6.283; [over.ics.list]/7): `f({2})' of an `L(std::initializer_list<int>)' was `cannot convert initializer list argument to 'L''
 cpp_list_class(T, Xs, K) :- cpp_class_of_type(T, C), !, atom(C), \+ cpp_lib_class(C),
     (   cpp_aggregate_class(C) -> cpp_class(C, cls(Base, Data, _, _, _, _)), ( Xs == [] -> K = 4 ; ccl_initialized_members(Data, Data1), ( Base == none -> Ds = Data1 ; Ds = [member(base([], [typedef(Base)]), '$base', none)|Data1] ), cpp_list_members(Ds, Xs, K) )
     ;   Xs == [] -> ( cpp_ctor_none(copy, C, []) -> K = bad ; K = 4 )
@@ -3821,6 +3842,7 @@ cpp_abs_ambiguous(A) :- catch(( cpp_arg_type(A, T0), T0 \== unknown, ccl_unref(T
 %% pill's key: the bare name is asked, and the program's `ns::strong_order(const Q &, const Q &)' is the one found. A qualified
 %% call comes as `scoped(...)' and asks no argument's namespace ([basic.lookup.argdep]/1)
 cpp_call_adl(Ctx, paren_callee(F), As, E) :- !, cpp_call_one(Ctx, F, As, E).   % `(g)(a)' looks in no argument's namespace (1.6.22, the reader's paren_callee/1)
+cpp_call_adl(_, '$fn_key'(K), As, E) :- !, cpp_without_using(K, cpp_qualified_name(K, cpp_adl_call(K, As, E0))), cpp_global_callee(E0, E).   % (cpp_range_callee/2)
 cpp_call_adl(_, F0, _, _) :- nb_current('$cpp_amb_any', yes), cpp_amb_in(F0, SN), !, cpp_amb_refuse(SN).
 cpp_call_adl(_, id(F), As, _) :- cpp_adl_missed(F, As, W), !, cpp_refuse_prog(W).   % (1.6.282)
 cpp_call_adl(_, id(F), As, E) :- atom(F), cpp_dep_adl_only(F, As, Ks), !, ( member(K, Ks), catch(cpp_adl_call(K, As, E0), error(not_lowered(_), _), fail) -> E = E0 ; nb_current('$cpp_line', L), cpp_refuse_prog(dep_unfound(F, L)) ).
@@ -4568,8 +4590,27 @@ cpp_ctad_one(L, N, TN, Args, Vs) :- (   nb_getval('$cpp_in_lib', no), member(var
 cpp_ctad_copy_item(TN, [A]) :- catch(cpp_init_arg_class(A, IC), error(not_lowered(_), _), fail), cpp_ctad_of_template(TN, IC), !.
 cpp_ctad_of_template(TN, C) :- '$cpp_inst'(C, inst(TN, _)), !.
 cpp_ctad_of_template(TN, C) :- cpp_base_scope(C, B), cpp_ctad_of_template(TN, B), !.
+%% DEDUCTION THROUGH AN ALIAS TEMPLATE (1.6.283; C++20, [over.match.class.deduct]/3): `template <class R> using H = G<R>; H g(f);' was `unknown type name 'H'', and libc++ 23's std::any over a class that its buffer
+%% does not hold with it. Each guide of the class template, written or a constructor's, is taken in the alias's terms -- its result's arguments matched with those of the alias's own type --, and its parameters deduce the
+%% alias's from the call's arguments; an instance's object deduces them from its class
+cpp_ctad_ext(N) :- ( nb_getval('$cpp_in_lib', no), \+ ccl_std_at_least(20), cpp_alias_template(N) -> cpp_warn(ctad_alias) ; true ).   % (clang takes it before C++20 with a word)
+cpp_ctad_alias_of(N, TPs, D, DArgs) :- atom(N), cpp_alias_template(N), catch(cpp_class_template(N, TPs, typedef(_, Vs)), _, fail), member(var(_, T, _), Vs), T = base(_, [typedef(X)]), cpp_template_id(X, D, DArgs), !.
+cpp_ctad_alias(_, TPs, _, _, [], Args) :- !, cpp_ctad_bind(TPs, [], Args), Args \== [].
+cpp_ctad_alias(_, TPs, D, DArgs, [A], Args) :- catch(cpp_init_arg_class(A, IC), error(not_lowered(_), _), fail), '$cpp_inst'(IC, inst(D0, DA)), cpp_tmpl_short(D0, D), catch(cpp_match_targs(DArgs, DA, TPs, [], B), error(not_lowered(_), _), fail), cpp_ctad_bind(TPs, B, Args), !.
+cpp_ctad_alias(N, TPs, D, DArgs, As, Args) :- cpp_ctad_alias_guide(D, DArgs, GTPs, Ps, B0), \+ cpp_pack_takes_list(Ps, As), cpp_subst(Ps, B0, Ps1), findall(P, ( member(P, GTPs), P = tparam(_, PN, _), \+ memberchk(PN-_, B0) ), Rs), append(TPs, Rs, TPs1),
+    catch(cpp_signature_holds(N, TPs1, Ps1, [], As, B), error(not_lowered(_), _), fail), cpp_ctad_bind(TPs, B, Args), Args \== [], cpp_trace(ctad_alias(N, Args)), !.
+cpp_ctad_alias_guide(D, DArgs, TPs, Ps, B) :- atom_concat('$guide.', D, G), findall(g(T, P, R), catch(cpp_template(G, T, deduction_guide(_, _, P, R)), _, fail), Gs), member(g(TPs, Ps, base(_, [typedef(tmpl(_, RArgs))])), Gs), catch(cpp_match_targs(RArgs, DArgs, TPs, [], B), error(not_lowered(_), _), fail).
+cpp_ctad_alias_guide(D, DArgs, TPs, Ps, B) :- catch(cpp_class_template(D, TPs, Item), _, fail), cpp_template_class_def(Item), Item = declare(_, base(_, [Spec])), ( Spec = class(_, _, _, Ms) ; Spec = struct(_, Ms) ), Ms \== none, cpp_ctad_alias_binds(TPs, DArgs, [], B),
+    cpp_guide_params(Ms, Ps0), cpp_guide_member_types(Ms, Ps0, Ps1), cpp_ctad_self(D, TPs, Ps1, Ps).
+%% ... the class template's parameters by the arguments that the alias gives them, a default for the rest
+cpp_ctad_alias_binds([], _, B, B).
+cpp_ctad_alias_binds([requires(_)|TPs], As, B0, B) :- !, cpp_ctad_alias_binds(TPs, As, B0, B).
+cpp_ctad_alias_binds([ttp(_, _)|TPs], As, B0, B) :- !, cpp_ctad_alias_binds(TPs, As, B0, B).
+cpp_ctad_alias_binds([tparam(K, P, _)|_], As, B0, [P-pack(As)|B0]) :- cpp_pack_kind(K), !.
+cpp_ctad_alias_binds([tparam(_, P, D)|TPs], As, B0, B) :- ( As = [A|As1] -> true ; D \== none, cpp_subst(D, B0, A), As1 = [] ), cpp_ctad_alias_binds(TPs, As1, [P-A|B0], B).
 cpp_ctad_unknown(unknown) :- !.
 cpp_ctad_unknown(T) :- compound(T), T =.. [_|As], member(A, As), cpp_ctad_unknown(A), !.
+cpp_ctad_args_(N, As, Args) :- cpp_ctad_alias_of(N, TPs, D, DArgs), !, cpp_ctad_alias(N, TPs, D, DArgs, As, Args).   % (1.6.283)
 cpp_ctad_args_(N, [], Args) :- !, atom(N), catch(cpp_class_template(N, TPs, Item), _, fail), cpp_template_class_def(Item), TPs \== [],   % NO ARGUMENT DEDUCES THE TEMPLATE'S DEFAULTS ([over.match.class.deduct]: the default constructor's guide; 0.201): `less{}' in libc++'s parallel algorithms is less<void>, where it was the bare template and no call took it
     \+ ( member(tparam(K, _, D), TPs), K \== pack, D == none ), catch(cpp_bind_targs(TPs, [], B), error(not_lowered(_), _), fail), cpp_ctad_bind(TPs, B, Args), Args \== [], !.
 cpp_ctad_args_(N, [A], Args) :- atom(N), catch(cpp_init_arg_class(A, IC), error(not_lowered(_), _), fail), '$cpp_inst'(IC, inst(N, Args)), !.
@@ -4799,7 +4840,7 @@ cpp_temporary(T, C, As, stmt_expr(block(Ss))) :- cpp_not_abstract(C), cpp_aggreg
     (   cpp_dtor(C, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]), Ss0 = Inits   % declared by the statement, destroyed with it (or elided into a result)
     ;   Ss0 = [declaration(0, none, T, [var(Tmp, T, none)])|Inits] ),
     append(Ss0, [expr(0, id(Tmp))], Ss).
-cpp_temporary(T, C, As, compound_lit(T, IS)) :- cpp_not_abstract(C), cpp_aggregate_class(C), As \== [], \+ cpp_temp_copy(As, C), !, findall(item([], A), member(A, As), Items0), cpp_agg_skip_bases(C, Items0, Items), cpp_list_sans_empty(keep, T, init(Items), IL), cpp_set_items(IL, T, IS).   % an AGGREGATE, `__allocation_result{p, n}': braced, no constructor; its empty bases' items dropped (0.121)
+cpp_temporary(T, C, As, compound_lit(T, IS)) :- cpp_not_abstract(C), cpp_aggregate_class(C), As \== [], \+ cpp_temp_copy(As, C), !, findall(item([], A), member(A, As), Items0), cpp_agg_skip_bases(C, Items0, Items), cpp_list_sans_empty(keep, T, init(Items), IL), cpp_set_items(IL, T, IS0), cpp_ref_items_held(T, IS0, IS).   % an AGGREGATE, `__allocation_result{p, n}': braced, no constructor; its empty bases' items dropped (0.121)
 cpp_temporary(T, C, [], stmt_expr(block([expr(0, assign('=', id(Tmp), compound_lit(T, init([])))), expr(0, id(Tmp))]))) :- cpp_dtor(C, Dtor), \+ cpp_abstract_class(C), cpp_trivial_default(C), ccl_global('$cpp_temps', Ts, none), is_list(Ts), !,   % ... `D{}' and `D()' too
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]).
 cpp_temporary(T, C, [], compound_lit(T, init([]))) :- cpp_not_abstract(C), cpp_trivial_default(C), !.   % `__less<>()': nothing to construct, as a member and a local already had it

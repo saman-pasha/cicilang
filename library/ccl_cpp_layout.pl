@@ -1326,11 +1326,18 @@ cpp_self_param(L, C, N, T0, param(T, N)) :- ( cpp_auto_in(T0, 0, _, _) -> cpp_re
 %% a method with an explicit object parameter takes the object as declared -- by reference (its address, as any
 %% reference argument), or a copy -- where an implicit this takes its address
 cpp_object_arg(Name, addr(move(X)), Obj) :- !, cpp_object_arg(Name, addr(X), Obj).   % `std::move(w).f()': the object is w itself, its value category having chosen the overload (0.112: libc++ 18's `std::move(__writer_).__out_it()')
-cpp_object_arg(Name, Addr, Obj) :- ccl_declared(Name, fn(_, [param(T1, First)|_], _)), First \== this, !, ( Addr = addr(B) -> Obj0 = B ; Obj0 = deref(Addr) ), ( cpp_xobj_converts(T1, Obj0, Obj) -> true ; Obj = Obj0 ).
+cpp_object_arg(Name, Addr, Obj) :- ccl_declared(Name, fn(_, [param(T1, First)|_], _)), First \== this, !, ( Addr = addr(B) -> Obj0 = B ; Obj0 = deref(Addr) ), ( cpp_xobj_whole(T1, Obj0, Obj) -> true ; cpp_xobj_converts(T1, Obj0, Obj) -> true ; Obj = Obj0 ).
 %% ... converted to an explicit object parameter of another type, as an argument is (1.6.281): `w.g()' of `int g(this int i)' over a class with `operator int()' was `no conversion from 'W' to 'int''
 cpp_xobj_converts(T, O, O1) :- nb_getval('$cpp_in_lib', no), catch(cpp_class_of_type_of(O, C), _, fail), \+ cpp_lib_class(C), ccl_unref(T, T0), \+ ( catch(cpp_class_of_type(T0, D), _, fail), ( D == C ; cpp_derives(C, D) ) ), catch(cpp_conv_to(O, T0, O1), _, fail), O1 \== O.
 cpp_object_arg(_, addr(B), addr(B1)) :- cpp_object_held(B, B1), !.
 cpp_object_arg(_, Addr, Addr).
+%% ... THE WHOLE OBJECT WHERE THE PARAMETER'S TYPE IS ITS CLASS, NOT THE BASE'S THAT DECLARES THE MEMBER (1.6.283; [over.match.funcs.general]/3): `d.g()' of a base's `int g(this auto &&s)' handed the base's
+%% address for a D &, and read other bytes with no word where the base is not the first
+cpp_xobj_whole(T, O0, O) :- ccl_unref(T, T0), catch(cpp_class_of_type(T0, P), _, fail), catch(cpp_class_of_type_of(O0, C), _, fail), P \== C, cpp_derives(P, C), cpp_unhop(O0, P, O).
+cpp_unhop(move(X), P, move(Y)) :- !, cpp_unhop(X, P, Y).
+cpp_unhop(O, P, O) :- catch(cpp_class_of_type_of(O, C), _, fail), C == P, !.
+cpp_unhop(member(X, H), P, O) :- atom(H), sub_atom(H, 0, _, _, '$base'), !, cpp_unhop(X, P, O).
+cpp_unhop(arrow(X, H), P, O) :- atom(H), sub_atom(H, 0, _, _, '$base'), cpp_unhop(deref(X), P, O).
 %% A CALL'S VALUE THAT AN OPERATOR OR A CONVERSION FUNCTION IS CALLED ON IS A TEMPORARY OF THE STATEMENT (1.6.214; [class.temporary]/4), as a named member's object is: `mk(5) + mk(6)', `mk()[0]',
 %% `-mk(3)', `*mk()', `mk()(3)', `if (mk())' over a member operator or a conversion never destroyed the call's value, with no word: whatever it held leaked
 cpp_object_held(B, stmt_expr(block([expr(0, assign('=', id(Tmp), X)), expr(0, P)]))) :- cpp_held_root(B, X, id(Tmp), P), ccl_global('$cpp_temps', Ts, none), is_list(Ts), catch(cpp_member_prvalue(X, T, Dtor), error(not_lowered(_), _), fail), !,

@@ -814,6 +814,8 @@ cpp_ginit_walk(Ss, Void, Body) :- nb_setval('$cpp_in_ginit', yes),
 %% only scalars, arrays of scalars and such aggregates take this road; a class with constructors stays the
 %% constructor's (cpp_fold_ctor_init). Why: libc++ 18's `inline constexpr __fields __fields_integral{.__sign_ = true,
 %% ...}' lost the members it does not name, and a `{true}' default read 0 (`aggconst.cpp').
+cpp_agg_constant(C, I, I) :- catch('$cpp_union'(C), _, fail), I = init([_|_]), !.   % a union's one item is its member's (1.6.283): `N o{2};' of `union N { int g = 8; float f; };' was `excess elements in union initializer', completed by g's default
+cpp_agg_constant(C, init([]), init(Items)) :- catch('$cpp_union'(C), _, fail), cpp_class_l(C, cls(none, Data0, _, Defs, _)), ccl_initialized_members(Data0, Data), member(D, Data), D = member(_, N, _), memberchk(N-_, Defs), !, cpp_agg_fill([D], 0, [], C, Defs, [], [item(_, V)]), Items = [item([field(N)], V)].
 cpp_agg_constant(C, init(Items0), init(Items)) :-
     cpp_aggregate_class(C), cpp_class_l(C, cls(none, Data0, _, Defs, _)), ccl_initialized_members(Data0, Data),   % an unnamed bit-field takes no item (1.6.196; [class.bit]/2)
     length(Items0, NI), length(Data, ND), NI =< ND,   % more items than members is BRACE ELISION, the lowering's (ir_gelide)
@@ -1532,7 +1534,7 @@ cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [i
     cpp_norm_inits(Inits0, Inits), member(init(N, DRaw), Inits), atom(N), cpp_own_name(C, N), \+ cpp_init_base_path(C, Inits0, N), \+ ( catch(cpp_class_l(C, cls(_, OwnMs, _, _, _)), _, fail), is_list(OwnMs), memberchk(member(_, N, _), OwnMs) ), !, ( cpp_il_marked(DRaw, DVs) -> ( cpp_il_items(C, DVs, Its, _) -> DArgs = [init(Its)] ; DArgs = DVs ) ; DArgs = DRaw ),   % A DELEGATING CONSTRUCTOR (C++11): the other constructor over this, and nothing else initialized -- pair's piecewise constructor delegates to its private one with the index sequences
     ( cpp_ctor(C, DArgs, DName) -> true ; length(DArgs, K), cpp_refuse(L, no_constructor(C, K)) ), cpp_fill_defaults(DName, DArgs, DArgs0), cpp_ref_args_of(DName, DArgs0, DArgs1),
     ( cpp_dtor(C, Dt) -> Body1 = [eh_cleanup(L, block([expr(L, call(id(Dt), [id(this)]))]))|Body] ; Body1 = Body ).   % ... ITS BODY THAT THROWS DESTROYS THE OBJECT its target completed ([except.ctor]/4; 0.201): the class's destructor, by a cleanup only the unwinding runs
-cpp_ctor_body(L, C, B, Defaults0, Inits00, block(Body), block(['$inits'(PreX)|Body])) :- cpp_dflt_unhide(Defaults0, C, Defaults1), cpp_own_braces_in(C, Inits00, Defaults1, Inits0, Defaults),   % a default member initializer names no parameter (1.6.196)
+cpp_ctor_body(L, C, B, DefaultsU, Inits00, block(Body), block(['$inits'(PreX)|Body])) :- cpp_union_dflts(C, Inits00, DefaultsU, Defaults0), cpp_dflt_unhide(Defaults0, C, Defaults1), cpp_own_braces_in(C, Inits00, Defaults1, Inits0, Defaults),   % a default member initializer names no parameter (1.6.196)
       % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
     cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits2), nb_setval('$cpp_listed', []), cpp_il_inits(C, Inits2, Inits3), cpp_inits_known(L, C, B, Inits3, Inits, PreX, Pre), cpp_rc_parts(L, C, B, Inits, PEnd),
     (   '$cpp_vb_holder'(C, _), \+ cpp_nv_body(C)                                          % A DIAMOND'S HOLDER builds the shared base first, where it lies, then stores its tables, so every path's base-variant constructor reaches it -- its own base variant builds none (0.163)
@@ -1666,11 +1668,13 @@ cpp_instance_src(move, MT, E, stmt_expr(block([declaration(0, none, MT, [var(V, 
 %% THE SOURCE OF A BASE in a memberwise copy or move: its slot, or -- for a diamond's path, whose slot is the base-variant struct
 %% `B.nv' -- the source itself cast to the base (0.135; the base's copy constructor takes a B, which `B.nv' is not:
 %% `base_constructor(B)' refused the implicit copy of every diamond)
-cpp_empty_base_src(B, Kind, S, Src) :- ( Kind == copy -> Src = ccast(static, ref([const], base([], [typedef(B)])), id(S)) ; Src = move(ccast(static, ref([], base([], [typedef(B)])), id(S))) ).
+cpp_empty_base_src(B, Kind, S, Src) :- ( Kind == copy -> cpp_copy_src_ref(B, CR), Src = ccast(static, CR, id(S)) ; Src = move(ccast(static, ref([], base([], [typedef(B)])), id(S))) ).
 cpp_memberwise_base_src(C, B, Kind, S, _, Src) :- '$cpp_nv_base'(C, B), !,
-    ( Kind == copy -> Src = ccast(static, ref([const], base([], [typedef(B)])), id(S)) ; Src = move(ccast(static, ref([], base([], [typedef(B)])), id(S))) ).
+    ( Kind == copy -> cpp_copy_src_ref(B, CR), Src = ccast(static, CR, id(S)) ; Src = move(ccast(static, ref([], base([], [typedef(B)])), id(S))) ).
 cpp_memberwise_base_src(_, _, Kind, _, Pl, Src) :- cpp_memberwise_src(Kind, Pl, Src).
-cpp_vbase_src(V, Kind, S, _, Src) :- ( Kind == copy -> Src = ccast(static, ref([const], base([], [typedef(V)])), id(S)) ; Src = move(ccast(static, ref([], base([], [typedef(V)])), id(S))) ).   % the source as its virtual base, a conversion the lowering takes through its table
+cpp_vbase_src(V, Kind, S, _, Src) :- ( Kind == copy -> cpp_copy_src_ref(V, CR), Src = ccast(static, CR, id(S)) ; Src = move(ccast(static, ref([], base([], [typedef(V)])), id(S))) ).   % the source as its virtual base, a conversion the lowering takes through its table
+%% ... a class as the source of a copy, const by its referent (1.6.283): the program's defaulted copy over a virtual base was `binding reference of type 'B0' to value of type 'const M' drops 'const' qualifier'
+cpp_copy_src_ref(B, T) :- ( nb_getval('$cpp_in_lib', no), atom(B), \+ cpp_lib_class(B) -> T = ref([], base([const], [typedef(B)])) ; T = ref([const], base([], [typedef(B)])) ).
 cpp_extra_inits(L, C, Inits, Ss) :- cpp_extra_slots(C, BSs), cpp_extra_inits_(BSs, L, C, Inits, Ss).
 %% the bases after the first, in their order, each with its slot, or `$none' for an EMPTY one (1.6.196; [class.base.init]/13.2, [class.dtor]/8): it takes no bytes,
 %% and its constructor and its destructor run all the same -- `struct A : M, Z {}' over an empty Z with both ran neither, with no word
@@ -1824,6 +1828,8 @@ cpp_ns_typedef_class(N, K) :- atom(N), catch(ccl_typedef_of(N, T0), _, fail), ca
 cpp_union_inits(Ds, Inits, Defaults, Ds1) :-
     findall(member(T, N, I), ( member(member(T, N, I), Ds), ( memberchk(init(N, _), Inits) -> true ; memberchk(N-_, Defaults) -> true ; cpp_anon_parts(T, Ns), ( cpp_anon_named(Ns, Inits) -> true ; \+ ( member(member(_, N1, _), Ds), memberchk(init(N1, _), Inits) ), cpp_anon_dmi(Ns) ) ) ), Ds1).   % ... and an anonymous struct's (1.6.214)
 %% an initializer naming a base by its template-id names the instance
+%% ... a union's default member initializer is ignored where the constructor names a member (1.6.283; [class.base.init]/9.1): `union W { const char *s; int kind = 0; W(const char *p) : s(p) { } };' set kind over s
+cpp_union_dflts(C, Inits, Ds0, Ds) :- ( Ds0 \== [], catch('$cpp_union'(C), _, fail), is_list(Inits), member(init(N, _), Inits), atom(N), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data) -> Ds = [] ; Ds = Ds0 ).
 %% a base of the class's own bare name that a path writes, `struct A : p::A { A(int v) : p::A(v * 2) { } };' in another namespace (1.6.282): it was held for the class's own name, a delegating constructor that calls itself
 cpp_init_base_path(C, Inits, N) :- N \== C, member(init(N0, _), Inits), compound(N0), ( N0 = scoped(_, M), M == N -> true ; catch(cpp_base_name(N0, B0), _, fail), B0 == N ), catch(cpp_derives(C, N), _, fail), !.
 cpp_norm_inits([], []).

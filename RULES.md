@@ -9821,6 +9821,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `auto` OVER A TYPE WHOSE NAME TWO SCOPES DECLARE IS THE DESUGARING'S TO DEDUCE (1.6.282; `ccl_auto_shadow/1`, over
   the read's tables of the names by scope, `'$ccl_nsh_t'`): `auto x = b::go(4);` of b's Q beside the file's Q declared
   x the file's, `no viable conversion`. Fixture `nsm_r3.cpp`.
+- **A path is looked up by what is declared before it**: `A::f` before a namespace opens again with a better `f` calls
+  the first, and `::g(&k)` calls the file's function past a block's object of the name. `cpp_abs_ns_path/5`,
+  `cpp_ns_opened/2`, `cpp_global_callee/2`. (1.6.283; fixture `nsm_r9.cpp`)
+- **A range-based for finds its `begin` and `end` past a block's objects of those names** ([stmt.ranged]/1.3.3), by
+  value too. `cpp_range_callee/2`. (1.6.283; fixture `nsm_r9.cpp`)
 
 ## Includes, summaries and the store
 
@@ -10635,6 +10640,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   asks what its own functions name (`ccl_raw_intrin/2`): its raw read told nothing of them. cocolog's `clay.h`, built past
   the safe part, found it. Fixture topics `ia` and `neon`, group207/R's `mm_sse.c` and `mm_sse.cpp`, `test/c/syslib_sse.c`
   in the driver gate. (1.6.214, 1.6.263)
+- **A header's kept read is written with the namespaces' tables declared**: `ccl_ast_write/2` qualifies each item
+  before any desugaring has run, and 1.6.282 asked a table that nothing had declared there, so no C++ header's read
+  was kept and each build read libc++ again (23 s for `<algorithm>`, where the kept read takes 1 s). `cpp_ns_tables/0`
+  declares each. (1.6.283; the C++ gate's count of summaries)
 
 ## Classes
 
@@ -14673,6 +14682,58 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `nsm_w1.cpp`.
 - A CLASS'S INJECTED NAME IS ITS TEMPLATE'S (1.6.282; `cpp_injected_up/4`): the key of `T1<B>` ends in B, and `using
   T::f;` in it made a forwarding function that calls itself, a crash at the run. Fixture `nsm_r8.cpp`.
+- **A friend of a derived class has its protected access; a friend's trailing result is its result.** `friend int im(D
+  &);` of a class derived from S reads `d.im` that S declares protected, as clang++ reads it, `cpp_may_access/5`; and
+  `friend auto f(T) -> int { ... }` is `int f(T)`, `cpp_split_friends_`. (1.6.283; fixture `nsm_r9.cpp`)
+- **A class with a destructor of its own that holds no pointer is copied and assigned member by member, and stays an
+  aggregate** ([class.copy.ctor]/14, [class.copy.assign]/12): `struct G { int a; ~G() { ... } }; G h = g; G v[2] = {g,
+  h}; f(g); g = h;` was `no copy constructor` by name. One that holds a pointer has two owners after such a copy, and
+  the safe part's words stand. `cpp_plain_copied/1`, `cpp_holds_pointer/2`. (1.6.283; fixture `cls_r4.cpp`)
+- **The implicit copy constructor takes a const source of the program's classes, and a constructor that fits better
+  goes before it** ([over.match.best], [class.copy.ctor]/7): `S(S &, int = 0)` and a constructor template over `T &`
+  for a source that is not const, a derived class's conversion function before the slice of a base; the class's own
+  copy constructor by value is refused as before. `cpp_copy_cands/3`, `cpp_own_by_tmpl/2`, `cpp_own_by_value/2`,
+  `cpp_derived_by_conv/2`. (1.6.283; fixtures `cls_r1.cpp`, `cls_r2.cpp`)
+- **A local class's own name is the name that its members delegate by**: `struct Q { Q(int i) ...; Q(int i, int j) :
+  Q(i + j) {} } q(4, 5);` in a function was `member initializer 'Q' does not name a non-static data member or base
+  class`. `cpp_own_name/2`. (1.6.283; fixture `cls_r5.cpp`)
+- **A member of an enumeration that no item initializes is zero by an assignment**, a bit-field's too, which has no
+  address: `struct H { C c : 3; int z = 2; } h{};` was `address of bit-field requested`. `cpp_value_init/5`. (1.6.283;
+  fixture `cls_r4.cpp`)
+- **An empty list is the default constructor's where the class has one** ([dcl.init.list]/3.5), and a list for an
+  element of a new array is a list-initialization: `L a[2]{{1, 2, 3}, {}};` gave the second element to the
+  initializer_list constructor, and `new L[2]{{1}, {2, 3}}` was `no matching constructor`. `cpp_il_ctor_for/3`,
+  `cpp_new_items_/7`. (1.6.283; fixture `cls_r6.cpp`)
+- **A nested class defined out of its class stands where its definition stands, if it names what stands between the
+  two** ([class.nest]/3, [basic.lookup.unqual]/7): `struct W { struct I; I *p; }; template <class T> struct K { ... };
+  struct W::I { K<int> k; };`, the private implementation's common form, was `template_without_body('K')`, since the
+  definition was put into the class, before the names that it uses. A definition that names none of them is put into
+  the class as before. `cpp_qd_stays/5`, `cpp_nested_def/3`. (1.6.283; fixture `cls_r9.cpp`)
+- **A friend that is a template's parameter is the class it is bound to, and one named by a path is that class**
+  ([class.friend]/3): `friend T;`, `friend typename T::Fd;` and `friend H::Fd;`; one bound to no class befriends
+  nothing. `cpp_note_friend/2`. (1.6.283; fixture `cls_r8.cpp`)
+- **Of a class's destructors the most constrained whose constraints hold is its destructor** ([class.dtor]/4): `~O()
+  requires std::is_trivially_destructible_v<T> = default;` beside `~O() {}` was `destructor cannot be redeclared`. The
+  choice is among the members as they were read, since the record has lost a defaulted one. `cpp_selected_dtor/4`.
+  (1.6.283; fixture `cls_r10.cpp`)
+- **A using-declaration of a base's constructors brings its implicit and its defaulted default constructor too**,
+  where the class declares constructors and none of them is the default one ([over.match.funcs.general]/8); where a
+  part deletes it, the words are the implicit one's. `cpp_inherited_ctor/5`. (1.6.283; fixtures `cls_r8.cpp`,
+  `cls_w1.cpp`)
+- **A defaulted copy over a virtual base takes its source const by the referent**: `M(const M &o) = default;` was
+  `binding reference of type 'B0' to value of type 'const M' drops 'const' qualifier`. `cpp_copy_src_ref/2`. And an
+  assignment by its function's name to a base that has a virtual base, `e.D::operator=(a)` and `using D::operator=;`,
+  takes the base by its own type. (1.6.283; fixture `cls_r7.cpp`)
+- **A call's class value that a reference member of a temporary aggregate binds is destroyed at the end of the
+  full-expression** ([class.temporary]/6.9): `h({f(), 3})` over `struct R { const A &e; int s; }` never destroyed it,
+  with no word. `cpp_ref_items_held/3`. (1.6.283; fixture `cls_r7.cpp`)
+- **A union's special member that a variant member's non-trivial one deletes is no trivial one to the traits**:
+  `std::is_trivially_destructible_v<U>`, `std::is_copy_assignable_v<U>`, of a struct that holds such a union too.
+  `cpp_special/3`, `cpp_plain_gone/2`. (1.6.283; fixture `cls_r10.cpp`)
+- **A union's default member initializer is its value where no item gives one** ([class.union.general]/1,
+  [dcl.init.aggr]/5.4), a block's union, one in a constant and one in a class too: `union U { int x = 7; char c; };`
+  in a function left x with no value. Such a union is a class (`cpp_union_class_decl/1`); `cpp_union_dflts/4`,
+  `cpp_agg_constant/3`. (1.6.283; fixtures `cls_r2.cpp`, `cls_r3.cpp`)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -16388,6 +16449,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_mdefn_item/7`): `template <class T> template <class U> int A::R<T>::Q<U>::s() { ... }` was kept by the bare
   `R`, which no instance has, an undefined symbol at the link; the holder is `A.R`. A function template of the member
   class template has its three lists. Fixture `nsm_r6.cpp`.
+- **A class's value that a constructor makes, and a block's constexpr object, are arguments of a parameter of class
+  type** ([temp.arg.nontype]/1): `F<A{3}>::v`, `w<A(6)>`, and `constexpr A k{3}; F<k>().g()`, `h<k>()`; each names the
+  parameter's object of its value, whatever block names it. `cpp_targ_prvalue/2`, `cpp_local_tpo/3`. (1.6.283; fixture
+  `cls_r5.cpp`)
+- **Class template argument deduction goes through an alias template** (C++20, [over.match.class.deduct]/3): `template
+  <class R> using H = G<R>; H g(f);` was `unknown type name 'H'`, and with it libc++ 23's `std::any` over a class that
+  its buffer does not hold. Each guide of the class template is taken in the alias's terms, and an instance's object
+  deduces them from its class; before C++20 it is clang++'s warning. `cpp_ctad_alias/6`. (1.6.283; fixture
+  `cls_r8.cpp`)
+- **A plain struct deduced as a pointer to member's class is bound to it, and a member through a scalar's pointer is a
+  substitution failure**: `T g(const C &, T C::*)`, `decltype(p->zz, 1)`. (1.6.283; fixture `cls_r7.cpp`)
 
 ## Concepts and constraints
 
@@ -18926,6 +18998,22 @@ is in `test/cpp/run/`.
   [over.match.funcs.general]/4; `cpp_qual_method/5`): `S::f()` in `int h() const` called the f that is not const, with
   no word. AND A CALL OF AN OBJECT THAT A CONDITIONAL, AN ASSIGNMENT OR A COMMA NAMES, `(x ? d : c)(4)`, is that
   object's `operator()` (`cpp_addressable/1`). Fixture `nsm_r2.cpp`.
+- **A braced list for a class with an initializer_list constructor is a user's conversion of its rank**
+  ([over.ics.list]/7): `f({2})` over `int f(L)` was `no matching function for call to 'f'`. `cpp_list_class/3`.
+  (1.6.283; fixture `cls_r6.cpp`)
+- **Each candidate's parameters are written once a call**: every pair of the candidates asked both again, so 64
+  overloads called 64 times took 5.7 s of processor time, and take 2.1 s. `cpp_lists_once/3`. (1.6.283; the growth
+  gate's form `xover`)
+- **The object of an explicit object parameter is the whole object where the parameter's type is its class**
+  ([over.match.funcs.general]/3): `d.g()` of a base's `int g(this auto &&s)` handed the base's address for a `D &`,
+  and read other bytes with no word where the base is not the first. `cpp_xobj_whole/3`. (1.6.283; fixture
+  `cls_r11.cpp`)
+- **A conversion function to a pointer to member converts**, a template too: `int S::*m = n;`. `cpp_conv_fits/2`.
+  (1.6.283; fixture `cls_r9.cpp`)
+- **An element of an xvalue's or a prvalue's array is an xvalue** ([expr.sub]/2), in `decltype` and under a reference:
+  `int &&s = AA{{5, 6}}.a[0];`. (1.6.283; fixture `cls_r10.cpp`)
+- **A designated list that is an argument goes to the members that it names**: `f({.a = 1, .b = 4})` over `struct P {
+  int a; int m = 1; int b; }` gave m the 4, with no word. `cpp_copies_/3`. (1.6.283; fixture `cls_r3.cpp`)
 
 ## Lambdas
 
@@ -22323,6 +22411,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   unnamed field's whole type. An attribute after an unnamed field's width was a syntax error (`ccl_member_declarator//4`). Held to
   clang over some 4,000 random structs, each on x86-64, AArch64's Linux and Apple's arm64, and 246 random programs that store in them.
   mm_hb1.c, mm_hb2.cpp. (1.6.255)
+- **A sub-object's slot takes the overrider along its own path** ([class.virtual]/2): of two bases that declare one
+  virtual name with no common base, each had the other's function where a class between overrides one of them, a wrong
+  output with no word. `cpp_path_classes/4`, `cpp_chain_impl/5`, `cpp_impl_foreign/5`, `cpp_slot_root/4`. (1.6.283;
+  fixture `cls_r3.cpp`)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 - The cleanups of a function's landing pads are one chain (1.6.237; clang's cleanup blocks): each pending destructor or defer is a block, which the

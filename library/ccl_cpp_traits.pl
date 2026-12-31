@@ -332,7 +332,7 @@ cpp_assignable(T, F) :- cpp_untyped_arg(F), !, ccl_unref(T, T1), ccl_unref(F, F1
     ( cpp_class_of_type(T1, C) -> ( cpp_class_of_type(F1, C) -> true ; cpp_assign_member(C) ) ; cpp_convertible(F1, T1) ).
 cpp_assignable(T, F) :- ccl_unref(T, T1), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail),   % no array is assigned (1.6.196)
     (   cpp_class_of_type(T1, C) -> \+ ( T1 = base(Q, _), is_list(Q), memberchk(const, Q), cpp_class_l(C, _), \+ cpp_const_assign(C) ), ( cpp_value_cat(F, _, X), cpp_class_of_type(X, D), cpp_class_fits(D, C) -> ( cpp_assign_there(C, F) -> true ; cpp_assign_takes(C, F) ) ; cpp_assign_takes(C, F) )
-    ;   cpp_ref_target(T, lvalue, _) -> cpp_value_cat(F, _, X), cpp_convertible(X, T1), \+ cpp_plain_unassignable(T1) ).
+    ;   cpp_ref_target(T, lvalue, _) -> cpp_value_cat(F, _, X), cpp_convertible(X, T1), \+ cpp_plain_unassignable(T1), \+ ( cpp_plain_aggregate(T1), cpp_plain_gone(copy_assign, T1) ) ).   % (a union over a member whose assignment is not trivial, 1.6.283)
 cpp_const_assign(C) :- ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator('='), _, _, _), Ms) ; '$cpp_mt'(C, _, _, method(_, Qs, _, operator('='), _, _, _)) ), memberchk(const, Qs), !.   % a const object's own
 cpp_assign_takes(C, F) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator('='), [P], _, _), Ms), ( P = param(PT0, _) ; P = param(PT0, _, _) ),
     catch(cpp_in_class(C, cpp_param_ref(PT0, PT)), error(not_lowered(_), _), fail), cpp_value_binds(PT, F), !.
@@ -361,8 +361,9 @@ cpp_part_assignable(T0, K) :- catch(ccl_resolve_type(T0, T), _, fail), !,
     (   ( T = ref(_, _) ; T = rref(_, _) ) -> fail
     ;   T = arr(_, E) -> cpp_part_assignable(E, K)
     ;   cpp_class_of_type(T, D) -> cpp_assign_special(D, K)
-    ;   \+ cpp_top_const(T), \+ cpp_plain_unassignable(T) ).
+    ;   \+ cpp_top_const(T), \+ cpp_plain_unassignable(T), \+ ( cpp_plain_aggregate(T), cpp_plain_gone(copy_assign, T) ) ).
 cpp_part_assignable(_, _).
+cpp_plain_gone(Op, T) :- catch(cpp_special(Op, T, R), _, fail), R == gone.
 %% A PLAIN STRUCT OR UNION, no registered class, whose data member is a reference or a const object, through its arrays and the
 %% plain records it holds, has a deleted copy and move assignment ([class.copy.assign]/7; 0.200): `struct H { int &r; };' was
 %% copy-assignable to the traits
@@ -442,7 +443,7 @@ cpp_special(Op, T0, R) :- cpp_type(T0, T1), ccl_resolve_type(T1, T),
     (   T = arr(_, E) -> cpp_special(Op, E, R)
     ;   memberchk(Op, [copy_assign, move_assign]), ( T1 = base(Q, _) ; T1 = ptr(Q, _) ), is_list(Q), memberchk(const, Q) -> R = gone
     ;   cpp_class_of_type(T1, C), cpp_class_l(C, _) -> cpp_special_class(Op, C, R)
-    ;   ( T = base(_, [struct(_, Ms0)]) ; T = base(_, [union(_, Ms0)]) ), Ms0 \== none, ccl_members_of(T, Ms) -> findall(M, member(member(M, _, _), Ms), Ts), cpp_special_all(Ts, Op, triv, R)
+    ;   ( T = base(_, [struct(_, Ms0)]) ; T = base(_, [union(_, Ms0)]) ), Ms0 \== none, ccl_members_of(T, Ms) -> findall(M, member(member(M, _, _), Ms), Ts), cpp_special_all(Ts, Op, triv, R1), ( R1 == user, T = base(_, [union(_, _)]), \+ nb_current('$cpp_union_raw', yes) -> R = gone ; R = R1 )   % a union's is deleted by a member's that is not trivial (1.6.283; [class.dtor]/7, [class.copy.ctor]/10): `std::is_trivially_destructible_v<U>' over a member with a destructor was 1
     ;   R = triv ).
 cpp_special_class(Op, C, R) :- memberchk(Op-K, [copy-copy_ctor, move-move_ctor, copy_assign-copy_assign, move_assign-move_assign, dtor-dtor, default-default]),
     (   K \== default, cpp_sdecl(C, K, B) -> ( B == delete -> R = gone ; B == default -> cpp_special_parts(Op, C, R) ; R = user )
@@ -457,7 +458,8 @@ cpp_special_all([], _, R, R).
 cpp_special_all([T|Ts], Op, R0, R) :- cpp_special(Op, T, R1), ( ( R1 == gone ; R0 == gone ) -> R2 = gone ; ( R1 == user ; R0 == user ) -> R2 = user ; R2 = triv ), cpp_special_all(Ts, Op, R2, R).
 cpp_special_triv(Op, T) :- catch(cpp_special(Op, T, R), error(not_lowered(_), _), fail), R == triv.
 %% every one that is there is trivial, the destructor among them, and one of the copies is there
-cpp_trivially_copyable(T) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_special_triv(dtor, T), catch(findall(R, ( member(Op, [copy, move, copy_assign, move_assign]), cpp_special(Op, T, R) ), Rs), error(not_lowered(_), _), fail), \+ memberchk(user, Rs), memberchk(triv, Rs).
+cpp_trivially_copyable(T) :- \+ T = ref(_, _), \+ T = rref(_, _), cpp_special_triv(dtor, T), nb_setval('$cpp_union_raw', yes),   % (a union's deleted assignment is no trivial one for clang, 1.6.283)
+    ( catch(findall(R, ( member(Op, [copy, move, copy_assign, move_assign]), cpp_special(Op, T, R) ), Rs), error(not_lowered(_), _), fail) -> nb_setval('$cpp_union_raw', no) ; nb_setval('$cpp_union_raw', no), fail ), \+ memberchk(user, Rs), memberchk(triv, Rs).
 cpp_trivially_made(T0, Args) :- ccl_unref(T0, T), ( catch(ccl_resolve_type(T, arr(_, E)), _, fail) -> cpp_trivially_made(E, Args)
     ;   cpp_class_of_type(T, C) -> cpp_special_triv(dtor, T), ( Args == [] -> cpp_special_triv(default, T) ; Args = [A], ccl_unref(A, A1), cpp_class_of_type(A1, D), ( D == C -> true ; cpp_derives(D, C) ), ( A = ref(_, _) -> Op = copy ; A1 = base(Q, _), is_list(Q), memberchk(const, Q) -> Op = copy ; Op = move ), cpp_special_triv(Op, T) )
     ;   cpp_special_triv(dtor, T), ( Args == [] -> true ; Args = [_] -> cpp_special_triv(copy, T) ; true ) ).
@@ -517,7 +519,7 @@ cpp_trait_of('__is_standard_layout', R, V) :- !, ( cpp_standard_layout(R) -> V =
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_literal_type', '__is_literal']), ( catch(cpp_literal_class(R, C), _, fail), \+ cpp_lib_class(C) -> ( cpp_polymorphic(C), \+ ccl_std_at_least(20), cpp_class(C, cls(_, Dt, Ms, _, _, _)), \+ ( member(M, Ms), functor(M, ctor, _) ), member(member(MT, MN, _), Dt), atom(MN), \+ sub_atom(MN, 0, 1, _, '$'), catch(cpp_braced_scalar_type(MT), _, fail), \+ memberchk(default_init(MN, _), Ms) -> V = false ; catch('$cpp_vbase'(C), _, fail) -> V = false ; catch(cpp_nonliteral(C, 6, _), _, fail) -> V = false ; V = true )
     ; ( cpp_class_of_type(R, _) -> cpp_trivial_type(R) ; true ) -> V = true ; V = false ).   % the constexpr object's own test (1.6.214, cpp_nonliteral/3): an int & was none, and `__is_literal' unknown
 cpp_trait_of(N, arr(K, E0), V) :- K \== none, memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), !, ccl_resolve_type(E0, E), cpp_trait_of(N, E, V).   % (an array's elements, 1.6.214)
-cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), ( ( cpp_class_of_type(R, C) -> \+ cpp_has_dtor(C) ; N == '__is_trivially_destructible', ( R = base(_, [void]) ; R = fn(_, _, _) ; R = arr(none, _) ) -> fail ; true ) -> V = true ; V = false ).   % (void, a function and an array of no bound are not destroyed, [meta.unary.prop]; 1.6.214)
+cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), ( ( cpp_class_of_type(R, C) -> \+ cpp_has_dtor(C) ; cpp_plain_aggregate(R) -> cpp_special_triv(dtor, R) ; N == '__is_trivially_destructible', ( R = base(_, [void]) ; R = fn(_, _, _) ; R = arr(none, _) ) -> fail ; true ) -> V = true ; V = false ).   % (void, a function and an array of no bound are not destroyed, [meta.unary.prop]; 1.6.214)
 cpp_trait_of(N, T, false) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']), ( T = base(_, S), memberchk(void, S) -> true ; T = fn(_, _, _) -> true ; T = arr(none, _) -> true ; cpp_trait_no_dtor(T) ), !.   % (1.6.196)
 cpp_trait_of(N, _, true) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']).
 cpp_trait_of('__has_virtual_destructor', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot('$dtor', _, _, _, _), Slots) -> V = true ; V = false ).

@@ -599,6 +599,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.280 | the notes of an operator's candidates in clang++'s order, C++20's reversed candidates, arrays of no bound (the Not done list) | PROBES Twenty fixtures against clang 23, each right; 1696 lines of the lists that the step can reach: 1694 right, and two fixtures corrected (one held an older expectation, which clang's own words replace, and one had a wrong name in it) and seen right. Found and mended by them: a reversed == beside a matching != was a candidate, 3 <=> v was refused, a member template that is not const was called on a const object, an operator declared later was called, a free postfix ++ over a plain struct was refused, an array of no bound of a nested class had a wrong size, and an array new's braces were not counted. THE BROKEN COPIES, THE FLOW GATE AND THE CHAIN RUN AFTER IT |
 | 1.6.281 | defaulted comparisons, the object's value category, the explicit object parameter (the Not done list) | PROBES Ten fixtures against clang 23, each right, and 253 lines of the lists by the topics nearest to it, each right after one mend (the forms are C++20's). The 58 broken copies of 1.6.280 and the 56 of this step are each caught. Found and mended: a member function with & on an rvalue and one with && on an lvalue were built with no word, a condition over a const object of a non-const operator bool took the object's bytes, a class whose defaulted comparison its parts delete was refused, a defaulted <=> over a part of partial ordering said greater of two unordered objects, and &V::f of a function with an explicit object parameter was refused. THE FLOW GATE AND THE CHAIN RUN AFTER IT |
 | 1.6.282 | names in namespaces, classes and blocks as clang looks them up; a class template's own member types (the Not done list) | PROBES the first area of the fault net, 67 programs over names that nine agents wrote: 45 of them right now, each fixture of test/c/group207/R's nsm_* line as clang++ 23's output or words; and a fault that 1.6.276 brought, found beside them: `typename X<T>::type` in a function of X itself was refused THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.283 | classes: copies and assignments member by member, nested classes at their definition's place, deduction through alias templates; the headers' reads are kept again (the Not done list) | PROBES 88 programs of the fault net's area "classes" and of the forms beside them, built and run by clang++ 23 and by this version and equal, in twelve fixtures; 859 near lines of the lists equal; the overload form of the growth gate 2.1 s where it was 5.7 s; and the store of a header's read, which 1.6.282 had lost, written again. THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -46249,3 +46250,15 @@ What was seen of it: the first area of the fault net, 67 programs over names tha
 now, each fixture of test/c/group207/R's nsm_* line as clang++ 23's output or words; and a fault that 1.6.276 brought,
 found beside them: `typename X<T>::type` in a function of X itself was refused No gate and no chain ran over it, so
 nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.283 — classes: copies and assignments member by member, nested classes at their definition's place, deduction through alias templates; the headers' reads are kept again
+
+**1.6.283: classes: copies and assignments member by member, nested classes at their definition's place, deduction
+through alias templates; the headers' reads are kept again.** A step of the Not done list (the owner's words: "Pull
+cocolog, rebuild and do not done items one by one to prevent work loss"). Each rule stands in RULES.md under this
+number, with its fixture in `test/c/group207/R` and its reason.
+
+What was seen of it: 88 programs of the fault net's area "classes" and of the forms beside them, built and run by
+clang++ 23 and by this version and equal, in twelve fixtures; 859 near lines of the lists equal; the overload form of
+the growth gate 2.1 s where it was 5.7 s; and the store of a header's read, which 1.6.282 had lost, written again. No
+gate and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.

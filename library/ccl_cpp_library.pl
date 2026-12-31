@@ -446,6 +446,7 @@ cpp_register_([include(_, _, file(_, _, unit(Js)))|Is]) :- !, cpp_register_heade
 cpp_register_(I) :- \+ ( I == [] ; I = [_|_] ), !, cpp_register_([I]).
 cpp_register_([]).
 cpp_register_([extern_template(_, I)|Is]) :- !, cpp_note_extern(I), cpp_register_(Is).
+cpp_register_([declare(L, base(Q, [S]))|Is]) :- compound(S), nb_getval('$cpp_in_lib', no), cpp_qd_split(S, [_|_], T, _), atom(T), cpp_nested_def(L, Q, S), !, cpp_register_(Is).   % a nested class's definition that stands at its own place (1.6.283, cpp_qd_stays/5)
 cpp_register_([declare(L, base(_, [class(K, C0, Bases, Ms)]))|Is]) :- !,
     ( cpp_class_item_name(C0, C) -> cpp_class_encloses(C0, C), cpp_at_line(L, cpp_register_class(K, L, C, Bases, Ms)) ; true ), cpp_register_(Is).
 cpp_register_([function(L, _, Ret0, operator(Op), Ps, V, Body)|Is]) :- !,
