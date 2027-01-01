@@ -284,6 +284,7 @@ cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([]
 %% each was built. Its words are the construction's, a cast's of one value
 cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), \+ cpp_written_fn(F), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, F, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, ccast(functional, T, A), _) :- \+ ccl_std_at_least(20), A \== none, nb_getval('$cpp_in_lib', no), \+ cpp_written_fn(T), cpp_paren_agg_none(functional, T, T, [A], W), !, cpp_refuse_prog(W).   % ... `T(k)' of a template's instance
+cpp_expr(_, N, _) :- ( N = new_default(T) -> true ; N = new_array(T, _) ), nb_getval('$cpp_in_lib', no), cpp_new_const(N, T, W), !, cpp_refuse_prog(W).
 cpp_expr(_, new(T, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), cpp_paren_agg_none(new, T, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, call(F, [init([item(_, _)])]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, ir_type_aka(T, TS), cpp_refuse_prog(scalar_paren_list(TS)).   % `C({5})' over a scalar type (1.6.196)
 cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_call_expr(Ctx, F, ['$narrow_checked'(T, X)], E).   % A SCALAR'S BRACED FUNCTIONAL CAST THROUGH A TYPE'S NAME, `I{d}' over `using I = int;' (1.6.80; [expr.type.conv]/2): its item narrows not, as a basic type's (1.6.79)
@@ -3469,12 +3470,16 @@ cpp_subscript_before(B) :- integer(B), ( B >= 0'a, B =< 0'z ; B >= 0'A, B =< 0'Z
 %% pointer, and a module's text gives malloc's result to a typed pointer (Not done)
 %% ... A QUALIFICATION CONVERSION FITS (1.6.64; [conv.qual]/3): `const int *const *cpp = pp;' over `int **pp' was refused,
 %% `cannot initialize a variable of type 'const int *const *' with an lvalue of type 'int **'', which clang++ takes
-cpp_pointees_misfit(arr(K1, E1), arr(K2, E2)) :- !, ( catch(( ccl_const_eval(K1, V1), ccl_const_eval(K2, V2) ), _, fail), V1 \== V2 -> true ; once(ccl_resolve_type(E1, R1)), once(ccl_resolve_type(E2, R2)), cpp_pointees_misfit(R1, R2) ).   % arrays (1.6.214): `f(&s)' of `char s[4]' called `f(int *)' beside `f(void *)', with no word
+cpp_pointees_misfit(arr(K1, E1), arr(K2, E2)) :- !, ( catch(( ccl_const_eval(K1, V1), ccl_const_eval(K2, V2) ), _, fail), V1 \== V2 -> true ; nb_getval('$cpp_in_lib', no), cpp_deep_core(E1, C1), cpp_deep_core(E2, C2), C1 \== C2 -> true ; once(ccl_resolve_type(E1, R1)), once(ccl_resolve_type(E2, R2)), cpp_pointees_misfit(R1, R2) ).   % arrays (1.6.214): `f(&s)' of `char s[4]' called `f(int *)' beside `f(void *)', with no word
 cpp_pointees_misfit(P, A) :- ( P = arr(_, _), X = A ; A = arr(_, _), X = P ), !, cpp_plain_pointee(X), \+ X = base(_, [void]).
 %% ... a pointer to member (1.6.253): `int S::**p = &gi;', `&pd' of a `double S::*pd' and `int **q = &pm;' built, with no word. Two whose members' types are told apart by their words alone are the same one's class and type
 cpp_pointees_misfit(P, A) :- ( P = memptr(_, _, X), Y = A ; A = memptr(_, _, X), Y = P ), !, \+ Y = base(_, [void]), ( Y = memptr(_, _, Z) -> ( P = memptr(C1, _, _), A = memptr(C2, _, _), cpp_memptr_tag(C1, K1), cpp_memptr_tag(C2, K2), K1 \== K2 -> true ; once(ccl_resolve_type(X, X1)), once(ccl_resolve_type(Z, Z1)), ( X1 = fn(_, _, _) -> \+ Z1 = fn(_, _, _) ; Z1 = fn(_, _, _) -> true ; ir_unqual(X1, X2), ir_unqual(Z1, Z2), cpp_plain_pointee(X2), cpp_plain_pointee(Z2), X2 \=@= Z2 ) ) ; cpp_plain_pointee(Y) ).
 cpp_pointees_misfit(P, A) :- \+ P = base(_, [void]), \+ A = base(_, [void]), \+ P = fn(_, _, _), \+ A = fn(_, _, _), ir_unqual(P, UP), ir_unqual(A, UA),
     UP \=@= UA, \+ cpp_qual_conv(P, A), \+ ( cpp_class_of_type(A, CA), cpp_class_of_type(P, CP), catch(cpp_derives(CA, CP), _, fail) ), ( cpp_plain_pointee(UP), cpp_plain_pointee(UA) -> true ; cpp_inc_pointee(UP, UA) ).
+%% ... TWO POINTERS UNDER THE POINTER (1.6.291; [conv.ptr]/3, [conv.qual]): `A **a = b;' over a `B **' and a `B *b[2]' of a derived class, and `const A **' of an `A **', were built with no word: a base's pointer and a const are
+%% given at the first level alone. Each side's last type is a class by its key, or one of the language's own
+cpp_pointees_misfit(P, A) :- nb_getval('$cpp_in_lib', no), P = ptr(_, _), A = ptr(_, _), cpp_deep_core(P, K1), cpp_deep_core(A, K2), ( K1 \== K2 -> true ; \+ cpp_qual_conv(P, A) ), !.
+cpp_deep_core(T0, K) :- catch(once(ccl_resolve_type(T0, T)), _, fail), ( T = ptr(_, X) -> cpp_deep_core(X, K1), K = p(K1) ; T = base(_, S), ccl_is_arith(T) -> ccl_type_canon(base([], S), K) ; T = base(_, [S1]), ( catch(cpp_class_of_type(T, C), _, fail) -> true ; compound(S1), ( S1 = struct(C, _) ; S1 = union(C, _) ) ), atom(C), C \== anon, K = cls(C) ).
 %% the class that a pointer to member's name means, a typedef's its own
 cpp_memptr_tag(C, K) :- atom(C), T = base([], [typedef(C)]), ( catch(cpp_class_of_type(T, K0), _, fail) -> K = K0 ; catch(ccl_resolve_type(T, base(_, [struct(K0, _)])), _, fail) -> K = K0 ; K = C ).
 cpp_plain_pointee(base(_, S)) :- is_list(S), \+ ( member(X, S), compound(X), functor(X, F, _), memberchk(F, [typedef, decltype, tmpl, scoped]) ), !.
@@ -5656,6 +5661,9 @@ cpp_alloc_op(new).  cpp_alloc_op('new[]').  cpp_alloc_op(delete).  cpp_alloc_op(
 cpp_dealloc_kind(new, delete).  cpp_dealloc_kind('new[]', 'delete[]').
 cpp_new_form(new(_, _)).  cpp_new_form(new_brace(_, _)).  cpp_new_form(new_default(_)).  cpp_new_form(new_array(_, _)).  cpp_new_form(new_array_init(_, _, _)).
 cpp_new_form(new_at(_, _)).  cpp_new_form(delete(_)).  cpp_new_form(delete_array(_)).
+%% A const OBJECT THAT A new-expression LEAVES WITH NO INITIALIZER IS REFUSED, AS A DECLARED ONE IS ([dcl.init.general]/8; 1.6.291): `new const int' and `new const int[2]' built, the value what the storage held
+cpp_new_const(N, T, W) :- nonvar(T), ( N = new_array(_, B) -> catch(ccl_const_eval(B, K), _, fail), integer(K), T1 = arr(int(K), T) ; T1 = T ), catch(once(ccl_resolve_type(T, R)), _, fail), ( R = base(Q, _) ; R = ptr(Q, _) ), is_list(Q), memberchk(const, Q),
+    ( ( R = ptr(_, _) ; ccl_is_arith(R) ) -> ir_type_aka(T1, A), W = default_const_init(A) ; catch(cpp_const_class_default(T1, W), _, fail) ).
 %% the replaceable forms by their parameters' kinds ([new.delete.single], [new.delete.array]), and their symbols; then the reserved
 %% placement forms, which libc++ defines inline ([new.delete.placement])
 cpp_alloc_sym(new, [size], '_Znwm').

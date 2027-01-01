@@ -14,7 +14,7 @@ cpp_trait('__builtin_offsetof', [A, M], cast(ST, int(Off))) :- !, cpp_trait_type
 %% e, the value of the statement expression. <bit>'s `std::bit_cast' is `return __builtin_bit_cast(_ToType, __from);'. It was `trait_unknown'.
 cpp_trait('__builtin_bit_cast', [type(T0), X], stmt_expr(block([declaration(0, none, T, [var(R, T, none)]), declaration(0, none, ST, [var(S, ST, X)]),
         expr(0, call(id(memcpy), [addr(id(R)), addr(id(S)), sizeof_type(T)])), expr(0, id(R))]))) :- !,
-    cpp_type(T0, T), cpp_arg_type(X, AT), ccl_unref(AT, AT1), cpp_strip_quals(AT1, _, ST),
+    cpp_type(T0, T), cpp_arg_type(X, AT), ccl_unref(AT, AT1), cpp_strip_quals(AT1, _, ST), cpp_bitcast_ask(T, ST),
     ccl_gensym('$bcr', R), ccl_gensym('$bcs', S), ccl_declare(R, T), ccl_declare(S, ST).
 %% `__datasizeof(T)', clang's builtin (0.112): the Itanium ABI's dsize, the LAYOUT'S OWN data size since 0.135 (ccl_data_size/2) -- a
 %% POD's whole size, else the byte where its last data member ends, its tail padding left out (an empty class that is no POD 0, as
@@ -26,6 +26,11 @@ cpp_trait('__array_extent', [A, D], int(N)) :- !, cpp_trait_type(A, T), ccl_reso
 cpp_trait(N, [A], bool(V)) :- cpp_trait_type(A, T), ccl_resolve_type(T, R), cpp_trait_of(N, R, V), !.
 cpp_trait(N, [A|As], bool(V)) :- cpp_trait_types([A|As], [T|Ts]), cpp_trait_n(N, T, Ts, V), !.
 cpp_trait(N, _, _) :- cpp_refuse(0, trait_unknown(N)).
+%% ... a bit cast's two types, of one size and each trivially copyable ([bit.cast]/1; 1.6.291): `__builtin_bit_cast(char, 1)' built
+cpp_bitcast_ask(T, ST) :- nb_getval('$cpp_in_lib', no), catch(( ccl_size_of(ST, N1), ccl_size_of(T, N2) ), _, fail), integer(N1), integer(N2), N1 =\= N2, !, ir_type_aka(ST, A), ir_type_aka(T, B),
+    cpp_refuse_prog(fault(['size of \'__builtin_bit_cast\' source type \'', A, '\' does not match destination type \'', B, '\' (', N1, ' vs ', N2, ' bytes)'])).
+cpp_bitcast_ask(T, ST) :- nb_getval('$cpp_in_lib', no), member(K-X, [source-ST, destination-T]), catch(cpp_trait('__is_trivially_copyable', [type(X)], V), _, fail), ( V = int(0) ; V = bool(false) ), !, cpp_refuse_prog(fault(['\'__builtin_bit_cast\' ', K, ' type must be trivially copyable'])).
+cpp_bitcast_ask(_, _).
 cpp_trait_dim(type(base(_, [typedef(X)])), I) :- !, atom(X), catch(cpp_const_value(id(X), I), _, fail).
 cpp_trait_dim(type(_), _) :- !, fail.
 cpp_trait_dim(E, I) :- catch(cpp_const_value(E, I), _, fail).
