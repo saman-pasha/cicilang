@@ -3128,6 +3128,7 @@ cpp_no_ctor_converts(C, A, _) :- \+ cpp_converting_ctor(C, A), !.
 cpp_no_ctor_converts(C, _, D) :- nb_getval('$cpp_in_lib', no), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), \+ catch('$cpp_mt'(D, operator(conv(_)), _, _), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)),
     \+ ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity_fits(Ps, 1), \+ cpp_own_class_param(C, Ps), Ps = [P|_], cpp_param_type_of(P, PT0),
          catch(cpp_in_class(C, cpp_param_ref(PT0, PT1)), _, fail), ccl_unref(PT1, PT), catch(cpp_conv_result(D, PT, _), _, fail) ).
+cpp_copy_init_misfit(C, A) :- cpp_ics_ctor_makes(C, A, R), !, R == no, cpp_class_of_type_of(A, _).   % (1.6.295)
 cpp_copy_init_misfit(C, A) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_derives(D, C), \+ '$cpp_mt'(C, ctor, _, _),
     \+ catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), \+ cpp_ctor_takes_class(C, D), cpp_converting_ctor(C, A).
 cpp_ctor_takes_class(C, D) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_arity_fits(Ps, 1),
