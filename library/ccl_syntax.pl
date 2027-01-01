@@ -10600,6 +10600,7 @@ ccl_statement_(_, if(L, not(E), expr(L, contract_violation(assert, none, L)), no
 ccl_statement_(_, return(L)) --> ccl_cpp, [tok(id, co_return, L), tok(p, ';', _)], { ccl_prog_text, \+ ccl_use_known(co_return) }, !, { ccl_here(F, _), ccl_refuse_on(F, L, ['use of undeclared identifier \'co_return\'; did you mean \'return\'?']) }.   % below C++20 a name (1.6.219), which clang's typo correction reads as `return'
 ccl_statement_(_, block([])) --> ccl_cpp, [tok(id, co_return, L)], { ccl_prog_text, \+ ccl_use_known(co_return) }, !, { ccl_here(F, _), ccl_refuse_on(F, L, ['use of undeclared identifier \'co_return\'']) }, ccl_skip_to_semi.
 ccl_statement_(_, co_return(L, none)) --> ccl_cpp, ccl_line(L), ccl_kw(co_return), ccl_p(';'), !.                            % coroutines: read, refused later
+ccl_statement_(_, co_return(L, E)) --> ccl_cpp, ccl_line(L), ccl_kw(co_return), ccl_peek(p, '{'), !, ccl_initializer(E), ccl_p(';').   % a braced list ([stmt.return.coroutine]/1; 1.6.294), a syntax error before
 ccl_statement_(_, co_return(L, E)) --> ccl_cpp, ccl_line(L), ccl_kw(co_return), !, ccl_expr(E), ccl_p(';').
 ccl_statement_(Env, if_consteval(L, Neg, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ( ccl_p('!'), { Neg = yes } ; { Neg = no } ), ccl_kw(consteval), !,   % C++23: if consteval, if ! consteval
     { ccl_ifc_plain(L) }, ccl_compound(Env, T), ( ccl_kw(else), !, ccl_compound(Env, E) ; { E = none } ).
@@ -11358,7 +11359,7 @@ ccl_unary_(noexcept, kw, E1) --> ccl_cpp, !, ccl_kw(noexcept), ccl_line(L), ccl_
 ccl_unary_(alignof, kw, A1) --> ccl_cpp, !, ccl_line(L), ccl_comma_here(S0), ccl_kw(alignof), ccl_alignof_operand(A), { ccl_alignof_mark(alignof, A, L, S0) }, ccl_past_type(L, A, A1).
 ccl_unary_('__alignof', id, A) --> !, ccl_id('__alignof'), ccl_alignof_operand(A).        % GNU's spellings, which libc++ writes in `alignas(__alignof(_Tp))', in C too (0.205)
 ccl_unary_('__alignof__', id, A) --> !, ccl_line(L), ccl_comma_here(S0), ccl_id('__alignof__'), ccl_alignof_operand(A), { A = alignof_expr(E) -> ccl_uneval_cpp(E, L, S0) ; true }.
-ccl_unary_(co_yield, kw, co_yield(E)) --> ccl_cpp, !, ccl_line(La), ccl_kw(co_yield), { ccl_co_outside(co_yield, La) }, ccl_assign_expr(E).
+ccl_unary_(co_yield, kw, co_yield(E)) --> ccl_cpp, !, ccl_line(La), ccl_kw(co_yield), { ccl_co_outside(co_yield, La) }, ( ccl_peek(p, '{'), !, ccl_initializer(E) ; ccl_assign_expr(E) ).   % `co_yield {1, 2};' ([expr.yield]/1; 1.6.294)
 ccl_unary_(throw, kw, throw(E)) --> ccl_cpp, !, ccl_kw(throw), ( ccl_assign_expr(E), ! ; { E = none } ).
 ccl_unary_('++', p, E) --> !, ccl_line(L), ccl_p('++'), ccl_step_operand(X), { ccl_inc_member(X, arrow, L, arithmetic), ccl_iop_step('++', inc, X, preinc(X), E) }.
 ccl_unary_('--', p, E) --> !, ccl_line(L), ccl_p('--'), ccl_step_operand(X), { ccl_inc_member(X, arrow, L, arithmetic), ccl_iop_step('--', dec, X, predec(X), E) }.

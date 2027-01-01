@@ -319,7 +319,7 @@ cpp_stmt_(Ctx, co_return(L, none), S) :- !, cpp_stmt(Ctx, block([expr(L, call(me
 cpp_stmt_(Ctx, co_return(L, E), S) :- !, cpp_stmt(Ctx, block([expr(L, call(member(id('$promise'), return_value), [E])), coro_return(L)]), S).
 cpp_stmt_(Ctx, coro_params(L, Cs), '$splice'(Ds)) :- !, cpp_coro_copies(Cs, Ctx, L, Ds, Is), nb_setval('$cpp_coro_cinit', Is).   % each copy's object declared, made after the state's allocation (1.6.285)
 cpp_stmt_(Ctx, coro_promise(L, PT, Init), D) :- !, cpp_stmt(Ctx, declaration(L, none, PT, [var('$promise', PT, Init)]), S),   % THE PROMISE IS CONSTRUCTED ONCE THE STATE IS ALLOCATED ([dcl.fct.def.coroutine]/5, /10; 0.205): its storage declared here, where the lowering's `llvm.coro.id' takes it, and its constructor and its destructor's defer after the allocation (below)
-    ( S = '$splice'([D|Rest]), D = declaration(_, _, _, _) -> true ; D = S, Rest = [] ), nb_setval('$cpp_coro_pinit', Rest).
+    ( S = '$splice'(Ds), select(D, Ds, Rest), nonvar(D), D = declaration(_, _, _, [var('$promise', _, _)]) -> true ; D = S, Rest = [] ), nb_setval('$cpp_coro_pinit', Rest).   % (its own, behind the temporaries that a parameter's conversion makes, 1.6.294)
 cpp_stmt_(Ctx, coro_begin(L, P, As), '$splice'([coro_begin(L, P, A, F)|Rest])) :- !, cpp_coro_alloc(Ctx, L, As, A, F),   % the coroutine state's allocation (0.202), then the promise's construction: where `get_return_object_on_allocation_failure()' answers a null state, no promise was built and none is destroyed -- it was built first and destroyed on that return
     ( nb_current('$cpp_coro_pinit', Rest0) -> true ; Rest0 = [] ), nb_setval('$cpp_coro_pinit', []), ( nb_current('$cpp_coro_cinit', CRest) -> true ; CRest = [] ), nb_setval('$cpp_coro_cinit', []), append(CRest, Rest0, Rest).
 cpp_stmt_(_, coro_return(L), coro_return(L)) :- !.
@@ -931,13 +931,17 @@ cpp_coro_param_type(param(T, _), T).
 cpp_coro_param_type(param(T, _, _), T).
 %% THE PROMISE IS CONSTRUCTED FROM THE PARAMETERS where it has a constructor taking them all ([dcl.fct.def.coroutine]/5)
 cpp_promise_init(PT, Params, ctor(Args)) :- Params \== [], catch(cpp_type(PT, T), _, fail), cpp_class_of_type(T, C),
-    length(Params, N), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, CPs, _, _), Ms), length(CPs, N), !,
+    length(Params, N), cpp_class(C, cls(_, _, Ms, _, _, _)), findall(V, ( member(P, Params), cpp_coro_param_type(P, X0), ccl_unref(X0, X), V = deref(cast(ptr([], X), int(0))) ), Vs),
+    member(ctor(_, _, CPs, _, _), Ms), length(CPs, K), K >= N, cpp_arity_fits(CPs, N), ( nb_getval('$cpp_in_lib', no) -> catch(cpp_as_callee(C, cpp_promise_fits(CPs, Params, Vs)), _, true) ; true ), !,   % (that takes each, and its defaults the rest, 1.6.294)
     findall(A, ( member(P, Params), cpp_coro_param_arg(P, A) ), Args).
 %% ... and one that is an aggregate takes them as its members' values in parentheses, as clang has it (1.6.287; P0960, [dcl.init.general]/16.6.2.2), where each fits
 cpp_promise_init(PT, Params, ctor(Args)) :- Params \== [], nb_getval('$cpp_in_lib', no), catch(cpp_type(PT, T), _, fail), cpp_class_of_type(T, C), catch(cpp_aggregate_class(C), _, fail),
-    findall(V, ( member(P, Params), cpp_coro_param_type(P, X0), ccl_unref(X0, X), V = deref(cast(ptr([], X), int(0))) ), Vs), length(Vs, N), length(Params, N), \+ catch(cpp_list_excess(T, Vs), _, fail), \+ catch(cpp_list_misfit(T, Vs), _, true), !,
+    findall(V, ( member(P, Params), cpp_coro_param_type(P, X0), ccl_unref(X0, X), V = deref(cast(ptr([], X), int(0))) ), Vs), length(Vs, N), length(Params, N), \+ catch(cpp_list_excess(T, Vs), _, fail), \+ catch(cpp_list_misfit(T, Vs), _, true),
+    findall(item([], V1), member(V1, Vs), Its), \+ catch(cpp_list_bad(T, member_init, Its, _), _, fail), !,   % (a class's member too, 1.6.294: `const N *n' for a std::optional<int> member was `no viable conversion')
     findall(A, ( member(P, Params), cpp_coro_param_arg(P, A) ), Args).
 cpp_promise_init(_, _, none).
+cpp_promise_fits([C|Cs], [P|Ps], [V|Vs]) :- !, ( arg(1, C, CT), cpp_arg_fit(CT, V, S), S > 0 -> true ; cpp_coro_param_type(P, X), arg(1, C, CT1), catch(( cpp_type(CT1, CT2), cpp_convertible(X, CT2) ), _, fail) ), cpp_promise_fits(Cs, Ps, Vs).
+cpp_promise_fits(_, _, _).
 cpp_coro_param_arg(param(_, this), deref(this)) :- !.
 cpp_coro_param_arg(P, id(N)) :- arg(2, P, N).
 %% AN EXCEPTION OUT OF THE BODY IS THE PROMISE'S ([dcl.fct.def.coroutine]/5: `try { body } catch (...) {

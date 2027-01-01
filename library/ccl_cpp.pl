@@ -1842,7 +1842,7 @@ cpp_known_type_name(T) :- atom(T), ( catch(cpp_class_l(T, _), _, fail) -> true ;
 %% constructors, its bases and its members; a plain struct by its members alone; a union where one variant member exactly
 %% has a default member initializer, or none is there
 cpp_const_constructible(E) :- cpp_class_of_type(E, C), cpp_class(C, cls(_, Data, Ms, _, Defaults, _)), !,
-    (   member(ctor(_, _, Ps, _, Body), Ms), cpp_ctor_no_args(Ps), \+ ccl_deleted_body(Body, _) -> true
+    (   ( member(ctor(_, _, Ps, _, Body), Ms) ; member(template(_, _, CT), Ms), nonvar(CT), CT = ctor(_, _, Ps, _, Body) ), ( cpp_ctor_no_args(Ps) -> true ; Ps = [P1], nonvar(P1), arg(1, P1, PT), once(( ck_sub_term(X, PT), compound(X), functor(X, pack, _) )) ), \+ ccl_deleted_body(Body, _) -> true   % (a constructor template's too, 1.6.294: `const std::variant<int> v;')
     ;   '$cpp_union'(C) -> cpp_const_union_ok(Data, Defaults)
     ;   forall(cpp_base_scope(C, Bs), cpp_const_constructible(base([], [typedef(Bs)]))),
         forall(( member(member(T, N, _), Data), N \== '$vptr', N \== anon ), ( memberchk(N-_, Defaults) -> true ; cpp_const_member_ok(T) )) ).
