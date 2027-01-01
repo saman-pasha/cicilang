@@ -98,6 +98,8 @@ cpp_declares_name(C, M) :- atom(M), cpp_class(C, cls(_, _, Ms, _, _, _)), member
 %% int m(T)' beside `int m(int)' called the second. The program's own class's; a plain member that takes them exactly stands before every template
 %% ... AND THE TWO SETS ARE RANKED AS ONE (1.6.219), as a free function's are (cpp_set_ranked/3): `s.m(n, 1.f)' of `int m(N, int)' beside `template <class T> int m(T, double)'
 %% is the template's, and `s.f(m, 1)' of `int f(N, int)' beside `f(T, char)', each better at an argument, was the plain one's with no word
+%% ... and of the program's class that the library calls (1.6.294): `std::invoke(F{}, std::string("x"))' and std::visit over `int operator()(const C &) const' beside `template <class T> int operator()(T &&) const' called the first
+cpp_member_template_wins(C, M, Cands, Args, K) :- nb_getval('$cpp_in_lib', yes), atom(C), \+ cpp_lib_class(C), Args \== [], catch('$cpp_mt'(C, M, _, _), _, fail), !, cpp_as_lib(no, cpp_member_template_wins(C, M, Cands, Args, K)).
 cpp_member_template_wins(C, M, _, Args, Q0-P0) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Args \== [], findall(X, ( catch('$cpp_mt'(C, M, TPs, Mem), _, fail), X = TPs-Mem ), Ts), Ts \== [],
     cpp_member_holding(Ts, C, [], Args, Hs), Hs \== [], cpp_ics_left(Hs, Args, Hs2), cpp_most_special_member(C, Hs2, H), H = h(_, _, method(L, QT, _, _, _, _, _), _, _),
     cpp_class_cmps(C, P0, H, Args, Rs0), ( memberchk(static, Q0) -> Rs = Rs0 ; memberchk(static, QT) -> Rs = Rs0 ; cpp_cv_set(Q0, S0), cpp_cv_set(QT, S1), ( S0 == S1 -> Rs = Rs0 ; subtract(S0, S1, []) -> Rs = [better|Rs0] ; subtract(S1, S0, []) -> Rs = [worse|Rs0] ) ), !,
@@ -354,6 +356,7 @@ cpp_refuse_ctor_del_conv(C, As) :- nb_getval('$cpp_in_lib', no), atom(C), catch(
 cpp_refuse_ctor_del_conv(_, _).
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), catch(cpp_del_ctor_takes(C, Args), _, fail), !, fail.   % ... a deleted one that takes them has its own words (1.6.214)
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), length(Args, N), member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), \+ cpp_arity_fits(Ps, N), \+ cpp_cand_misfits(Args, Ps), !, fail.   % ... one whose ellipsis takes the rest (1.6.249)
+cpp_plain_ctors_misfit(C, [A]) :- cpp_conv_to_class(A, C), !, fail.   % ... a value whose class converts to this one is the implicit copy's or move's argument ([over.match.copy], [dcl.init.general]/16.6.1; 1.6.294): `S u{C()}' over a class whose copy is defaulted was `no matching constructor'
 cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.
 %% ... AND EACH MISFIT OF A FUNCTION'S ARGUMENT (1.6.214; cpp_int_ptr_misfit/2), a reference that its argument does not bind among them: `K k(cs);' of `K(S &)'
 %% over a `const S cs' and `K g(3);' of `K(int &)' built, the reference bound to the const object or to a temporary. The class's own object, a derived one
@@ -361,6 +364,11 @@ cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), length(Args, N), \+ cpp_own_value_args(Args, C),
     catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(Ps, ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any ; N =< Max ) ), PsL), PsL \== [],
     forall(member(Ps, PsL), ( cpp_plain_class_misfit(Ps, Args, _, _) -> true ; \+ cpp_ctor_arg_own(C, Args), catch(cpp_in_class(C, cpp_int_ptr_misfit(Ps, Args)), _, fail) )).
+cpp_conv_to_class(A0, C) :- cpp_conv_to_class(explicit, A0, C).
+cpp_conv_to_class(How, A0, C) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), A0 \= init(_), cpp_value_class(A0, A, D), D \== C, cpp_converts_out(D), catch(cpp_conv_op(How, A, D, base([], [typedef(C)]), _, _), _, fail), !.
+%% ... the class of a value, one that is not desugared yet too
+cpp_value_class(A, A, D) :- catch(cpp_class_of_type_of(A, D), _, fail), !.
+cpp_value_class(A0, A, D) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_quiet_type(Cx, A0, A, T), cpp_class_of_type(T, D), !.
 cpp_ctor_arg_own(C, [A]) :- cpp_arg_type(A, AT0), ccl_unref(AT0, AT), cpp_static_class(AT, D), ( D == C -> true ; cpp_derives(D, C) -> true ; cpp_converts_out(D) ), !.
 %% ... an object of the class itself is its implicit copy's or move's (1.6.196): `Hd r = q;' over `struct Hd { Ag a; Hd(const Ag &); };' of a plain `Ag' was
 %% `no matching constructor for initialization of 'Hd''
@@ -469,7 +477,8 @@ cpp_implicit_copy_ctor(C, Kind, Name) :- cpp_class_l(C, cls(Base, _, _, Defaults
 %% ('$cpp_implicit_assign') as a method written out would be, so the method road serves it; only a class with a
 %% destructor asks (a plain aggregate assigns as C's struct does), and never one holding owners of its own, whose
 %% plain copy the safe part refuses as ever. `vm[1] = Val{"alpha", 1}' on a map of the program's own struct.
-cpp_implicit_assign(C, B, Name) :- ( B \= move(_), cpp_lvalue(B) -> Kind = copy ; cpp_implicit_rvalue_kind(C, Kind) ), cpp_implicit_assign_(C, Kind, Name).   % A CLASS THAT DECLARES A DESTRUCTOR OR A COPY HAS NO
+cpp_implicit_assign(C, B, Name) :- ( B \= move(_), cpp_lvalue(B) -> Kind = copy ; catch(cpp_move_assign_kind(C, none), _, fail) -> Kind = copy ; Kind = move ), cpp_implicit_assign_(C, Kind, Name).   % (the assignment's own kind, 1.6.294: one of `operator=(T &&) = default' in a class with a written copy constructor copied)
+%   % A CLASS THAT DECLARES A DESTRUCTOR OR A COPY HAS NO
 %% IMPLICIT MOVE ASSIGNMENT (1.6.267; [class.copy.assign]/4): `a = I("one");' and `a = std::move(b);' over `struct I { std::string n; ~I(); };' moved the string out of the source, whose destructor read it empty, with no word
 %% ... which a class has wherever it writes no copy or move assignment of its own ([class.copy.assign]/1): an
 %% `operator=' over another type, or a template, is no such operator, and the implicit one is the exact match for a
@@ -478,14 +487,18 @@ cpp_implicit_assign(C, B, Name) :- ( B \= move(_), cpp_lvalue(B) -> Kind = copy 
 %% around every value std::format wrote (`implicitassign.cpp').
 cpp_written_copy_assign(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator('='), [param(PT, _)], _, _), Ms),
     catch(cpp_in_class(C, cpp_type(PT, T)), _, fail), ccl_unref(T, T1), cpp_class_of_type(T1, C), !.
+%% A CLASS THAT WRITES ONE OF ITS TWO AND DEFAULTS THE OTHER (1.6.294; [class.copy.assign]/6, /12, [over.match.best]): `A &operator=(const A &) { ... } A &operator=(A &&) = default;' copied an rvalue by the written one, and the
+%% other way round an lvalue was copied as its bytes, a member's own assignment never run, each A WRONG VALUE WITH NO WORD; `a = std::move(b)' of a std::variant, whose classes are written so, copied
+cpp_assign_defaulted(C, B, Kind) :- ( B = move(_) -> true ; cpp_arg_lvalue(B) -> Kind = copy ; true ), ( Kind == copy -> cpp_sdecl(C, copy_assign, default) ; Kind = move, cpp_sdecl(C, move_assign, default), cpp_move_assign_kind(C, ok) ), !.
 cpp_assign_from_own(B, C, B0) :- ( B = move(B0) -> true ; B0 = B ), cpp_class_of_type_of(B0, C), !.
 cpp_own_assigns(C) :- \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(method(_, _, _, operator('='), Ps, _, _), Ms), \+ cpp_own_class_param(C, Ps) ).
 %% AN OBJECT OF A DERIVED CLASS ASSIGNED TO A BASE'S IS ITS BASE SUB-OBJECT, the slicing copy ([class.copy.assign]: the implicit
 %% `C &operator=(const C &)' binds the derived object's C part, [over.ics.ref]; 0.163) -- `sd2 = se' over `SE : SD' was refused
 %% `assignment_to_a_class_with_destructor(SD)', the implicit memberwise assignment taking SD's own value only. Where the class
 %% writes its copy or move `operator=', that road chooses as before.
-cpp_assign_sliced(A1, B1, B) :- cpp_class_of_type_of(A1, C), ( B1 = move(X) -> Mv = yes ; X = B1, Mv = no ), cpp_class_of_type_of(X, DC), DC \== C,
-    cpp_class_fits(DC, C), \+ cpp_written_copy_assign(C), !,
+cpp_assign_sliced(A1, B1, B) :- cpp_class_of_type_of(A1, C), ( B1 = move(X) -> Mv = yes ; X = B1, ( nb_getval('$cpp_in_lib', no), \+ cpp_arg_lvalue(X) -> Mv = yes ; Mv = no ) ), cpp_class_of_type_of(X, DC), DC \== C,   % (an rvalue's part is one, 1.6.294: `C1::operator=(mv(o))' of a base with no copy assignment was refused)
+   
+    cpp_class_fits(DC, C), ( \+ cpp_written_copy_assign(C) -> true ; cpp_assign_defaulted(C, B1, _) ), !,
     cpp_base_sub(DC, C, X, Sub), ( Mv == yes -> B = move(Sub) ; B = Sub ).
 cpp_assign_sliced(_, B, B).
 %% ... AND A PLAIN STRUCT MADE OF AN OBJECT OF A CLASS THAT DERIVES FROM IT (1.6.214; [dcl.init.general]/16.6.1, [dcl.init.list]/3.1, [class.copy.ctor]):
@@ -542,7 +555,7 @@ cpp_fixed_operand(cast(_, X)) :- !, cpp_fixed_operand(X).
 cpp_fixed_operand(ccast(_, _, X)) :- !, cpp_fixed_operand(X).
 cpp_fixed_operand(E) :- functor(E, F, 1), memberchk(F, [int, uint, long, ulong, big, float, ldbl, chr, wchr, u8chr, u16chr, u32chr, str, wstr, u8str, u16str, u32str, sizeof_type, alignof_type, alignof_expr, imag, imagf, imagl]), !.
 cpp_implicit_assign_(C, Kind, Name) :- '$cpp_implicit_assign'(C, Kind, Name), !.
-cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Defaults, _)), \+ cpp_written_copy_assign(C),
+cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Defaults, _)), ( \+ cpp_written_copy_assign(C) -> true ; Kind == copy -> cpp_sdecl(C, copy_assign, default) ; cpp_sdecl(C, move_assign, default) ),
     \+ cpp_holds_uncloned(base([], [typedef(C)])),
     ( Kind == copy -> cpp_copy_src_ref(C, PT) ; PT = rref([], base([], [typedef(C)])) ),   % (1.6.283, as the copy constructor's)
     cpp_assign_part_stmts(C, Base, Data, Kind, '$src', Stmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
@@ -552,7 +565,8 @@ cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Default
     ( cpp_lib_class(C) -> Lib = yes ; Lib = no ),
     \+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, ( cpp_declare_members([M], C), cpp_member_fns([M], C, Base, Defaults, Fns) ))), cpp_add_instance_items(Fns) )).
 cpp_assign_part_stmts(C, Base, Data, Kind, S, Stmts) :-
-    findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, S, Src) ; cpp_memberwise_base_src(C, BC, Kind, S, member(id(S), BN), Src) ) ), BStmts),
+    findall(BC-expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, S, Src) ; cpp_memberwise_base_src(C, BC, Kind, S, member(id(S), BN), Src) ) ), BPs),
+    ( catch(cpp_bases_written(C, WBs), _, fail) -> findall(DB, member(DB-_, WBs), DBs) ; DBs = [] ), findall(St, ( member(B1, DBs), member(B2-St, BPs), B2 == B1 ), BS1), findall(St, ( member(B2-St, BPs), \+ memberchk(B2, DBs) ), BS2), append(BS1, BS2, BStmts),   % in the order of their declaration (1.6.294; [class.copy.assign]/12), not the table's base first
     findall(St, ( member(member(MT, N, _), Data), N \== '$vptr', N \== anon, cpp_memberwise_assign(MT, arrow(this, N), member(id(S), N), Kind, St) ), MStmts), append(BStmts, MStmts, Stmts).
 %% AN ARRAY MEMBER IS ASSIGNED ELEMENT BY ELEMENT (1.6.196; [class.copy.assign]/12: "if the member is an array, each element is
 %% assigned, in the manner appropriate to the element type"), its bytes where the element's assignment is trivial: `struct P { M arr[2]; };'
@@ -568,7 +582,9 @@ cpp_memberwise_assign(_, D, S, Kind, expr(0, assign('=', D, Src))) :- cpp_member
 %% assignment is trivial only where each base's and each member's is), a base, a member or an array's element, at any depth: `struct W {
 %% M m; int k; };' with no destructor was copied by its bytes, and M's operator= never ran. The program's classes alone: a library class
 %% whose parts assign writes its own
-cpp_assigns_parts(C) :- atom(C), \+ cpp_lib_class(C), cpp_class_l(C, cls(B, Data, _, _, _)),
+%% ... and a library class's (1.6.294): std::variant's two are `= default' over bases that write theirs, and `a = b' over one of a class with no destructor copied the bytes
+cpp_assigns_parts(C) :- atom(C), ( cpp_lib_class(C) -> ( '$cpp_asparts'(C, V) -> true ; ( cpp_assigns_parts_(C) -> V = yes ; V = no ), assertz('$cpp_asparts'(C, V)) ), V == yes ; cpp_assigns_parts_(C) ).
+cpp_assigns_parts_(C) :- cpp_class_l(C, cls(B, Data, _, _, _)),
     (   B \== none, P = B ; '$cpp_extra'(C, Es), member(P, Es) ; member(member(MT, N, _), Data), N \== '$vptr', N \== anon, ( cpp_class_of_type(MT, P) -> true ; catch(ccl_resolve_type(MT, arr(_, ET)), _, fail), cpp_elem_class(ET, P) ) ),
     P \== C, ( cpp_written_copy_assign(P) ; cpp_assigns_parts(P) ), !.
 %% the base sub-objects a memberwise assignment assigns: the first base's where it has one (a virtual one where the table puts
@@ -576,7 +592,7 @@ cpp_assigns_parts(C) :- atom(C), \+ cpp_lib_class(C), cpp_class_l(C, cls(B, Data
 cpp_assign_base_slot(_, Base, '$base', Base) :- Base \== none, \+ cpp_empty_class(Base).
 cpp_assign_base_slot(_, Base, '$none', Base) :- Base \== none, cpp_empty_assigns(Base).   % an EMPTY one that writes its assignment (1.6.196)
 cpp_assign_base_slot(C, _, Slot, B) :- cpp_extra_slots(C, ESs), member(B-Slot, ESs), ( Slot == '$none' -> cpp_empty_assigns(B) ; true ).
-cpp_empty_assigns(B) :- cpp_empty_class(B), \+ cpp_lib_class(B), cpp_written_copy_assign(B).
+cpp_empty_assigns(B) :- cpp_empty_class(B), \+ cpp_lib_class(B), ( cpp_written_copy_assign(B) -> true ; cpp_assigns_parts(B) ), !.   % (or one over such a base, 1.6.294)
 cpp_assign_base_dst(C, B, Slot, ccast(static, ref([], base([], [typedef(B)])), deref(id(this)))) :- ( Slot == '$none' -> true ; '$cpp_nv_base'(C, B) ), !.   % a diamond's path: the object as the base (its slot is the `.nv' struct)
 cpp_assign_base_dst(_, _, Slot, arrow(this, Slot)).
 %% A CLASS WITH A TABLE POINTER, its own or a base's, or a virtual base, has no trivial copy assignment ([class.copy.assign]/9):
@@ -728,6 +744,8 @@ cpp_dmi_given(C, N) :- cpp_class_l(C, cls(_, _, _, _, Ds)), is_list(Ds), memberc
 cpp_dmi_given(C, N) :- cpp_class(C, cls(_, _, _, _, Ds, _)), is_list(Ds), memberchk(N-_, Ds), !.
 cpp_not_aggregate(C) :- cpp_class_l(C, _), \+ catch(cpp_agg_at_level(C), _, fail).
 cpp_explicit_ctor_of(_, C, [], L, []) :- atom(C), \+ cpp_lib_class(C), '$cpp_sdecl_line'(C, ctor0x, _, L), !.   % `explicit D() = default;' (1.6.284)
+%% ... and where an initializer_list constructor takes the items it is the one that the list chooses ([over.match.list]/1.1; 1.6.294): `B c = {5, 6};' over `explicit B(int, int)' beside `B(std::initializer_list<int>)' was refused by the first one's word
+cpp_explicit_ctor_of(_, C, Is, L, Ps) :- Is = [_|_], atom(C), \+ cpp_lib_class(C), '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), catch(cpp_il_braced(C, Is, ET), _, fail), !, member(ctor(L, Qs, Ps, _, _), Ms), catch(cpp_il_ctor_params(C, Ps, ET1), _, fail), ET1 == ET, !, cpp_is_explicit(C, Qs).
 cpp_explicit_ctor_of(Ctx, C, Is, L, Ps) :- atom(C), \+ cpp_lib_class(C), '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), \+ \+ ( member(ctor(_, Qs0, _, _, _), Ms), cpp_is_explicit(C, Qs0) ), \+ ( member(item(D, _), Is), D \== [] ),
     findall(E, member(item(_, E), Is), Es), catch(cpp_unevaluated(( cpp_exprs(Ctx, Es, As), cpp_ctor(C, As, Name) )), _, fail), member(ctor(L, Qs, Ps, _, _), Ms), cpp_mangle(C, C, Ps, Name1), Name1 == Name, !, cpp_is_explicit(C, Qs).
 %% ... and the temporary that an implicit conversion makes of a value (cpp_temporary/4)
@@ -1087,11 +1105,18 @@ cpp_const_xvalue(A, A) :- A = cond(_, P, Q), !, nb_getval('$cpp_in_lib', no), \+
 cpp_const_xvalue(A, A) :- A = stmt_expr(block(Is)), nb_getval('$cpp_in_lib', no), is_list(Is), append(_, [expr(_, id(N))], Is), atom(N), sub_atom(N, 0, _, _, '$tmp'), !, catch(ccl_type_of(A, T), _, fail), T \== unknown, cpp_top_const(T), cpp_class_of_type(T, _).
 cpp_const_xvalue(A, A) :- ( A = ccast(_, T0, _) -> cpp_type_or_self(T0, rref(_, T)) ; A = call(_, _), catch(cpp_call_ret_type(A, T1), _, fail), ( T1 = rref(_, T) -> true ; T1 \= ref(_, _), T = T1, ( cpp_class_of_type(T, _) -> true ; nb_getval('$cpp_in_lib', no), cpp_rec_tag(T, _) ) ) ), cpp_top_const(T).   % a const prvalue of a class too, `u = cmk(11)' over `const Tr cmk(int)'
 %% a reference parameter takes the object: `move(x)' handed to `C &&' is x itself (its address), the move being the callee's
+cpp_ref_args(Name, As, _) :- nb_current('$cpp_uneval', yes), nb_getval('$cpp_in_lib', no), ( ccl_declared(Name, fn(_, Ps, _)) -> true ; atom(Name), cpp_callee_params(id(Name), Ps) ), cpp_args_way_bad(Ps, As), !, cpp_refuse_stmt(base_way).   % (1.6.294)
 cpp_ref_args(Name, As, As1) :- ccl_declared(Name, fn(_, Ps, _)), !, ( cpp_raw_params(Ps) -> As1 = As ; cpp_ambig_arg(Name, Ps, As, cpp_ref_args_(Ps, As, As1)) ).   % the table's ONE type of a name may be a template's raw signature (`abs' after <chrono>): no pass is read off it (0.136)
 cpp_ref_args(Name, As, As1) :- atom(Name), cpp_callee_params(id(Name), Ps), !, cpp_ref_args_(Ps, As, As1).   % a pointer or a reference to function named by a local, a parameter or a global
 cpp_ref_args(_, As, As).
+cpp_ref_args_of(Name, As, _) :- nb_current('$cpp_uneval', yes), nb_getval('$cpp_in_lib', no), ccl_declared(Name, fn(_, [_|Ps], _)), cpp_args_way_bad(Ps, As), !, cpp_refuse_stmt(base_way).
 cpp_ref_args_of(Name, As, As1) :- ccl_declared(Name, fn(_, [_|Ps], _)), !, cpp_ambig_arg(Name, Ps, As, cpp_ref_args_(Ps, As, As1)).   % a method's or constructor's: the object apart
 cpp_ref_args_of(_, As, As).
+%% ... an argument of a requirement or a decltype whose way to the parameter's class no conversion takes (1.6.294; cpp_way_barred/3): the lowering, which says it of a call that runs, never sees one
+cpp_args_way_bad(Ps, As) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_args_way_bad_(Ps, As, Cx).
+cpp_args_way_bad_([P|Ps], [A|As], Cx) :- ( ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_val_way_bad(PT, A, Cx) -> true ; cpp_args_way_bad_(Ps, As, Cx) ).
+cpp_val_way_bad(PT, A, Cx) :- catch(( cpp_arg_type(A, AT), AT \== unknown, ( cpp_way_classes(AT, PT, D, B) -> true ; cpp_way_object(AT, PT, D, B) ) ), _, fail), cpp_way_barred(D, B, Cx), !.
+cpp_way_object(AT, PT, D, B) :- cpp_class_of_type(PT, B), ccl_unref(AT, AT1), cpp_class_of_type(AT1, D), D \== B, cpp_derives(D, B), \+ cpp_converting(B, AT1).   % ... a parameter's own object, made by its copy or its move
 cpp_ref_args_([], As, As).
 cpp_ref_args_(_, [], []).
 cpp_ref_args_([P|Ps], [A|As], [id(Inst)|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_fn_template_ref(A, F), cpp_fn_target(PT, FnT), cpp_deduce_target(F, FnT, Inst), !, cpp_ref_args_(Ps, As, Bs).   % A TEMPLATE'S NAME TAKES ITS INSTANCE from the parameter's target type, here where the candidate is chosen
@@ -1149,11 +1174,13 @@ cpp_elem_or_self_class(MT, MC) :- ( catch(ccl_resolve_type(MT, arr(_, ET)), _, f
 %% std::string was refused, `return_of_a_class_with_destructor'. A closure is one ([expr.prim.lambda.closure]/15): `auto m = l;' and
 %% `f(l)' over `[c] {...}' copied the bytes, and over a std::string were refused, `copy_of_a_class_with_destructor'. One that holds an owner is moved whole, never copied, as the safe part has it. A class that writes its copy or its move constructor has its own
 cpp_deep_copied(C) :- atom(C), '$cpp_deepc'(C, V), !, V == yes.
-cpp_deep_copied(C) :- atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), cpp_class(C, cls(_, Data, _, _, _, _)), ( cpp_deep_copied_(C, Data), \+ catch(cpp_holds_owners(base([], [typedef(C)])), _, fail) -> V = yes ; V = no ), assertz('$cpp_deepc'(C, V)), V == yes.
+cpp_deep_copied(C) :- atom(C), ( \+ cpp_lib_class(C) -> true ; cpp_aggregate_class(C) ), \+ '$cpp_union'(C),   % (a library's aggregate too, 1.6.294: `std::array<C, 2> z = x;' over a class C with a copy constructor and no destructor copied the bytes)
+    cpp_class(C, cls(_, Data, _, _, _, _)), ( cpp_deep_copied_(C, Data), \+ catch(cpp_holds_owners(base([], [typedef(C)])), _, fail) -> V = yes ; V = no ), assertz('$cpp_deepc'(C, V)), V == yes.
 %% ... AND ONE WITH A TABLE ([class.copy.ctor]/11.1, /14; 1.6.214): its copy is an object of the class, whatever the class of the object that it is copied from, and the bits
 %% hold the derived class's table -- `int f(V v) { return v.a(); }' of a U, or of a `V &' to one, called U's a, with no word, and so did a returned, a cast and a thrown copy
 cpp_deep_copied_(C, _) :- \+ ( member(K, [copy_ctor, move_ctor]), catch(cpp_sdecl(C, K, B), _, fail), B \== default ), cpp_polymorphic(C), !.
-cpp_deep_copied_(C, Data) :- \+ catch(cpp_sdecl(C, copy_ctor, _), _, fail), \+ catch(cpp_sdecl(C, move_ctor, _), _, fail),
+cpp_deep_copied_(C, Data) :- \+ ( member(K, [copy_ctor, move_ctor]), catch(cpp_sdecl(C, K, B), _, fail), B \== default ),   % (a defaulted one is the memberwise one, 1.6.294: `T give(T x) { return x; }' over `C(const C &) = default;' copied the bytes)
+   
     ( cpp_direct_bases(C, Bs), member(MC, Bs), atom(MC) ; member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 2, _, '$v'), MT \= ref(_, _), MT \= rref(_, _), catch(cpp_elem_or_self_class(MT, MC), _, fail) ), MC \== C, cpp_ret_constructs(MC), !.
 %% ... AND ONE WITH A DESTRUCTOR OF ITS OWN THAT HOLDS NO POINTER (1.6.283; [class.copy.ctor]/6): `G h = g;' of `struct G { int a; ~G() { } };' and `k = 7;' over a converting constructor were refused, `copy_of_a_class_with_destructor'. One that holds a pointer
 %% is refused still: its two copies would each free what it points to
@@ -1453,7 +1480,9 @@ cpp_plain_params_seq([], []).
 cpp_plain_params_seq([P|Ps], [param(T, N)|Qs]) :- cpp_param_t(P, T0), !, arg(2, P, N), cpp_type(T0, T), ( atom(N) -> ccl_declare(N, T) ; true ), cpp_plain_params_seq(Ps, Qs).
 cpp_plain_params_seq([P|Ps], [P|Qs]) :- cpp_plain_params_seq(Ps, Qs).
 cpp_this_type(C, Quals, T) :- cpp_this_type(C, Quals, [], T).
-%% a constructor's this is marked fresh, a destructor's dying: the check reads the marks (ck_this_marker/2)
+%% a constructor's this is marked fresh, a destructor's dying: the check reads the marks (ck_this_marker/2), and the walk of the body sees none (1.6.294): a template that a constructor called with `this'
+%% had its argument's `fresh C1', whose `__is_convertible_to(T *, C0 *)' was false for every later call too, and `auto p = this;' was no C1 *
+cpp_declare_params(Ps) :- findall(P1, ( member(P, Ps), ( P = param(ptr(Q, base(Qs, S)), this), is_list(Qs), member(Mk, [fresh, dying]), memberchk(Mk, Qs) -> findall(X, ( member(X, Qs), X \== fresh, X \== dying ), Qs1), P1 = param(ptr(Q, base(Qs1, S)), this) ; P1 = P ) ), Ps1), ccl_declare_params(Ps1).
 cpp_this_type(C, Quals, Marks, ptr([], base(Q, [typedef(C)]))) :- ( memberchk(volatile, Quals), nb_getval('$cpp_in_lib', no) -> Q1 = [volatile|Marks] ; Q1 = Marks ), ( memberchk(const, Quals) -> Q = [const|Q1] ; Q = Q1 ).   % a volatile method's this points to a volatile object ([class.this]/1, 1.6.152): its calls of the class's members choose the volatile overloads
 cpp_refuse(L0, What0) :- cpp_xline_of(L0, What0, L), cpp_xline_both(What0, L0, L, What), ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_line', EL) -> nb_setval('$cpp_err_line', EL) ; true ), ( nb_getval('$cpp_trace', yes) -> ( nb_current('$cpp_wstack', W), W \== off -> true ; nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(refuse(What, in(W))) ; true ), ( cpp_pure_word(What, C) -> cpp_pure_note(C) ; true ), throw(error(not_lowered(What), where(file, line(L)))).   % the breadcrumb STACK (0.87's, eight frames) where it is kept, not the innermost frame alone: `in(class(__base))' named the class being loaded where the constraint that refused was two headers away (0.93)
 %% ... at the line of the part that the walk is in (1.6.270, ccl_sub_note/3), a call's fewer arguments at its closing parenthesis
@@ -1722,6 +1751,8 @@ cpp_gone_notes(_, _, 0, []) :- !.
 cpp_gone_notes(K, C, _, [n(in(C, L), [W, ' is implicitly deleted because ''', S, ''' has a user-declared move ', X])]) :- memberchk(K-W, [copy-'copy constructor', assign-'copy assignment operator']),
     \+ cpp_defaulted_at(C, K, _), '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !,   % (one that the class writes and defaults is no implicit one, [class.copy.ctor]/6)
     cpp_class_own_name(C, S).
+%% ... a move that the class has not declared is its copy, which its own other move member deletes (1.6.294)
+cpp_gone_notes(K, C, D, Ns) :- memberchk(K-K1-S, [move-copy-move_ctor, massign-assign-move_assign]), \+ cpp_sdecl(C, S, _), cpp_gone_notes(K1, C, D, Ns), Ns = [n(_, [_, _, _, ''' has a user-declared move ', _])], !.
 cpp_gone_notes(K, C, D, Ns) :- cpp_gone_parts(K, C, D, Ns).
 cpp_gone_parts(default, C, _, [n(class(C), ['default constructor of ''', S, ''' is implicitly deleted because all data members are const-qualified'])]) :- cpp_union_all_const(C), !, cpp_class_own_name(C, S).
 cpp_gone_parts(K, C, D, Ns) :- cpp_special_words(K, W), cpp_class_own_name(C, S), cpp_gone_part(C, Pl, Part, T, Q), ( cpp_gone_why(K, Part, T, Q, Y, Next) ; cpp_gone_inacc(C, K, Part, T, Q, Y), Next = none ), !,

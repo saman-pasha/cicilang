@@ -72,7 +72,9 @@ cpp_late_out(C, Data) :- forall(( '$cpp_out'('', I0), I0 = declare(L, base(Q, [S
     ( cpp_late_list(Ds0, Data, Ds), Ds \== Ds0 -> retract('$cpp_out'('', I0)), S =.. [K, C, Ds|As], asserta('$cpp_out'('', declare(L, base(Q, [S])))) ; true )).
 cpp_late_list(Ts0, Data, Ts) :- findall(X, ( member(X0, Ts0), ( X0 = member(T0, N, W), cpp_unfolded_bound(T0, _), memberchk(member(T, N, _), Data) -> X = member(T, N, W) ; X = X0 ) ), Ts).
 cpp_late_tag(C, Data) :- ( catch(ccl_tag(C, Ts0), _, fail), is_list(Ts0) -> cpp_late_list(Ts0, Data, Ts), ( Ts \== Ts0 -> ccl_note_tag(C, Ts) ; true ) ; true ).
-cpp_bound_refused(C, Data) :- ( nb_current('$cpp_fns_walked', yes), member(member(T, _, _), Data), cpp_unfolded_bound(T, B), \+ ( ck_sub_term(id(N), B), atom(N), memberchk(member(_, N, _), Data) ), \+ ( ck_sub_term(arrow(_, N), B), memberchk(member(_, N, _), Data) ), \+ cpp_lib_class(C) -> cpp_refuse(0, array_member_bound(B)) ; true ).
+cpp_bound_refused(C, Data) :- ( nb_current('$cpp_fns_walked', yes), member(member(T, _, _), Data), cpp_unfolded_bound(T, B), \+ ( ck_sub_term(id(N), B), atom(N), memberchk(member(_, N, _), Data) ), \+ ( ck_sub_term(arrow(_, N), B), memberchk(member(_, N, _), Data) ), \+ cpp_lib_class(C), \+ cpp_inst_free(C) -> cpp_refuse(0, array_member_bound(B)) ; true ).
+%% ... an instance over a template's own names, which the result of a friend template asked, `template <int K> friend Mat<T, K> operator*(const Mat &, const Mat<T, K> &)', is no class of the program's (1.6.294)
+cpp_inst_free(C) :- catch('$cpp_inst'(C, inst(_, As)), _, fail), member(A, As), ( cpp_free_arg(A) -> true ; A = id(N), atom(N), \+ catch(ccl_gdeclared(N, _), _, fail), \+ catch(ccl_enum_value(N, _), _, fail) ), !.
 cpp_type_names_call(_, T) :- cpp_has_call(T), !.
 cpp_type_names_call(C, T) :- cpp_mentions_typedef(T, N), '$cpp_ctype'(C, N, Def), cpp_has_call(Def), !.
 cpp_type_names_call(C, T) :- cpp_fn_targ_name(T, N), '$cpp_sfn_pre'(C, N), \+ '$cpp_ctype'(C, N, _), !.   % ... and so does `array<int, rank()>' over the class's own static `rank' (0.201): read as a function type, it is the call cpp_targ_value/2 makes of it, which asks the record
@@ -587,7 +589,10 @@ cpp_scope_class_(Path, C) :- Path = [_, _|_], cpp_scope_walk(Path, none, C), !. 
 cpp_scope_class_(Path, C) :- ccl_last(Path, P), cpp_path_class(P, C), !.
 cpp_scope_class_(Path, C) :- cpp_scope_walk(Path, none, C).      % a path of two or more CLASS segments, each named inside the one before: allocator_traits<A>::propagate_on_container_swap::value
 cpp_scope_walk([], C, C) :- C \== none.
+cpp_scope_walk([global, S|Ss], none, C) :- atom(S), nb_getval('$cpp_in_lib', no), cpp_class_ctx(_), cpp_in_class(none, cpp_path_class(S, C1)), !, cpp_scope_walk(Ss, C1, C).   % the file's, whatever the class whose body it stands in declares ([basic.lookup.qual.general]/3; 1.6.294): `::S::z' in a class with a nested S was the nested one's, a wrong value
 cpp_scope_walk([S|Ss], none, C) :- !, ( cpp_path_class(S, C1) -> cpp_scope_walk(Ss, C1, C) ; cpp_scope_walk(Ss, none, C) ).   % a namespace's segment names no class: skipped
+cpp_scope_walk([S|Ss], Cx, C) :- atom(S), atom(Cx), nb_getval('$cpp_in_lib', no), ( S == Cx -> true ; atomic_list_concat(Ps, '.', Cx), last(Ps, S) ), !, cpp_scope_walk(Ss, Cx, C).   % the class's own name in it ([class.pre]/2; 1.6.294): `n::G::G::In' beside a file's G was the file's
+cpp_scope_walk([S|Ss], Cx, C) :- atom(S), atom(Cx), nb_getval('$cpp_in_lib', no), cpp_injected_up([Cx], [], S, [C1|_]), C1 \== Cx, C1 \== S, atomic_list_concat([Cx, '.', S], K), \+ catch(cpp_class_l(K, _), _, fail), \+ catch(cpp_class_typedef(Cx, S, _, _), _, fail), !, cpp_scope_walk(Ss, C1, C).   % ... and a base's ([class.pre]/2; 1.6.294): `W::S::T::z' of a `struct W : n::S' beside the file's own S was the file's
 cpp_scope_walk([S|Ss], Cx, C) :- ( cpp_in_class(Cx, cpp_path_class(S, C1)) -> cpp_scope_walk(Ss, C1, C)
     ;   cpp_class_typedef(Cx, S, _, _) -> fail                                          % a TYPE of the class that is no class ENDS the path: `B::strong::two' names a nested enum's enumerator, and skipping the segment made the static member `B.two'
     ;   cpp_scope_walk(Ss, Cx, C) ).

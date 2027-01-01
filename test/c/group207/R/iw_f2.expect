@@ -1,0 +1,9 @@
+iw_f2.cpp:10: error: use of undeclared identifier 'iw_undeclared'
+iw_f2.cpp:12: error: use after free of 'p1' in id(p1) (function De1.op.call.int$p.c)
+iw_f2.cpp:13: error: use after free of 'p2' in id(p2) (function De2.op.call.int$p.c)
+iw_f2.cpp:14: error: use after free of 'q3' in id(q3) (function go3)
+iw_f2.cpp:15: error: use of a borrow after its owner was consumed: 'f4' in borrowed_from(f4) (function FC4.op.call.FILE$p.c)
+iw_f2.cpp:17: error: a borrow consumed: 'p5' in call(id(free),[id(p5)]) (function f5)
+iw_f2.cpp:17: error: plain pointer not consumed: 'q5' in return(int(0)) (function go5)
+iw_f2.cpp:18: error: a borrow consumed: 'p6' in call(id(free),[id(p6)]) (function D6.op.call.int$p.c)
+iw_f2.cpp:18: error: plain pointer not consumed: 'q6' in return(int(0)) (function go6)

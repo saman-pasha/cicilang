@@ -20,8 +20,8 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_ns_members_note(Flat0), cpp_reset('$cpp_ns_path'/1), findall(NPx, ( member(in(Px, _), Flat0), Px \== c, cpp_ns_named_path(Px, NPx0), append(NPx, _, NPx0), NPx \== [] ), NPs0), sort(NPs0, NPs), forall(member(NPx1, NPs), assertz('$cpp_ns_path'(NPx1))),
     findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ; member(unit(Is1), Units0), cpp_ns_blocks(Is1, S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
     findall(A, ( member(in(_, AI), Flat0), cpp_alias_name_in(AI, A) ), As0), sort(As0, As), cpp_reset('$cpp_ns_alias'/1), assertz('$cpp_ns_alias'(As)),   % the namespace aliases' names, a block's too (1.6.193, cpp_ns_only/1)
-    findall(N-NP, ( member(in(Path, I), Flat), ( catch(once(cpp_own_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ; cpp_ns_union_name(I, N) ), atom(N), cpp_ns_named_path(Path, NP) ), Pairs0),   % an ENUM's tag and an unscoped enum's enumerators are names of the namespace too (0.127)
-    sort(Pairs0, Pairs), findall(TyN-[], ( member(in([], typedef(_, TyVs)), Flat), member(var(TyN, _, _), TyVs), atom(TyN), member(TyN-TyP, Pairs), TyP \== [] ), TyPs), cpp_ns_named_as_ns(Flat, NsPs), cpp_ns_td_beside(Flat, Pairs, TdPs), append(NsPs, TyPs, TyPs0), append(TyPs0, TdPs, TyPs1), append(TyPs1, Pairs, PairsT0), sort(PairsT0, PairsT),   % ... a file's typedef of the name of a namespace's function, object or class too (1.6.196): `typedef ns::S twice;' beside `ns::twice(int)', and `twice{k + 1}' called the function
+    findall(N-NP, ( member(in(Path, I), Flat), ( catch(once(cpp_own_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ; cpp_ns_union_name(I, N) ), atom(N), cpp_ns_named_path(Path, NP) ), Pairs00),   % an ENUM's tag and an unscoped enum's enumerators are names of the namespace too (0.127)
+    cpp_ns_c_names(Units0, Pairs00, Pairs0), sort(Pairs0, Pairs), findall(TyN-[], ( member(in([], typedef(_, TyVs)), Flat), member(var(TyN, _, _), TyVs), atom(TyN), member(TyN-TyP, Pairs), TyP \== [] ), TyPs), cpp_ns_named_as_ns(Flat, NsPs), cpp_ns_td_beside(Flat, Pairs, TdPs), append(NsPs, TyPs, TyPs0), append(TyPs0, TdPs, TyPs1), append(TyPs1, Pairs, PairsT0), sort(PairsT0, PairsT),   % ... a file's typedef of the name of a namespace's function, object or class too (1.6.196): `typedef ns::S twice;' beside `ns::twice(int)', and `twice{k + 1}' called the function
     cpp_ns_short_first(PairsT, PairsS), cpp_ns_quals_(PairsS, Qs0), cpp_anon_quals(Pairs, Qs0, Qs00), cpp_lib_quals(Units0, Pairs, Qs00, Qs1), cpp_ns_typedef_quals(Flat, Pairs, Qs1, TQs), append(Qs1, TQs, Qs),   % ... and a name a library header declares too (0.221, cpp_lib_quals/4), and the typedefs of one name in two namespaces (1.6.196), as a header's are (0.201): `typedef int T; namespace n { typedef long T; ... sizeof(T) }' was the int's
     cpp_reset('$cpp_dbg_ns'/2), cpp_reset('$cpp_dbg_targs'/2), cpp_reset('$cpp_dbg_tnamed'/2),                                       % -g: the namespaces of the program's own names, a function template instance's arguments (0.130)
     cpp_reset('$cpp_amb'/3), nb_setval('$cpp_amb_any', no), cpp_reset('$cpp_ns_kind'/4), ( Qs == [] -> true ; forall(( member(in(FnP, FnI), Flat), FnP \== c, cpp_ns_kind_item(FnI, FnN, FnK, FnL), memberchk(q(_, FnN, _), Qs), cpp_ns_named_path(FnP, FnNP), \+ '$cpp_ns_kind'(FnN, FnNP, FnK, _) ), assertz('$cpp_ns_kind'(FnN, FnNP, FnK, FnL))) ),   % what the names are that two namespaces have (1.6.282, cpp_dir_sets/6)
@@ -41,6 +41,9 @@ cpp_ns_resolve(Units000, Units) :-
         forall(( member(q(Ns, N, NP), Qs), Ns \== bare, member(in(TP, TI), Flat), ( cpp_ns_tag_item(TI, N), Kd = tag ; TI = typedef(_, TVs), member(var(N1, _, _), TVs), N1 == N, Kd = td ), cpp_ns_named_path(TP, NP) ), ( atomic_list_concat([Ns, '.', N], K), ( Kd == tag -> assertz('$cpp_ns_tag'(K)) ; assertz('$cpp_ns_td'(K)) ) )),   % the keys that a class or an enumeration has, which an elaborated name finds (cpp_rename_names/3)
         cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0e, Qs, Units1), nb_setval('$cpp_nsrw_at', none), cpp_nd_units(Flat, Units1, Units),
         ccl_scope_init, forall(member(unit(Is1), Units), ccl_items_note_program(Is1)) ).
+%% ... AND A NAME OF THE PROGRAM'S LINKAGE SPECIFICATION AT FILE SCOPE, WHICH KEEPS ITS SYMBOL ([dcl.link]/1, [basic.scope.namespace]; 1.6.294): `extern "C" { int w = 2; } namespace c { int w = 5; }' was one
+%% object, A WRONG VALUE WITH NO WORD in every version, and two functions of the name were LLVM's `invalid redefinition of function'
+cpp_ns_c_names(Units, Ps0, Ps) :- findall(N-[], ( member(unit(Is), Units), member(extern_c(_, Js), Is), is_list(Js), member(I, Js), ( catch(once(cpp_own_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ), atom(N), once(( member(N-NP, Ps0), NP \== [] )) ), Cs), append(Cs, Ps0, Ps).
 %% ... a member of a nested class defined out of it is no name of the nested class's own in the namespace (1.6.290): `int path::iterator::g() const { ... }' in two namespaces made `iterator' a name of each, and the
 %% class's own `iterator b() const;' was renamed to it, `no matching constructor for initialization of 'b::path::iterator''
 cpp_own_index_name(I, C) :- cpp_own_nested_def(I, C), !.
@@ -366,7 +369,7 @@ cpp_dir_spaces(Cs, NP, Map) :- findall('$nsp'(S)-P, ( member(C, Cs), '$cpp_ns_pa
 cpp_using_rename(Is, Map, P, Qs, Is1) :- cpp_using_rename(Is, Map, [], P, Qs, [], _, Is1).
 cpp_using_rename([], _, _, _, _, Sn, Sn, []).
 cpp_using_rename([namespace(L, N, Js)|Is], Map, Own, P, Qs, S0, S, [namespace(L, N, Js1)|Is1]) :- is_list(Js), !, cpp_ns_path(P, N, P1), cpp_ns_named_path(P1, NP1), append(Map, Own, Map0),
-    findall(M-K, ( member(M-K, Map0), \+ cpp_ns_own_name(M, NP1, Js, Qs) ), Map1),
+    findall(M-K, ( member(M-K, Map0), \+ cpp_ns_own_item(N, M, NP1, Js, Qs) ), Map1),
     findall(M-K, ( member(M-K, Map0), \+ memberchk(M-K, Map1), \+ cpp_using_seen(M, NP1, S0) ), Own1),
     cpp_using_rename(Js, Map1, Own1, P1, Qs, S0, S1, Js1), findall(M-K, ( member(M-K, Own), \+ ( cpp_ns_named_path(P, NP), cpp_using_seen(M, NP, S1) ) ), Own2), cpp_using_rename(Is, Map, Own2, P, Qs, S1, S, Is1).
 cpp_using_rename([include(L, Y, file(F, raw, unit(Js)))|Is], Map, Own, P, Qs, S0, S, [include(L, Y, file(F, raw, unit(Js1)))|Is1]) :- is_list(Js), !,
@@ -377,6 +380,11 @@ cpp_using_rename([I|Is], Map, Own, P, Qs, S0, S, [I1|Is1]) :- cpp_ns_named_path(
     append(Map, Own1, Map1), ( Map1 == [] -> I1 = I ; cpp_rename_names(I, Map1, I1) ), cpp_using_rename(Is, Map, Own1, P, Qs, S1, S, Is1).
 cpp_using_seen('$nsp'(_), _, _) :- !.
 cpp_using_seen(M, NP, S) :- ( member(Q-M, S) ; '$cpp_ns_seen'(M, Q) ), append(NP, Segs, Q), \+ ( member(X, Segs), \+ cpp_anon_seg(X) ), !.
+%% ... an inline namespace's own are those that its items declare (1.6.294): its path is that of the namespace around it, whose unnamed namespace's names were taken for its own -- `namespace a { namespace { int n(); } inline
+%% namespace v1 { int f() { return n(); } } }' was `use of undeclared identifier 'n''
+cpp_ns_own_item(inline(_), M, NP, Js, Qs) :- atom(M), !, ( cpp_ns_items_declare(Js, M) -> true ; member(using(_, U), Js), cpp_using_names(U, NP, Qs, Ms), memberchk(M, Ms) ), !.
+cpp_ns_own_item(_, M, NP, Js, Qs) :- cpp_ns_own_name(M, NP, Js, Qs).
+cpp_ns_items_declare(Js, M) :- member(I, Js), ( cpp_ns_declares_now(I, M) -> true ; I = namespace(_, A, Ks), is_list(Ks), ( A = inline(_) ; cpp_anon_seg(A) ), cpp_ns_items_declare(Ks, M) ), !.
 cpp_ns_own_name('$nsp'(S), NP, _, _) :- append(NP, [S], P), '$cpp_ns_path'(P), !.
 cpp_ns_own_name(M, NP, _, Qs) :- member(q(_, M, Q), Qs), append(NP, Segs, Q), \+ ( member(S, Segs), \+ cpp_anon_seg(S) ), !.
 cpp_ns_own_name(M, NP, Js, Qs) :- member(using(_, U), Js), cpp_using_names(U, NP, Qs, Ms), memberchk(M, Ms), !.
@@ -739,6 +747,8 @@ cpp_rename_names(base(Acc, virtual(N)), Map, base(Acc, virtual(K))) :- cpp_base_
 cpp_rename_names(class(N, none), Map, class(K, none)) :- atom(N), memberchk('$deep'-yes, Map), memberchk(N-K, Map), !.   % ... `class U u;' of a local class (1.6.214)
 cpp_rename_names(E, Map, E1) :- functor(E, F, 2), memberchk(F, [struct, union, class, enum]), arg(2, E, none), arg(1, E, N), atom(N), memberchk(N-K, Map), ( memberchk('$deep'-yes, Map) -> true ; catch('$cpp_ns_tag'(K), _, fail) ), !, E1 =.. [F, K, none].   % a LOCAL struct or union named by its ELABORATED specifier, `struct P p' and `sizeof(union U)' (0.201), and a namespace's class or enumeration of a collided name (1.6.214; [basic.lookup.elab]/2, `$cpp_ns_tag'/1): `namespace n { struct T { long b; }; struct T t; }' beside a file's T was the file's, `no member named 'b''
 cpp_rename_names(template(L, TPs, I), Map, template(L, TPs1, I1)) :- nb_current('$cpp_nsrw_at', at(_)), is_list(TPs), Map \== [], !, findall(P, member(tparam(_, P, _), TPs), Ps), findall(N-K, ( member(N-K, Map), \+ memberchk(N, Ps) ), Map1), cpp_rename_names(TPs, Map1, TPs1), cpp_rename_names(I, ['$tps'-Ps|Map1], I1).   % a template's parameters hide the namespace's names too (1.6.214)
+cpp_rename_names(var(scoped(P, N), T, I), Map, var(S1, T1, I1)) :- is_list(P), compound(I), cpp_rename_class_names(var(scoped(P, N), T, I), Map, Cs), Cs \== [], !,   % a static data member's initializer is in its class's scope ([class.static.data]/3; 1.6.294): `int K::s = v;' beside the namespace's own v took that one, with no word
+    cpp_rename_names(scoped(P, N), Map, S1), cpp_rename_names(T, Map, T1), findall(N1-K, ( member(N1-K, Map), \+ memberchk(N1, Cs) ), Map1), cpp_rename_names(I, Map1, I1).
 cpp_rename_names(T, Map, T2) :- functor(T, F, _), memberchk(F, [function, method, ctor, ctor_def, dtor_def, lambda, class, struct]), !,
     T =.. [F|As], cpp_declared_list(As, [], Ds), cpp_rename_class_names(T, Map, Cs), ( Ds == [], Cs == [] -> Map1 = Map ; findall(N-K, ( member(N-K, Map), \+ memberchk(N, Ds), \+ memberchk(N, Cs) ), Map1) ),
     (   F \== class, F \== struct, Ds \== [], nb_current('$cpp_nsrw_at', at(_)), findall(E, ( member(N-K, Map), memberchk(N, Ds), \+ memberchk(N, Cs), ( E = N-K ; E = utag(N)-K ) ), HM), HM \== [] -> cpp_hid(T, HM, T1), T1 =.. [F|As0]   % a local's name is the namespace's outside the local's scope (1.6.214)
@@ -776,7 +786,7 @@ cpp_nd_visible(N, NP, P) :- findall(L-P0, ( '$cpp_nd_seen'(N, P0), append(P0, _,
 %% member v, in a namespace with a v beside another scope's, read the namespace's, and `int M::m() { return v; }' too, with no word
 cpp_rename_class_names(T, Map, Cs) :- nb_current('$cpp_nsrw_at', at(NP)), !,
     (   T = class(_, _, Bs, _), is_list(Bs), Bs \== [] -> ( memberchk('$tps'-Ps, Map) -> true ; Ps = [] ), cpp_ns_bases(Bs, Ps, Bs1), cpp_ns_cls_names(Bs1, NP, 0, Cs)
-    ;   ( T = function(_, _, _, scoped(P, _), _, _, _) -> true ; T = ctor_def(_, C, _, _, _, _), cpp_def_path(C, P) ; T = dtor_def(_, C, _, _), cpp_def_path(C, P) ) -> findall(N, ( member(S, P), ( S = tmpl(N, _) -> true ; N = S ), atom(N) ), Bs1), cpp_ns_cls_names(Bs1, NP, 0, Cs)
+    ;   ( T = function(_, _, _, scoped(P, _), _, _, _) -> true ; T = ctor_def(_, C, _, _, _, _), cpp_def_path(C, P) ; T = dtor_def(_, C, _, _), cpp_def_path(C, P) ; T = var(scoped(P, _), _, _) ) -> findall(N, ( member(S, P), ( S = tmpl(N, _) -> true ; N = S ), atom(N) ), Bs1), cpp_ns_cls_names(Bs1, NP, 0, Cs)
     ;   Cs = [] ).
 cpp_rename_class_names(_, _, []).
 cpp_def_path(C, P) :- ( C = scoped(Fr, N) -> append(Fr, [N], P) ; P = [C] ).
@@ -812,6 +822,10 @@ cpp_declared_names(method(_, _, _, N, _, _, _), Ds, Ds1) :- !, ( atom(N) -> Ds1 
 cpp_declared_names(function(_, _, _, N, _, _, _), Ds, Ds1) :- !, ( atom(N) -> Ds1 = [N|Ds] ; Ds1 = Ds ).
 cpp_declared_names(T, Ds, Ds) :- functor(T, F, _), memberchk(F, [ctor, dtor, ctor_def, dtor_def, lambda]), !.   % (above) their names shadow inside them only
 cpp_declared_names(typedef(_, Vs), Ds0, Ds) :- !, findall(N, member(var(N, _, _), Vs), Ns), append(Ns, Ds0, Ds).
+%% ... A TYPE DEFINED IN IT IS ITS NAME, AND AN ENUMERATION OF NO SCOPE ITS ENUMERATORS TOO; A CLASS'S MEMBERS ARE ITS OWN ([basic.scope.class]/1, [basic.lookup.unqual]/8; 1.6.294): `struct V { struct S {
+%% static int z; }; int f() { return S::z; } };' in a namespace with an S beside the file's own read the namespace's, and a nested class's member `v' hid the namespace's v in the class about it, WRONG VALUES WITH NO WORD
+cpp_declared_names(T, Ds0, Ds) :- ( T = class(_, N, _, Ms) ; T = struct(N, Ms) ; T = union(N, Ms) ; T = enum_class(N, Ms) ), atom(N), N \== anon, is_list(Ms), !, Ds = [N|Ds0].
+cpp_declared_names(enum(N, Es), Ds0, Ds) :- is_list(Es), !, findall(E, member(enumerator(E, _), Es), Ns0), ( atom(N), N \== anon -> Ns = [N|Ns0] ; Ns = Ns0 ), append(Ns, Ds0, Ds).
 cpp_declared_names(cap(_, N), Ds, [N|Ds]) :- atom(N), !.
 cpp_declared_names(T, Ds0, Ds) :- T =.. [_|As], cpp_declared_list(As, Ds0, Ds).
 cpp_declared_list([], Ds, Ds).
@@ -862,6 +876,7 @@ cpp_ns_type_name(base(_, Ss), N) :- is_list(Ss), member(S, Ss), compound(S), ( S
 cpp_ns_blocks(Is, N) :- is_list(Is), member(I, Is), ( I = namespace(_, N0, Js) -> ( atom(N0), N0 \== anon, N = N0 ; N0 = inline(N), atom(N) ; cpp_ns_blocks(Js, N) ) ; ( I = extern_c(_, Js1) ; I = include(_, _, file(_, raw, unit(Js1))) ), cpp_ns_blocks(Js1, N) ).
 %% ... the unit's namespace P, by its last segments, has no N, and Q is the path of one that has it
 cpp_ns_lacks(P, N, Q) :- nb_current('$cpp_in_lib', no), atom(N), cpp_ns_only(P), findall(S, ( member(S, P), S \== global ), NP), NP \== [], \+ ( catch('$cpp_ns_alias'(Al), _, fail), member(S1, NP), memberchk(S1, Al) ),
+    \+ ( NP = [LS|_], cpp_library_namespace(LS), cpp_lib_declares(N) ),   % (std, which the program opens again, has the library's names, 1.6.294: `std::size(a)' beside the file's own size was refused)
     catch('$cpp_ns_has'(_, N), _, fail), findall(R, ( '$cpp_ns_has'(R, _), append(_, NP, R) ), Rs0), sort(Rs0, Rs), Rs = [_|_], \+ ( member(R1, Rs), ( '$cpp_ns_has'(R1, N) ; '$cpp_ns_open'(R1) ) ), \+ '$cpp_ns_open'(NP), \+ catch(cpp_ns_key(P, N, _), _, fail),
     findall(Q0, '$cpp_ns_has'(Q0, N), Qs), ( memberchk([], Qs) -> Q = [] ; Qs = [Q|_] ), !.
 %% ... and the global namespace, `::f(3)' where a namespace alone has the name, unkeyed: nothing else of the program or of a header has it

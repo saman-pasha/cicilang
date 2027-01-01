@@ -326,6 +326,8 @@ cpp_eval_stmt(return(_, E), Env, Env, ret(V)) :- memberchk('$retref'-yes, Env), 
 cpp_eval_stmt(return(_, E), Env, Env, ret(V)) :- !, cpp_eval_expr(E, Env, V0), cpp_eval_conv_ret(Env, E, V0, V).
 cpp_eval_stmt(return(_), Env, Env, ret(0)) :- !.
 cpp_eval_stmt(break(_), Env, Env, break) :- !.
+cpp_eval_stmt(goto(_, _), Env, Env, _) :- !, cpp_eval_fault(trap(goto)).   % A GOTO REACHED is no constant expression ([expr.const]/5; 1.6.294), a label passed is its statement: `constexpr int k = f();' over one built at C++23 with no word
+cpp_eval_stmt(label(_, _, S), Env0, Env, R) :- !, cpp_eval_stmt(S, Env0, Env, R).
 cpp_eval_stmt(continue(_), Env, Env, continue) :- !.
 cpp_eval_stmt(if(_, C, T, E), Env0, Env, R) :- !, cpp_eval_effect(C, Env0, Env1, CV),
     ( \+ cpp_eval_false(CV) -> cpp_eval_block(T, Env1, Env, R) ; ( E == none ; E == empty ) -> Env = Env1, R = next ; cpp_eval_block(E, Env1, Env, R) ).

@@ -2477,6 +2477,9 @@ cpp_rc_targs_why(X, F, TPs, T) :- findall(Es, ( ck_sub_term(Y, X), nonvar(Y), Y 
 cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 1), T) :- append(Ps1, [param(pack(PT), PN)], Ps), Ps1 = [_|_], length(Ps1, K), length(As1, K), append(As1, As2, As), catch(( cpp_deduce_args_checked(Ps1, As1, TPs, [], B1), cpp_deduce_args([param(pack(PT), PN)], As2, TPs, [], B2) ), _, fail),
     member(P-pack(Es2), B2), memberchk(P-pack(Es1), B1), \+ cpp_packs_agree(Es1, Es2), !, cpp_rc_pack_text(Es1, S1), cpp_rc_pack_text(Es2, S2), ( length(Es1, N), length(Es2, N) -> W = 'conflicting types' ; W = 'packs of different lengths' ),
     atomic_list_concat(['candidate template ignored: deduced ', W, ' for parameter \'', P, '\' (', S1, ' vs. ', S2, ')'], T).
+cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 2), T) :- catch(cpp_deduce_args(Ps, As, TPs, ['$explicit'-[]], B1), _, fail), selectchk('$explicit'-_, B1, B), cpp_ded_vtype(Ps, TPs, [], B, T2, T1), !, ir_type_text(T2, S2), ir_type_text(T1, S1),   % (1.6.294, cpp_ded_vtype/6)
+    findall(X, ( member(tparam(type, P, _), TPs), memberchk(P-BT, B), ir_type_text(BT, BS), atomic_list_concat([P, ' = ', BS], X) ), Xs), ( Xs == [] -> Wh = '' ; atomic_list_concat(Xs, ', ', XS), atomic_list_concat([' [with ', XS, ']'], Wh) ),
+    atomic_list_concat(['candidate template ignored: substitution failure', Wh, ': deduced non-type template argument does not have the same type as the corresponding template parameter (\'', S2, '\' vs \'', S1, '\')'], T).
 cpp_rc_tmpl_why(TPs, Ps, V, As, N, S, T) :- \+ cpp_rc_pack_takes(Ps, As, _), cpp_rc_why_count(Ps, V, As, N, S, T0), !, TPs = TPs, atom_concat('candidate function template not viable: ', T0, T).
 cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, Rk), T) :- cpp_rc_deduced(TPs, Ps, As, [], R), cpp_rc_rank(R, Rk),
     (   R = conflict(P, A, B) -> atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter \'', P, '\' (\'', A, '\' vs. \'', B, '\')'], T)
@@ -2734,7 +2737,7 @@ dr_as_failed_as(_, X, X).
 dr_as_failed(paren(E), F) :- !, dr_as_failed(E, F).
 dr_as_failed(bin('&&', A, B), F) :- !, ( dr_as_first(A) -> dr_as_failed(A, F) ; dr_as_failed(B, F) ).
 dr_as_failed(E, E).
-dr_as_first(A) :- ( once(ccl_const_eval(A, V)) -> V =:= 0 ; ccl_lang(cpp), \+ cpp_unsat_holds(A) ).   % the `&&''s first operand is the one that fails
+dr_as_first(A) :- ( once(ccl_const_eval(A, V)) -> V =:= 0 ; ccl_lang(cpp), ( cpp_quiet_value(none, A, V1) -> V1 =:= 0 ; \+ cpp_unsat_holds(A) ) ).   % the `&&''s first operand is the one that fails (an int's by its value, 1.6.294: a constraint's is a bool)
 dr_as_value(paren(E), Nt) :- !, dr_as_value(E, Nt).
 dr_as_value(bin(Op, A, B), Nt) :- Op \== '||', Op \== ',', \+ dr_as_plain_bool(A, B), ( dr_as_useful(A) -> true ; dr_as_useful(B) ), dr_as_shown(A, X), dr_as_shown(B, Y), atomic_list_concat([X, ' ', Op, ' ', Y], Nt).
 %% ... EACH SIDE BY ITS TYPE (1.6.219; clang's ConvertAPValueToString): a boolean `true', a character `'a' (0x61, 97)' with its prefix, a floating value by its
@@ -2922,8 +2925,30 @@ ccl_late_reaches(T, N, K) :- K > 0, X = base(_, [typedef(M)]), ck_sub_term(X, T)
 %% result's of a definition, `p->k', `p++' and `new A' before the class's body were built with no word -- the desugaring knows each class of the file --, where a class that nothing defines had the words. The reader notes a tag
 %% that is named before its body (cpp_bef_tag/2); the file's own classes of those names have the line of their body, lc(Name, Line), and the item that the desugaring walks its own ('$cpp_item_line'). An instance is
 %% not asked, whose text may stand before the class and whose use after it, nor a namespace's item
-cpp_bef_tag(N, P) :- nb_current('$ccl_tag_early', e(Ds, Es)), !, ( memberchk(P, ['{', ':', final]) -> ( memberchk(N, Ds) -> true ; nb_setval('$ccl_tag_early', e([N|Ds], Es)) ) ; ( memberchk(N, Ds) ; memberchk(N, Es) ) -> true ; nb_setval('$ccl_tag_early', e(Ds, [N|Es])) ).
-cpp_bef_tag(_, _).
+cpp_bef_tag(N, P, L) :- nb_current('$ccl_tag_early', e(Ds, Es)), !, ( memberchk(P, ['{', ':', final]) -> ( memberchk(N, Ds) -> true ; nb_setval('$ccl_tag_early', e([N|Ds], Es)), ( memberchk(N, Es), nb_current('$ccl_inc_defs', Df) -> ccl_here(F, _), nb_setval('$ccl_inc_defs', [d(N, F, L)|Df]) ; true ) ) ; ( memberchk(N, Ds) ; memberchk(N, Es) ) -> true ; nb_setval('$ccl_tag_early', e(Ds, [N|Es])), ccl_inc_forward(N, L) ).
+cpp_bef_tag(_, _, _).
+%% ... AND IN A NAMESPACE, IN A CLASS AND IN A TEMPLATE, WHOSE ITEMS THE DESUGARING'S LINES DO NOT TELL (1.6.294; [basic.types.general]/5, [class.mem.general]/6, [temp.res.general]/6): the reader knows the
+%% order of the tokens. A class that it has met declared only is not complete in a member access, under sizeof, alignof and new, as an object and in a function's definition; a use in a class's body waits for
+%% the end of the outermost class, where its functions' bodies are complete ([class.mem.general]/6). The words are said at the end of the read, of a class whose body came later in the program's text alone: one
+%% that a library's header completes is no such class. `namespace n { struct B; int f(B *p) { return p->x; } struct B { int x; }; }' built, and so did the same over a nested class and in a template
+ccl_inc_forward(N, L) :- ( nb_current('$ccl_tag_fwd', Fs) -> true ; Fs = [] ), ccl_here(F, _), ccl_ns_path_now(P), nb_getval('$ccl_class', Cs0), findall(C, ( member(C0, Cs0), ccl_class_bare(C0, C) ), Cs1), reverse(Cs1, Cs), nb_setval('$ccl_tag_fwd', [f(N, F, L, P, Cs)|Fs]).
+ccl_inc_use(K, T0, L) :- ( nb_current('$ccl_tag_early', e(Ds, [E|Es])), nonvar(T0), T0 = base(_, [S]), ( S = typedef(C) ; S = struct(C, none) ; S = union(C, none) ), atom(C), memberchk(C, [E|Es]), \+ memberchk(C, Ds), ccl_prog_text, nb_current('$ccl_tag_fwd', Fs), memberchk(f(C, F0, L0, P, Cs), Fs),
+        ccl_ns_path_now(P1), append(P, _, P1), nb_getval('$ccl_class', Cn), \+ ( nb_current('$ccl_tpnames', Tn), member(Ns, Tn), is_list(Ns), memberchk(C, Ns) ), \+ ( S = typedef(_), catch(ccl_typedef_find(C, T1), _, fail), \+ ( T1 = base(_, [S1]), compound(S1), arg(1, S1, C) ) )
+    -> ccl_here(F, _), ( P1 == [], P == [], Cs == [], nb_getval('$ccl_tmpl_depth', 0), \+ ccl_use_in_tmpl, \+ ccl_declared('$tmpld', _) -> Pl = plain ; Pl = apart ), W = w(K, C, F, L, F0, L0, P, Cs, Pl), ( K \== field, Cn = [_|_] -> V = '$ccl_inc_wait' ; V = '$ccl_inc_seen' ), ( nb_current(V, Ws) -> true ; Ws = [] ), ( memberchk(W, Ws) -> true ; nb_setval(V, [W|Ws]) ) ; true ).
+ccl_inc_class_end :- ( nb_getval('$ccl_class', []), nb_current('$ccl_inc_wait', [W|Ws]) -> nb_current('$ccl_tag_early', e(Ds, _)), nb_setval('$ccl_inc_wait', []), findall(X, ( member(X, [W|Ws]), arg(2, X, C), \+ memberchk(C, Ds) ), Xs), nb_current('$ccl_inc_seen', Ss), append(Xs, Ss, Ss1), nb_setval('$ccl_inc_seen', Ss1) ; true ).
+ccl_inc_say(File) :- ( ccl_lang(cpp), nb_current('$ccl_reading', []), nb_current('$ccl_inc_seen', [W|Ws]), nb_current('$ccl_tag_early', e(Ds, _)), nb_current('$ccl_inc_defs', Df) -> nb_setval('$ccl_inc_seen', []), reverse([W|Ws], Xs),
+        forall(( member(w(K, C, F, L, F0, L0, P, Cs, Pl), Xs), memberchk(C, Ds), ( Pl == apart -> true ; memberchk(d(C, F, L), Df) ), ( F == File -> true ; ccl_own_header(F) ) ), ( ccl_inc_words(K, C, Ms), append(P, Cs, Q0), append(Q0, [C], Q), atomic_list_concat(Q, '::', S), ccl_refuse_noted_on(F, L, Ms, [n(F0, L0, ['forward declaration of \'', S, '\''])]) )) ; true ).
+ccl_inc_words(new, C, ['allocation of incomplete type \'', C, '\'']) :- !.
+ccl_inc_words(return, C, ['incomplete result type \'', C, '\' in function definition']) :- !.
+ccl_inc_words(field, C, ['field has incomplete type \'', C, '\'']) :- !.
+ccl_inc_words(K, C, Ws) :- dr_inc_words(K, C, Ws).
+ccl_inc_object(T, L) :- ( nb_current('$ccl_tag_early', e(_, [_|_])), nonvar(T), T = base(_, _), nb_current('$ccl_inc_sto', Ws), \+ ( is_list(Ws), member(X, [extern, typedef]), memberchk(X, Ws) ) -> ccl_inc_use(variable, T, L) ; true ).
+ccl_inc_field(T, L) :- ( nb_current('$ccl_tag_early', e(_, [_|_])), nonvar(T), T = base(_, _), ccl_lang(cpp), nb_current('$ccl_inc_sto', Ws), \+ ( is_list(Ws), memberchk(static, Ws) ) -> ccl_inc_use(field, T, L) ; true ).
+ccl_inc_function(R, Ps, L) :- ( nb_current('$ccl_tag_early', e(_, [_|_])) -> forall(( member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ) ), ccl_inc_use(variable, T, L)), ccl_inc_use(return, R, L) ; true ).
+ccl_inc_member(A, How, L, K) :- ( nb_current('$ccl_tag_early', e(_, [_|_])), ccl_inc_term(A, T0), ccl_unref(T0, T1), ( How == dot -> T = T1 ; nonvar(T1), ( T1 = ptr(_, T) ; T1 = arr(_, T) ) ) -> ccl_inc_use(K, T, L) ; true ).
+ccl_inc_term(id(N), T) :- atom(N), ( catch(ccl_declared(N, T0), _, fail) -> T = T0 ; nb_current('$ccl_cls_types', f(_, Ts)), memberchk(N-T, Ts) ).
+ccl_inc_term(deref(E), T) :- ccl_inc_term(E, T0), ccl_unref(T0, ptr(_, T)).
+ccl_inc_term(index(E, _), T) :- ccl_inc_term(E, T0), ccl_unref(T0, T1), ( T1 = ptr(_, T) ; T1 = arr(_, T) ), !.
 cpp_bef_begin(Units) :- ( nb_current('$ccl_tag_early', e(_, Es)), Es \== [] -> findall(lc(N, L), ( member(unit(Is), Units), cpp_bef_def(Is, N, L), memberchk(N, Es) ), Ls) ; Ls = [] ), nb_setval('$cpp_bef_cls', Ls).
 cpp_bef_def(Is, N, L) :- member(I, Is), ( I = extern_c(_, Js), is_list(Js) -> cpp_bef_def(Js, N, L) ; I = include(_, _, file(P, _, unit(Js))), is_list(Js) -> ccl_own_header(P), cpp_bef_def(Js, N, L)   % (a library header's class is complete, its line no line of the file's: `#include <sys/stat.h>' and `struct stat st;' over a cold cache was `variable has incomplete type 'struct stat'', 1.6.219)
     ;   ( I = declare(L, base(_, [S])) ; I = declaration(L, _, base(_, [S]), _) ), ( S = class(_, N, _, Ms) ; S = struct(N, Ms) ; S = union(N, Ms) ), is_list(Ms), atom(N), integer(L) ).

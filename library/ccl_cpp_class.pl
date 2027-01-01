@@ -22,7 +22,7 @@ cpp_union_defines(Ms) :- is_list(Ms), member(M, Ms), ( M = nested(B) ; M = membe
 cpp_defines_class(base(_, [S])) :- compound(S), ( S = class(_, N, _, Is) ; S = struct(N, Is) ; S = union(N, Is) ), atom(N), N \== anon, is_list(Is), !.
 cpp_defines_class(T) :- compound(T), ( T = arr(_, E) ; T = ptr(_, E) ), cpp_defines_class(E).
 cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_static_type(T, _), !.   % ... AND ONE WITH A STATIC DATA MEMBER (0.112): a C struct has none, and laid out as C's the static took bytes and its out-of-class definition, `const bool Holder::flags[3] = {...}', found no class
-cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
+cpp_struct_promotes(_, Ms) :- cpp_struct_types(Ms, B), member(member(T, _, _), Ms), cpp_inst_own_typed(T, B, T0), cpp_type(T0, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
 %% ... AND A PLAIN STRUCT NAMED AS A BASE IS A CLASS: `struct Tag { }; struct X : Tag { ... }' is
 %% everyday C++ (tag dispatch, and every empty base there is), and the reader keeps a struct of data
 %% members as C's -- so nothing registered Tag and the derived class refused base_not_registered.
@@ -30,6 +30,8 @@ cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_
 %% since a base is named after its own item and the decision must be made once, for the registration
 %% and the emission alike ('$cpp_promoted').
 cpp_struct_promotes(N, _) :- '$cpp_base_named'(N), !.
+%% ... the struct's own types, whose names a member's type may begin with (1.6.294, cpp_inst_own_typed/3)
+cpp_struct_types(Ms, B) :- findall(N-T, ( member(typedef(_, Vs), Ms), is_list(Vs), member(var(N, T, _), Vs), atom(N) ), B0), ( B0 == [] -> B = [] ; cpp_td_close(B0, B0, B) ).
 cpp_note_bases([]).
 cpp_note_bases([I|Is]) :- cpp_note_bases_(I), cpp_note_bases(Is).
 cpp_note_bases_(namespace(_, _, Js)) :- !, cpp_note_bases(Js).
@@ -219,10 +221,19 @@ cpp_base_acc_word(none, D, D) :- !.
 cpp_base_acc_word(A, _, A).
 cpp_base_access(C, B, A) :- '$cpp_bacc'(C, Q, A0), ( Q == B ; catch(cpp_base_name(Q, B1), _, fail), B1 == B ), !, A = A0.
 cpp_base_access(_, _, public).
+%% A WAY TO A BASE THAT NO CONVERSION TAKES (1.6.294; [conv.ptr]/3, [dcl.init.ref]/5, [class.access.base]/4): a base that the class has twice, and one whose every path has a
+%% hop that is not open -- to a trait each hop is public, asked outside any class ([meta.rel]), to an operand what the class Ctx may name. `std::is_convertible_v<P *, B *>' over `struct P : private B'
+%% was true, and a shared_ptr of a class with a private enable_shared_from_this base set its weak pointer
+cpp_way_barred(D, A, Ctx) :- atom(D), atom(A), D \== A, findall(P, ir_base_paths(D, A, P), Ps), Ps = [_|_],
+    (   findall(K, ( member(P, Ps), ir_path_object(P, K) ), Ks0), sort(Ks0, Ks), Ks = [_, _|_] -> true
+    ;   \+ ( member(P, Ps), \+ ( member(h(X, Y), P), cpp_base_access(X, Y, Acc), Acc \== (public), \+ ( Ctx \== '$trait', cpp_may_access(Ctx, X, Acc, '$ctor', none) ) ) ) ).
 cpp_note_friend(C, friend_class(Q)) :- Q = scoped(P, L), atom(L), P \= [global], catch(cpp_type(base([], [typedef(Q)]), T), _, fail), ( cpp_rec_tag(T, K) -> true ; T = base(_, [typedef(K)]) ), atom(K), !, cpp_afriend_put(C, class(K)).   % a class nested in another by its own key (1.6.283): `friend H::Fd;' befriended a class Fd of the file
 cpp_note_friend(C, friend_class(Q)) :- !, ( cpp_friend_class_name(Q, F) -> cpp_afriend_put(C, class(F)) ; cpp_afriend_put(C, any) ).
 %% ... the friend operators of a class's item, seen from it on (1.6.280, cpp_op_unseen/4; 1.6.281: they were put when the class was registered, before every item)
-cpp_item_friends(I) :- ( nb_getval('$cpp_in_lib', no), functor(I, F0, _), \+ memberchk(F0, [function, namespace, linkage]), \+ I = template(_, _, function(_, _, _, _, _, _, _)) -> forall(( ck_sub_term(X, I), nonvar(X), X = friend(_, Fs), is_list(Fs), member(F, Fs), nonvar(F), F = method(L, _, _, operator(Op), Ps, _, _), catch(cpp_decl_key(Ps, K, _), _, fail) ), cpp_decls_put([d(friend(Op), K, none, L, [])])) ; true ).
+cpp_item_friends(I) :- ( nb_getval('$cpp_in_lib', no), functor(I, F0, _), \+ memberchk(F0, [function, namespace, linkage]), \+ I = template(_, _, function(_, _, _, _, _, _, _)) -> forall(( ck_sub_term(X, I), nonvar(X), X = friend(_, Fs), is_list(Fs), member(F, Fs), nonvar(F), F = method(L, _, _, operator(Op), Ps, _, _), \+ cpp_friend_dep(I, Ps), catch(cpp_decl_key(Ps, K, _), _, fail) ), cpp_decls_put([d(friend(Op), K, none, L, [])])) ; true ).
+%% ... whose parameters name no parameter of a template around it, nor the template itself: their types, an instance over the free name, `P<U>' of `template <class U> friend P<U> operator&(P a, P<U> b)', were made for the key, and the
+%% members of that instance were `unknown type name 'U'' (1.6.294)
+cpp_friend_dep(I, Ps) :- ck_sub_term(X, I), nonvar(X), ( X = tparam(_, N, _) ; I = template(_, [_|_], _), X = class(_, N, _, _) ; X = template(_, [_|_], friend(_, _)), N = '$any' ), atom(N), ( N == '$any' -> arg(3, X, friend(_, Fs)), member(method(_, _, _, _, Ps1, _, _), Fs), Ps1 == Ps ; cpp_term_mentions(Ps, N) ), !.
 cpp_note_friend(C, F) :- cpp_friend_fn_name(F, N), !, ( cpp_friend_fn_key(C, N, K) -> true ; K = N ), cpp_afriend_put(C, fn(K)).
 cpp_note_friend(C, _) :- cpp_afriend_put(C, any).
 %% ... the function of the class's own namespace ([namespace.memdef]/3), by its key where another namespace has the name too: `friend int pn(const G &);' of the

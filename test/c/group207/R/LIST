@@ -1008,3 +1008,51 @@ mended|w|iv_w11.cpp|-std=c++20 -ferror-limit=0
 mended|r|pairagg.cpp|-std=c++17
 mended|r|viewstr.cpp|-std=c++20
 mended|r|unionact.cpp|-std=c++20
+mended|w|iw_w1.cpp|-std=c++20 -ferror-limit=0
+mended|w|iw_w2.cpp|-std=c++20 -ferror-limit=0
+mended|w|iw_w3.cpp|-std=c++20 -ferror-limit=0
+mended|w|iw_w4.cpp|-std=c++20 -ferror-limit=0
+mended|w|iw_w5.cpp|-std=c++20 -ferror-limit=0
+mended|w|iw_w6.cpp|-std=c++20 -ferror-limit=0
+mended|w|iw_w9.cpp|-std=c++20 -ferror-limit=0
+mended|w|iw_w7.cpp|-std=c++23 -ferror-limit=0
+mended|w|iw_w8.cpp|-std=c++17 -ferror-limit=0
+mended|r|iw_r1.cpp|-std=c++20
+mended|r|iw_r2.cpp|-std=c++20
+mended|r|iw_r3.cpp|-std=c++20
+mended|r|iw_r4.cpp|-std=c++20
+mended|r|iw_r5.cpp|-std=c++20
+mended|r|iw_r6.cpp|-std=c++20
+mended|w|iw_w10.cpp|-std=c++20 -ferror-limit=0
+mended|w|iw_w11.cpp|-std=c++20 -ferror-limit=0
+mended|r|iw_r7.cpp|-std=c++20
+mended|r|iw_r8.cpp|-std=c++20
+mended|r|iw_r9.cpp|-std=c++20
+mended|r|iw_r10.cpp|-std=c++20
+mended|r|iw_r11.cpp|-std=c++20
+mended|r|iw_r12.cpp|-std=c++20
+mended|r|iw_r13.cpp|-std=c++20
+mended|r|iw_r14.cpp|-std=c++20
+mended|r|iw_r15.cpp|-std=c++20
+mended|r|iw_r16.cpp|-std=c++20
+mended|r|iw_r17.cpp|-std=c++20
+mended|r|iw_r19.cpp|-std=c++20
+mended|r|iw_r20.cpp|-std=c++20
+mended|r|iw_r21.cpp|-std=c++20
+mended|r|iw_r22.cpp|-std=c++20
+mended|r|iw_r23.cpp|-std=c++20
+mended|r|iw_r24.cpp|-std=c++20
+mended|r|iw_r25.cpp|-std=c++20
+mended|w|iw_w12.cpp|-std=c++20 -ferror-limit=0
+mended|w|iw_w13.cpp|-std=c++20 -ferror-limit=0 -Wall
+mended|w|iw_w14.cpp|-std=c++20 -ferror-limit=0 -Wall
+mended|f|iw_f1.cpp|-std=c++20 -ferror-limit=0
+mended|f|iw_f2.cpp|-std=c++20 -ferror-limit=0
+mended|r|iw_r18.cpp|-std=c++20
+mended|f|iw_f3.cpp|-std=c++20 -ferror-limit=0
+mended|r|iw_r26.cpp|-std=c++20
+mended|r|iw_r27.cpp|-std=c++20
+mended|w|iw_w16.cpp|-std=c++20 -ferror-limit=0
+mended|r|iw_r29.cpp|-std=c++20
+mended|r|iw_r28.cpp|-std=c++20
+mended|r|iw_r30.cpp|-std=c++20

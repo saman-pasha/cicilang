@@ -176,6 +176,7 @@ cpp_constructible(T, []) :- !, \+ T = ref(_, _), \+ T = rref(_, _), ccl_unref(T,
 %% `is_constructible_v<std::string, int>' was 1, as were `<Two, int, int>' of `Two(int, const char *)' and `is_copy_constructible_v'
 %% of a class whose copy constructor is deleted. A value the tables cannot type keeps the arity's answer.
 cpp_constructible(T, Args) :- member(A, Args), cpp_untyped_arg(A), !, cpp_constructible_arity(T, Args).
+cpp_constructible(T, [F]) :- cpp_way_none(F, T), !, fail.   % (1.6.294)
 cpp_constructible(T, [F]) :- cpp_ref_target(T, K, R), !, cpp_ref_constructible(K, R, F).
 cpp_constructible(T, [F]) :- !, ccl_unref(T, T1), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail), ( cpp_class_of_type(T1, C) -> cpp_class_constructible(C, T1, [F]) ; cpp_scalar_constructible(T1, F) ).
 cpp_constructible(T, Args) :- ccl_unref(T, T1), cpp_class_of_type(T1, C), cpp_class_constructible(C, T1, Args).
@@ -232,7 +233,7 @@ cpp_ref_related_(BR, BX) :- cpp_class_of_type(BR, CR), cpp_class_of_type(BX, CX)
 %% A CLASS FROM VALUES: from its own value, or a derived one's, its copy or its move where the one chosen is there and not
 %% deleted, else another constructor that takes it; a class with no constructor from what converts to it; from other values
 %% a constructor that takes them, or, from one class value, the move of what its conversion function gives
-cpp_class_constructible(C, _, [F]) :- cpp_value_cat(F, _, X), cpp_class_of_type(X, D), cpp_class_fits(D, C), !, ( cpp_copy_there(C, F) -> true ; cpp_ctor_takes(C, [F]) ).
+cpp_class_constructible(C, _, [F]) :- cpp_value_cat(F, _, X), cpp_class_of_type(X, D), cpp_class_fits(D, C), !, ( cpp_copy_there(C, F), \+ cpp_way_barred(D, C, '$trait') -> true ; cpp_ctor_takes(C, [F]) ).
 cpp_class_constructible(C, T1, [F]) :- \+ cpp_has_ctors(C), !, cpp_value_cat(F, _, X), cpp_convertible(X, T1).
 cpp_class_constructible(C, _, Args) :- cpp_ctor_takes(C, Args), !.
 cpp_class_constructible(C, T1, [F]) :- cpp_value_cat(F, _, X), cpp_class_of_type(X, D), cpp_conv_result(D, T1, _), cpp_special_there(C, move).
@@ -336,11 +337,11 @@ cpp_scalar_constructible(T1, F) :- cpp_value_cat(F, _, X),
 cpp_assignable(T, F) :- cpp_untyped_arg(F), !, ccl_unref(T, T1), ccl_unref(F, F1),
     ( cpp_class_of_type(T1, C) -> ( cpp_class_of_type(F1, C) -> true ; cpp_assign_member(C) ) ; cpp_convertible(F1, T1) ).
 cpp_assignable(T, F) :- ccl_unref(T, T1), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail),   % no array is assigned (1.6.196)
-    (   cpp_class_of_type(T1, C) -> \+ ( T1 = base(Q, _), is_list(Q), memberchk(const, Q), cpp_class_l(C, _), \+ cpp_const_assign(C) ), ( cpp_value_cat(F, _, X), cpp_class_of_type(X, D), cpp_class_fits(D, C) -> ( cpp_assign_there(C, F) -> true ; cpp_assign_takes(C, F) ) ; cpp_assign_takes(C, F) )
+    (   cpp_class_of_type(T1, C) -> \+ ( T1 = base(Q, _), is_list(Q), memberchk(const, Q), cpp_class_l(C, _), \+ cpp_const_assign(C) ), ( cpp_value_cat(F, _, X), cpp_class_of_type(X, D), cpp_class_fits(D, C) -> ( cpp_assign_there(C, F), \+ cpp_way_barred(D, C, '$trait') -> true ; cpp_assign_takes(C, F) ) ; cpp_assign_takes(C, F) )
     ;   cpp_ref_target(T, lvalue, _) -> cpp_value_cat(F, _, X), cpp_convertible(X, T1), \+ cpp_plain_unassignable(T1), \+ ( cpp_plain_aggregate(T1), cpp_plain_gone(copy_assign, T1) ) ).   % (a union over a member whose assignment is not trivial, 1.6.283)
 cpp_const_assign(C) :- ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator('='), _, _, _), Ms) ; '$cpp_mt'(C, _, _, method(_, Qs, _, operator('='), _, _, _)) ), memberchk(const, Qs), !.   % a const object's own
 cpp_assign_takes(C, F) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator('='), [P], _, _), Ms), ( P = param(PT0, _) ; P = param(PT0, _, _) ),
-    catch(cpp_in_class(C, cpp_param_ref(PT0, PT)), error(not_lowered(_), _), fail), cpp_value_binds(PT, F), !.
+    catch(cpp_in_class(C, cpp_param_ref(PT0, PT)), error(not_lowered(_), _), fail), cpp_value_binds(PT, F), \+ cpp_way_none(F, PT), !.
 cpp_assign_takes(C, F) :- '$cpp_mt'(C, _, TPs, method(_, Qs, _, operator('='), [P], _, _)), cpp_tmpl_takes(user, C, TPs, Qs, [P], [F]), !.
 cpp_assign_takes(C, F) :- cpp_value_cat(F, _, X), \+ ( cpp_class_of_type(X, D), cpp_class_fits(D, C) ), cpp_class_l(C, _), cpp_convertible(X, base([], [typedef(C)])), cpp_assign_special(C, move).   % the implicit copy or move of the class made from it
 %% THE COPY OR THE MOVE ASSIGNMENT FROM THE CLASS'S OWN VALUE ([class.copy.assign]/2, /4, /7), as cpp_copy_there/2 chooses a
@@ -388,10 +389,18 @@ cpp_assign_member(C) :- '$cpp_mt'(C, _, _, method(_, _, _, operator('='), [_], _
 %% THE TRAIT OF A CONVERSION ([conv]: `To t = declval<From>();', a copy-initialization; 0.200): a reference binds as a construction
 %% does, a class from its own value, or a derived one's, through its copy or its move where the one chosen is there and not
 %% deleted, else a converting constructor; anything else by cpp_converts/3, which a standard conversion alone serves in mode `std'
+cpp_convertible(F, T) :- cpp_way_none(F, T), !, fail.   % (1.6.294)
 cpp_convertible(F, T) :- \+ cpp_untyped_arg(F), cpp_ref_target(T, K, R), !, cpp_ref_constructible(K, R, F).
 cpp_convertible(F, T) :- \+ cpp_untyped_arg(F), ccl_unref(T, T1), cpp_class_of_type(T1, C), cpp_value_cat(F, _, X), cpp_class_of_type(X, D), cpp_class_fits(D, C), !,
-    ( cpp_copy_there(C, F) -> true ; cpp_converting(C, X) ).
-cpp_convertible(F, T) :- cpp_converts(user, F, T).
+    ( cpp_copy_there(C, F), \+ cpp_way_barred(D, C, '$trait') -> true ; cpp_converting(C, X) ).
+cpp_convertible(F, T) :- cpp_converts(user, F, T), \+ cpp_way_ctor_barred(F, T).
+%% ... a derived class's pointer, or its object for a reference, whose way to the base no conversion takes (cpp_way_barred/3)
+cpp_way_none(F, T) :- \+ cpp_untyped_arg(F), catch(cpp_way_classes(F, T, D, A), _, fail), cpp_way_barred(D, A, '$trait'), !.
+cpp_way_classes(F, T, D, A) :- ccl_unref(F, F1), ccl_unref(T, T1), ccl_resolve_type(F1, RF), ccl_resolve_type(T1, RT),
+    ( RF = ptr(_, PF), RT = ptr(_, PT) -> true ; \+ T1 == T, \+ RF = ptr(_, _), PF = F1, PT = T1 ), cpp_class_of_type(PF, D), cpp_class_of_type(PT, A), D \== A, cpp_derives(D, A), !.
+%% ... and a constructor's parameter that the class reaches by such a way alone: `W(const A &)' of a D that has A twice
+cpp_way_ctor_barred(F, T) :- ccl_unref(T, T1), cpp_class_of_type(T1, C), ccl_unref(F, F1), cpp_class_of_type(F1, D), D \== C, cpp_class(C, cls(_, _, Ms, _, _, _)),
+    findall(E, ( member(ctor(_, Qs, [P|Ps], _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_arity_fits([P|Ps], 1), ( P = param(PT0, _) ; P = param(PT0, _, _) ), catch(cpp_in_class(C, cpp_param_ref(PT0, PT1)), _, fail), ccl_unref(PT1, PT2), cpp_class_of_type(PT2, E), cpp_class_fits(D, E) ), Es), Es = [_|_], \+ ( member(E1, Es), \+ cpp_way_barred(D, E1, '$trait') ), !.
 cpp_converts(Mode, F, T) :- ccl_unref(F, F1), ccl_unref(T, T1), ccl_resolve_type(F1, RF), ccl_resolve_type(T1, RT),
     (   cpp_same_type(F1, T1) -> true
     ;   cpp_nullptr_written(T1), \+ cpp_untyped_arg(F1) -> cpp_nullptr_arg(F1)                       % `std::nullptr_t' FROM A `nullptr_t' ALONE (0.200): it resolved to `void *' until 0.206, which any object pointer converted to
@@ -402,7 +411,7 @@ cpp_converts(Mode, F, T) :- ccl_unref(F, F1), ccl_unref(T, T1), ccl_resolve_type
     ;   RF = base(_, [nullptr_t]), ( RT = ptr(_, _) ; RT = memptr(_, _, _) ) -> true                   % A `std::nullptr_t' TO ANY POINTER AND POINTER TO MEMBER ([conv.ptr]/1, [conv.mem]/1; 0.206) -- `void *' to another pointer is no implicit conversion ([conv.ptr]/2; 0.200)
     ;   cpp_pointerish(RF), RT = base(_, [bool]) -> true                                               % A POINTER TO `bool' ([conv.bool]; 0.200); a `std::nullptr_t' by direct-initialization alone (cpp_scalar_constructible/2)
     ;   cpp_class_of_type(RF, CF), cpp_class_of_type(RT, CT) -> ( cpp_class_fits(CF, CT) -> true ; Mode == user, ( cpp_converting(CT, RF) -> true ; cpp_class_converts(CT, CF) -> true ; cpp_conv_result(CF, RT, _) ) )   % A CLASS TO ANOTHER CLASS (0.121): a derived one, a converting constructor of the target that takes the source, or a conversion function of the source that gives the target ([conv], [class.conv]); only the first was asked -- libc++'s `strong_ordering' converts to `partial_ordering' by `operator partial_ordering()', and `convertible_to' of the two, the compound requirement of `three_way_comparable', was false
-    ;   cpp_class_of_type(RT, CT) -> Mode == user, ( RF == unknown -> cpp_converting(CT) ; cpp_converting(CT, RF) )   % BY THE SOURCE'S TYPE (0.115): a constructor whose parameter takes its kind, as an argument converts -- `basic_string_view<char>(const char *)' made `is_convertible<const wchar_t *, string_view>' true
+    ;   cpp_class_of_type(RT, CT) -> Mode == user, ( RF == unknown -> cpp_converting(CT) ; cpp_converting(CT, RF) -> true ; RF = arr(_, _), F = ref(_, _), cpp_converting_arr(CT, F) )   % BY THE SOURCE'S TYPE (0.115): a constructor whose parameter takes its kind, as an argument converts -- `basic_string_view<char>(const char *)' made `is_convertible<const wchar_t *, string_view>' true
     ;   cpp_class_of_type(RF, CF) -> Mode == user, cpp_conv_scalar(implicit, CF, RT)                      % A CLASS VALUE TO A SCALAR THROUGH A CONVERSION FUNCTION WHOSE RESULT CONVERTS TO IT (0.200): any conversion function counted, and `is_convertible_v<std::string, int>' was 1 by `operator basic_string_view()'
     ;   fail ).
 %% a class's conversion function to the scalar type RT: its result converts to RT by a standard conversion ([over.match.conv]), an
@@ -621,7 +630,7 @@ cpp_enum_type(R) :- ccl_resolve_type(R, base(_, S)), member(X, S), ( X = enum(_,
 %% and a function carry none. The three strippers took only a specifier list and FAILED on a pointer -- and libc++'s
 %% is_void is `_BoolConstant<__is_same(__remove_cv(_Tp), void)>', which every pointer_traits asks.
 cpp_builtin_type('__remove_cv', [A], T1) :- !, cpp_trait_type(A, T), ccl_resolve_type(T, R), cpp_strip_quals(R, _, T1).
-cpp_builtin_type('__remove_const', [A], T1) :- !, cpp_trait_type(A, T), ( T = base(Q, [typedef(N)]), atom(N), \+ ( catch(ccl_resolve_type(base([], [typedef(N)]), RN), _, fail), cpp_strip_quals(RN, QN, _), memberchk(const, QN) ) -> ccl_delete_one(Q, const, Q1), T1 = base(Q1, [typedef(N)]) ; ccl_resolve_type(T, R), cpp_strip_quals(R, Q, T0), ccl_delete_one(Q, const, Q1), cpp_with_quals(Q1, T0, T1) ).   % a NAMED type keeps its name (a class's, resolved, is its struct spec, which nothing compares well)
+cpp_builtin_type(K, [A], T1) :- memberchk(K-Qx, ['__remove_const'-const, '__remove_volatile'-volatile, '__remove_restrict'-restrict]), !, cpp_trait_type(A, T), ( T = base(Q, [typedef(N)]), atom(N), \+ ( catch(ccl_resolve_type(base([], [typedef(N)]), RN), _, fail), cpp_strip_quals(RN, QN, _), memberchk(Qx, QN) ) -> ccl_delete_one(Q, Qx, Q1), T1 = base(Q1, [typedef(N)]) ; ccl_resolve_type(T, R), cpp_strip_quals(R, Q, T0), ccl_delete_one(Q, Qx, Q1), cpp_with_quals(Q1, T0, T1) ).   % a NAMED type keeps its name (a class's, resolved, is its struct spec, which nothing compares well)
 cpp_builtin_type('__remove_reference_t', [A], T1) :- !, cpp_trait_type(A, T), ccl_unref(T, T1).
 cpp_builtin_type('__remove_cvref', [A], T1) :- !, cpp_trait_type(A, T), ccl_unref(T, T0), ( T0 = base(_, [typedef(N)]), atom(N) -> T1 = base([], [typedef(N)]) ; ccl_resolve_type(T0, R), cpp_strip_quals(R, _, T1) ).
 cpp_builtin_type('__remove_extent', [A], T1) :- !, cpp_trait_type(A, T), ( ccl_resolve_type(T, arr(_, E)) -> T1 = E ; T1 = T ).   % an array's element, the array itself one dimension shorter ([meta.trans.arr]): shared_ptr's element_type is `__remove_extent_t<_Tp>'

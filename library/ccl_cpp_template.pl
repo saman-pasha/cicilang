@@ -131,7 +131,7 @@ cpp_instantiate_type(N, Args, T) :- cpp_targs_check(N, Args), cpp_instantiate_ty
 %% `tc<int, int>' and `tc<>' over `template <class T> struct tc', `tc<1>' and `te<int, int>' over a `template <class T, int N>' made instances with no word; each is
 %% clang++'s, with the template's or the parameter's place. A pack takes what is left, a default, a redeclaration's among them, stands for what is not
 %% given, and an argument that the walk cannot tell a type from a value is taken
-cpp_targs_check(N, Args) :- ( nb_getval('$cpp_in_lib', no), atom(N), is_list(Args), catch(cpp_targs_fault(N, Args, W, Nt), _, fail) -> nb_setval('$ir_fail_note', Nt), cpp_targs_refuse(W) ; true ).
+cpp_targs_check(N, Args) :- ( nb_current('$cpp_null_targ', yes) -> Nl = yes, nb_setval('$cpp_null_targ', no) ; Nl = no ), ( nb_getval('$cpp_in_lib', no), atom(N), is_list(Args), catch(cpp_targs_fault(N, Args, W, Nt), _, fail), \+ ( Nl == yes, W = [W1], sub_atom(W1, 0, _, _, 'conversion from \'int\' to') ) -> nb_setval('$ir_fail_note', Nt), cpp_targs_refuse(W) ; true ).
 cpp_targs_refuse(W0) :- ( W0 = at(Pl, W) -> ( nb_current('$ccl_src_file', F), catch(dr_en_part_line(Pl, F, L), _, fail) -> cpp_refuse(L, fault(W)) ; cpp_refuse_stmt(fault(W)) ) ; cpp_refuse_stmt(fault(W0)) ).
 %% ... an alias template's argument for its template template parameter (1.6.291)
 cpp_targs_fault(N, Args, W, gnotes(Ns)) :- cpp_class_template(N, TPs0, typedef(_, _)), memberchk(ttp(_, _), TPs0), cpp_lib_origin(N, no), cpp_targs_params(TPs0, TPs), nth0(J, Args, A1), nth0(J, TPs, tparam(template, P2, _)), memberchk(ttp(P2, In), TPs0), cpp_ttp_unfit(In, A1, tparam(N, P2), W, Ns), !.
@@ -146,8 +146,15 @@ cpp_targs_fault_at(N, TPs0, Args, Kd, AL, W, At, Ps) :- \+ ( member(A, Args), co
     ;   nth0(J, TPs, tparam(pack, P2, _)), memberchk(ttp(P2, _), TPs0), nth0(J1, Args, A1), J1 >= J, cpp_targ_misfits(template, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = []   % a pack of templates
     ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_misfits(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), ( K2 == template -> Ps = [] ; Ps = ['template parameter is declared here'] )
     ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_unconv(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = ['template parameter is declared here']
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), K2 = base(_, [typedef(TP)]), atom(TP), nth0(I2, TPs, tparam(type, TP, _)), I2 < J, nth0(I2, Args, KT1), cpp_targ_of_param(KT1, A1, W, Nd) -> ( AL > 0 -> At0 = line(AL) ; At0 = tparam(B, P2) ), ( Nd == yes -> At = At0, Ps = ['template parameter is declared here'] ; At = none, Ps = [] )   % a value parameter of an earlier parameter's type (1.6.294), `A<int *, 3>'
     ;   nth0(J, Args, A1), nth0(J, TPs, tparam(template, P2, _)), memberchk(ttp(P2, In), TPs0), ( AL > 0 -> Pl = line(AL) ; Pl = tparam(B, P2) ), cpp_ttp_unfit(In, A1, Pl, W, Ns), At = notes(Ns), Ps = []
-    ;   \+ ccl_std_at_least(20), nth0(J, Args, A1), nth0(J, TPs, tparam(K2, _, _)), compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), ( RT = ptr(_, _) ; RT = ref(_, _) ), cpp_targ_unfit(RT, KT, A1, W0) )), _, fail), W = [W0], At = none, Ps = [] ).   % (1.6.219)
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), compound(K2), \+ cpp_pack_kind(K2), ( K2 = base(_, [auto]) -> A1 = str(_), W0 = 'pointer to subobject of string literal is not allowed in a template argument' ; catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), ( RT = ptr(_, _) ; RT = ref(_, _) ), cpp_targ_unfit(RT, KT, A1, W0) )), _, fail) ),
+        W = [W0], ( A1 = int(_) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = ['template parameter is declared here'] ; At = none, Ps = [] ) ).   % (1.6.219; a literal at each level, 1.6.294)
+%% ... its words, by the type that the earlier argument gives: a pointer's or an enumeration's of an integer, an integer's of a scoped enumerator, of a floating value and of one that it does not hold
+cpp_targ_of_param(KT0, A, W, Nd) :- catch(cpp_type(KT0, KT), _, fail), catch(ccl_resolve_type(KT, RT), _, fail),
+    (   A = int(V), \+ ( V =:= 0, RT = ptr(_, _) ), ( RT = ptr(_, _) ; RT = base(_, [S]), compound(S), functor(S, enum_class, _) ) -> ir_type_aka(KT, T), W = ['value of type \'int\' is not implicitly convertible to \'', T, '\''], Nd = yes
+    ;   cpp_targ_unconv(KT, A, W) -> Nd = yes
+    ;   ccl_is_integer(RT), \+ ( RT = base(_, [S2]), compound(S2) ), cpp_targ_unfit(RT, KT, A, W0), ( sub_atom(W0, 0, _, _, conversion) -> W = [W0], Nd = yes ; W = [W0, ' [-Wc++11-narrowing]'], Nd = no ) ), !.
 %% A TEMPLATE WHOSE LIST DOES NOT TAKE WHAT THE TEMPLATE TEMPLATE PARAMETER'S NAMES ([temp.arg.template]/3 and /4, P0522; 1.6.291): `S<P>' of `template <template <class> class C> struct S' over a `template <class A, class B> struct P' was an
 %% instance with no word. The parameter's own list is read as arguments of the template: too many, too few, one of another kind; a pack on either side takes the rest. The program's templates alone
 cpp_ttp_unfit(In, A, Pl, W, Ns) :- is_list(In), cpp_ttp_named(A, X), cpp_lib_origin(X, no), cpp_class_template(X, XPs0, Item), cpp_targs_params(XPs0, XPs), cpp_targs_params(In, IPs), IPs \== [], length(IPs, NI), length(XPs, NX), ( sub_atom(X, _, 1, _, '.') -> atomic_list_concat(Ss, '.', X), last(Ss, B) ; B = X ), ( Item = typedef(_, _) -> Kd = 'alias template' ; Kd = 'class template' ),
@@ -170,6 +177,7 @@ cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), f
 %% ... or whose value its parameter's type does not take, a converted constant ([temp.arg.nontype]/2; 1.6.214): `f<1.5>()', `g<300>()' of a `char' and `h<0>()' of an `int *' were
 %% called with the value cut to the type, with no word; the read's faulty arguments are asked (ccl_targ_const/2)
 cpp_targ_unfit(ptr(_, _), KT, A, W) :- ( A = int(_) -> ir_type_aka(KT, T), atomic_list_concat(['conversion from \'int\' to \'', T, '\' is not allowed in a converted constant expression'], W) ; A = str(_), W = 'pointer to subobject of string literal is not allowed in a template argument' ), !.
+cpp_targ_unfit(ref(_, _), _, A, W) :- ( A = str(_) -> W = 'reference to string literal is not allowed in a template argument' ; A = index(str(_), _), W = 'reference to subobject of string literal is not allowed in a template argument' ), !.
 %% ... and below C++20 no part of an object, but an array's first element for a pointer ([temp.arg.nontype]/2 of C++17; 1.6.219): `pf<&g[3]>()' and `rf<s.b>()' were called
 cpp_targ_unfit(RT, _, A, W) :- \+ ccl_std_at_least(20), ( RT = ptr(_, _) -> P = '&', ( A = addr(E) -> true ; A = bin('+', id(N), I) -> E = index(id(N), I) ; A = member(_, _), E = index(A, int(0)) ), \+ ( E = index(id(_), I0), ccl_const_eval(I0, 0) ) ; ( RT = ref(_, _) ; RT = rref(_, _) ), P = '', E = A ),
     cpp_targ_part(E, S), !, atomic_list_concat(['non-type template argument refers to subobject \'', P, S, '\''], W).
@@ -236,6 +244,7 @@ cpp_targ_prvalue(A0, A) :- nb_getval('$cpp_in_lib', no), nonvar(A0), ( A0 = brac
 cpp_targ_prv_name(id(N), N) :- !.
 cpp_targ_prv_name(F, F).
 cpp_targ_value(type(T0), T) :- !, cpp_type(T0, T).
+cpp_targ_value(A0, _) :- A0 = cast(T, int(0)), nonvar(T), T = ptr(_, _), nb_getval('$cpp_in_lib', no), nb_setval('$cpp_null_targ', yes), fail.   % a null pointer that is cast, whose value is the 0 of no literal (1.6.294): `A<(int *)0>' is a valid argument
 cpp_targ_value('$tref'(E), A) :- !, ( cpp_ref_targ(E, A0) -> A = A0 ; cpp_targ_value(E, A) ).
 cpp_targ_value(A0, A) :- cpp_ns_object_targ(A0, K), !, cpp_targ_value(id(K), A).   % a namespace's object or function whose name a file's type has (1.6.196): `w<n::E>()' over `long E[4]' beside `enum class E'
 cpp_targ_value(A0, T) :- cpp_targ_tmpl_name(A0, T), !.   % `Tester::template Apply' with no arguments: a member alias template's NAME, a template template argument ([temp.arg.template]; 0.109), and a member class template's (1.6.214)
@@ -660,7 +669,8 @@ cpp_value_gone(E) :- ( E = bin(_, A, B), ( X = A ; X = B ) ; E =.. [F, X], membe
       ; ( E = cast(T0, X) ; E = ccast(_, T0, X) ), catch(ccl_resolve_type(T0, T1), _, fail), T1 \= base(_, [void]) ), nonvar(X), catch(ccl_type_of(X, T), _, fail), ccl_void_typed(T), !.
 cpp_value_gone(arrow(X, N)) :- atom(N), cpp_operand_rec(X, _).
 cpp_value_gone(scoped(P, N)) :- atom(N), is_list(P), P \== [], ( P = [nonclass(_)] -> true ; catch(cpp_scope_class(P, C), _, fail), atom(C), catch(cpp_class_l(C, _), _, fail), \+ catch(cpp_has_member(C, N), _, true) ), \+ ( catch(ccl_type_of(scoped(P, N), T), _, fail), T \== unknown ).
-cpp_value_gone(id(K)) :- atom(K), sub_atom(K, B, _, _, '.'), !, \+ ( catch(ccl_type_of(id(K), T), _, fail), T \== unknown ), sub_atom(K, 0, B, _, C), catch(cpp_class_l(C, _), _, fail).   % a class's name that it has not, as the walk leaves it, `B.k'
+cpp_value_gone(id(K)) :- atom(K), sub_atom(K, _, _, _, '.'), !, \+ ( catch(ccl_type_of(id(K), T), _, fail), T \== unknown ), atomic_list_concat(Ss, '.', K), append(Cs, [_], Ss), atomic_list_concat(Cs, '.', C), catch(cpp_class_l(C, _), _, fail).   % (a constructor's name, `It.It.0', is none, 1.6.294: a constraint over `T{}' of a class with a default member initializer was unmet where a member function's type asked it)
+ %   % a class's name that it has not, as the walk leaves it, `B.k'
 cpp_operand_typed(X, T) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T).
 cpp_operand_rec(X, C) :- cpp_operand_typed(X, T), T = base(_, _), cpp_rec_tag(T, C), atom(C).
 cpp_member_gone(X) :- ( X = member(O, N) -> true ; X = arrow(O, N) ), atom(N), catch(( ccl_type_of(O, T0), T0 \== unknown, ccl_unref(T0, T1), ( X = member(_, _) -> T = T1 ; ccl_resolve_type(T1, ptr(_, T)) ), cpp_rec_tag(T, C) ), _, fail), atom(C),
@@ -958,11 +968,14 @@ cpp_instance_body(N, Name, FullArgs, Item1) :-
 %% clang++'s at the member's line with `in instantiation of template class 'A<void>' requested here', and most of them built or were a word of another rule at the asking line. The
 %% faults of what depends on no argument are the template's own. Asked before the instance is registered, all of them, the notes with the first
 cpp_instance_faults(N, Item0, B, Item1) :- nb_getval('$cpp_in_lib', no), cpp_lib_origin(N, no), cpp_instance_class(Item0, L, _, Bs0, Ms0), cpp_instance_class(Item1, _, _, Bs1, Ms1),
-    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), nth1(I, Ms1, M1), nth1(I, Ms0, M0), M0 \=@= M1, cpp_inst_member_line(L, M0, Ms0, ML), ( cpp_inst_mutable(M0, Ms0, M1, W) -> true ; cpp_at_line(ML, cpp_inst_member_fault(M1, Ms1, W9)), ( W9 = spec_field(_, X9), M0 = member(T9, _, _) -> cpp_unfolded(T9, B, T8), W = spec_field(T8, X9) ; W = W9 ) )
+    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), cpp_struct_types(Ms1, TB), nth1(I, Ms1, M1z), nth1(I, Ms0, M0), M0 \=@= M1z, cpp_inst_own_typed(M1z, TB, M1), cpp_inst_member_line(L, M0, Ms0, ML), ( cpp_inst_mutable(M0, Ms0, M1, W) -> true ; cpp_at_line(ML, cpp_inst_member_fault(M1, Ms1, W9)), ( W9 = spec_field(_, X9), M0 = member(T9, _, _) -> cpp_unfolded(T9, B, T8), W = spec_field(T8, X9) ; W = W9 ) )
         ; cpp_inst_override_fault(Bs0, Bs1, Ms1, ML, W) ), Fs), Fs = [f(ML1, W1)|_], !,
     ( nb_current('$cpp_ci', Cs), is_list(Cs) -> true ; Cs = [] ), cpp_inst_fault_words(W1, W2, Nt),
     ( Fs = [_] -> W3 = W2 ; findall(ML2-W4, ( member(f(ML2, W0), Fs), cpp_inst_fault_words(W0, W4, _) ), Xs), W3 = faults(Xs) ), E = error(not_lowered(W3), where(file, line(ML1))), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$cpp_inst_fault_said', said(E, insts(Cs, Nt, W3))), nb_setval('$ir_fail_note', insts(Cs, Nt, W3)), throw(E).
 cpp_instance_faults(_, _, _, _).
+%% ... a member whose type begins with a type of its own class, `std::unordered_map<K, typename L::iterator> m;' over `using L = std::list<K>;' (1.6.294): the class is not registered yet, and the map of a bare
+%% `iterator' was `not lowered yet: no_member_type(iterator,value_type)', and the usual LRU cache was refused
+cpp_inst_own_typed(M0, B, M) :- ( B \== [], ck_sub_term(X, M0), compound(X), X = scoped([P|_], _), atom(P), memberchk(P-_, B) -> cpp_subst(M0, B, M) ; M = M0 ).
 %% ... a type under the bindings, nothing folded, as clang writes a member's: `A<1 - 1>'
 cpp_unfolded(T, _, T) :- \+ compound(T), !.
 cpp_unfolded(id(P), B, V) :- atom(P), memberchk(P-V, B), !.
@@ -1096,6 +1109,7 @@ cpp_run_deferred(C) :- retract('$cpp_deferred'(C, N, FullArgs, Item1)), !,
     (   cpp_instance_class(Item1, _, _, Bases, _), cpp_base_in_progress(Bases) -> assertz('$cpp_deferred'(C, N, FullArgs, Item1)), fail
     ;   '$cpp_late_faults'(C, Item0, B), cpp_args_wait(N, FullArgs) -> ( catch(( cpp_instance_faults(N, Item0, B, Item1), \+ \+ cpp_instance_body_(N, C, FullArgs, Item1) ), error(not_lowered(_), _), fail) -> true ; assertz('$cpp_deferred'(C, N, FullArgs, Item1)), fail )   % asked before its argument's class is there: a layout that needs it not, or it waits on
     ;   cpp_trace(deferred_run(C)), ( retract('$cpp_late_faults'(C, Item0, B)) -> cpp_instance_faults(N, Item0, B, Item1) ; true ), \+ \+ cpp_instance_body_(N, C, FullArgs, Item1) ).
+cpp_holds_self(Name, Ms) :- is_list(Ms), ( catch('$cpp_inst'(Name, inst(N, Fs)), _, fail) -> true ; N = none, Fs = [] ), member(member(T, _, _), Ms), ck_sub_term(X, T), nonvar(X), X = tmpl(_, As), ( cpp_term_mentions(As, Name) -> true ; ck_sub_term(Y, As), nonvar(Y), Y = tmpl(N0, Bs), N0 == N, is_list(Bs), append(Bs1, _, Fs), Bs1 == Bs ), !.
 cpp_instance_body_(N, Name, FullArgs, Item1) :- cpp_registering(Name, cpp_instance_body__(N, Name, FullArgs, Item1)).   % a friend that waits for the class waits for the whole instance (1.6.214)
 cpp_instance_body__(N, Name, FullArgs, Item1) :-
     ( cpp_instance_class(Item1, L, K, Bases, Ms0) -> true ; cpp_refuse(0, instance_without_body(N)) ), cpp_lib_origin(N, Lib),
@@ -1105,6 +1119,7 @@ cpp_instance_body__(N, Name, FullArgs, Item1) :-
     ( cpp_nonabi_bases(Bases) -> nb_setval('$cpp_nonabi', yes) ; nb_setval('$cpp_nonabi', no) ),   % the layout is not the ABI's (below): no member of it is the shipped library's
     cpp_member_defs(N, Name, FullArgs, Ms0, Ms),                                          % the members DEFINED out of the class: their bodies, substituted with this instance's arguments
     nb_setval('$cpp_nonabi', no),
+    ( Lib == no, \+ catch(ccl_tag(Name, _), _, fail), cpp_holds_self(Name, Ms) -> ccl_note_tag(Name, none) ; true ),   % A CLASS THAT HOLDS A CONTAINER OF ITSELF IS A CLASS WHILE IT IS MADE (1.6.294; [class.mem.general]/6, [temp.inst]/2): `template <class T> struct Node { T val; std::vector<Node> kids; };' was `not lowered yet: typedef('Node.int-')', the vector being made over a name that no table held, where a struct that is no template's has its tag from the read
     ( Lib == yes -> cpp_lazy_instance(yes, Name) ; cpp_lazy_instance(prog, Name) ),       % a LIBRARY template's instance is lazy, as a library class already is: its members come as they are used -- and the PROGRAM's (0.127), its members checked
     ( Lib \== yes, member(A, FullArgs), cpp_incomplete_arg(A) -> cpp_trace(crtp_lazy(Name)) ; true ),   % ... and so is one over a class STILL BEING REGISTERED (the CRTP, 0.110): its members name the derived class's, which exist once it is complete -- C++ instantiates a member function where it is used ([temp.inst]/4)
     (   cpp_as_lib(Lib, ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, Ms),
@@ -1770,7 +1785,8 @@ cpp_vt_value(N, Args, VT1, VB, I1, E) :-
 %% object of the program by clang++'s symbol, `_Z2gvIiE', made where it is first named; a full specialization's a definition of its own. The program's
 %% templates alone: a library's are values
 cpp_vt_object_type(N, VT1, B, I, K, T) :- cpp_lib_origin(N, no), cpp_subst(VT1, B, VT2), cpp_storage_off(VT2, VT3),
-    ( cpp_has_auto(VT3) -> cpp_vt_type(VT1, B, I, T) ; cpp_type(VT3, T0), cpp_size_by_init(T0, I, T) ), \+ T = fn(_, _, _),
+    ( cpp_has_auto(VT3) -> ( cpp_vt_type(VT1, B, I, T) -> true ; catch(cpp_unevaluated(cpp_expr(none, I, I9)), _, fail), cpp_vt_type(VT1, B, I9, T), \+ ( cpp_class_of_type(T, CT), atom(CT), sub_atom(CT, 0, _, _, 'lambda.') ) )   % (an auto one's by its walked initializer, a template's call or a lambda called in place, 1.6.294: `template <class T> constexpr auto lut = [] { std::array<T, 4> a{}; ... return a; }();')
+    ; cpp_type(VT3, T0), cpp_size_by_init(T0, I, T) ), \+ T = fn(_, _, _),
     ( K == yes -> true ; \+ cpp_vt_const(T) -> true ; cpp_class_of_type(T, C), cpp_has_ctors(C) ), !.   % an array of constants is an object too, `arr<4>[1]', and one that a constructor makes
 %% ... AND A CONSTANT ONE WHOSE ADDRESS IS TAKEN: `&pi<double>', which was the address of its value's temporary
 cpp_vt_address(X, E) :- nb_getval('$cpp_in_lib', no), ( X = tmpl(N, As) ; X = scoped(P, tmpl(N, As)) ), atom(N),
@@ -2084,7 +2100,15 @@ cpp_candidate_check(Goal, Ball, Recovery, _, _) :- catch(Goal, Ball, Recovery).
 %% no such member -- and libc++ writes the overload that way on purpose. Only a DEPENDENT QUALIFIED NAME is resolved here
 %% (`typename X<T>::y'), the one shape written to fail: an auto or a decltype result is deduced later, from the body, and a
 %% plain type or a template-id costs an instantiation a refused candidate need not make.
-cpp_result_holds(Ret, TPs, B, Ps) :- ( catch(cpp_param_packs(Ps, B, B1), _, fail) -> true ; B1 = B ), cpp_subst(Ret, B1, Ret1), \+ cpp_ill_result(Ret1), ( cpp_sfinae_result(Ret1), cpp_all_bound(TPs, [Ret1], B) -> cpp_with_params(Ps, B, cpp_type(Ret1, _)) ; true ).   % ... the result substituted under the PARAMETER PACKS' bindings as the parameters are (0.127): `-> decltype((ts + ...))' folded over the pack's elements
+cpp_result_holds(Ret, TPs, B, Ps) :- ( catch(cpp_param_packs(Ps, B, B1), _, fail) -> true ; B1 = B ), cpp_subst(Ret, B1, Ret1), \+ cpp_ill_result(Ret1), ( cpp_sfinae_result(Ret1), cpp_all_bound(TPs, [Ret1], B) -> cpp_callee_scope(Ret1, Ps, cpp_with_params(Ps, B, cpp_type(Ret1, _))) ; true ).   % ... the result substituted under the PARAMETER PACKS' bindings as the parameters are (0.127): `-> decltype((ts + ...))' folded over the pack's elements
+%% ... THE NAMES OF A TRAILING RESULT ARE THE TEMPLATE'S OWN SCOPE'S, NEVER THE CALLER'S LOCALS ([basic.lookup.unqual], [temp.dep.candidate]; 1.6.294): `[f, x](auto... r) -> decltype(f(x, r...))' asked in a
+%% function whose own parameter is `f', the closure itself, had no end, the usual `curry'; and a caller's local of a file object's name gave the result another type
+cpp_callee_scope(Ret, Ps, Goal) :- ( cpp_callee_hides(Ret, Ps) -> nb_getval('$ccl_scope', S), nb_setval('$ccl_scope', []),
+        ( catch(Goal, E, ( nb_setval('$ccl_scope', S), throw(E) )) -> nb_setval('$ccl_scope', S) ; nb_setval('$ccl_scope', S), fail )
+    ;   call(Goal) ).
+%% ... a closure's sees the locals of the function that makes it, which it names with no capture in an unevaluated operand ([expr.prim.id.unqual]/4): the scope stays where such a one is named
+cpp_callee_hides(Ret, Ps) :- findall(N, ( ck_sub_term(X, Ret), compound(X), X = id(N), atom(N), \+ ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ) ), cpp_local(N) ), Ns), Ns = [_|_],
+    \+ ( cpp_class_ctx(C), atom(C), sub_atom(C, 0, 7, _, 'lambda.'), member(N1, Ns), \+ catch(cpp_data_member(C, N1, _), _, fail) ).
 %% ... AND A RESULT THAT NO DECLARATION MAY FORM IS NO CANDIDATE'S (1.6.288; [temp.deduct]/11): `template <class T> T &&declval_(int)' beside `T declval_(long)' over void was the first's, and since 1.6.285
 %% `cannot form a reference to 'void'': every std::declval<void>() was refused, `std::convertible_to<void, void>' was false, and std::print and std::ranges::for_each over a lambda of no result were refused
 cpp_ill_result(ref(_, T)) :- T = base(_, [void]).
