@@ -405,7 +405,8 @@ ccl_const_place(arrow(E, F), member(L, F)) :- ccl_const_place(deref(E), L).
 ccl_item_int(ET, X, V) :- ccl_is_integer(ET), ( X == none -> V = 0 ; X = unit(U) -> ccl_w_cast(ET, U, V) ; X = init([item([], Y)]) -> ccl_const_eval(cast(ET, Y), V) ; X \= init(_), ccl_const_eval(cast(ET, X), V) ).
 %% the member F of the aggregate O names: its type, and the item that initializes it, the last that does, or none; a bit-field
 %% and a nested designator are no constant here
-ccl_agg_member(O, F, MT, E) :- ccl_const_agg(O, T, Items), ccl_agg_struct(T), ccl_members_of(T, Ms), ccl_member_pos(Ms, F, 0, I),
+ccl_agg_member(O, F, MT, E) :- ccl_const_agg(O, T, Items), ccl_agg_struct(T), ccl_members_of(T, Ms), \+ ( nb_current('$ccl_mut_any', yes), ccl_lang(cpp), ck_sub_term(Mu, Ms), compound(Mu), Mu = mutable(F0), F0 == F ), ccl_member_pos(Ms, F, 0, I),   % (a mutable member's value is none, 1.6.291)
+   
     I1 is I + 1, ccl_nth(I1, Ms, member(MT, F, W)), W == none, ( \+ ( member(item(Ds, _), Items), Ds \== [] ), catch(ccl_elide_record(T, Items, Is1, _), _, fail) -> true ; Is1 = Items ), ccl_agg_slots(Is1, Ms, 0, Slots),
     ( findall(X, member(I-X, Slots), Xs), last(Xs, E0) -> E = E0 ; E = none ).
 ccl_agg_slots([], _, _, []).

@@ -1970,7 +1970,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, init(Items))|Vs], Pieces) :- Sto \== 
 cpp_decl_pieces(_, L, Sto, _, [var(_, T0, _)|_], _) :- Sto \== extern, nonvar(T0), T0 = base(_, [decltype(E)]), \+ nb_current('$cpp_in_lib', yes),
     catch(cpp_type(T0, T1), _, fail), ccl_void_typed(T1), ccl_spell_operand(E, S), !, atomic_list_concat(['decltype(', S, ')'], W), cpp_refuse(L, void_variable_as(W)).
 %% ... AND A BLOCK'S CONST OBJECT WITH NO INITIALIZER, IN CLANG++'S WORDS (1.6.43, cpp_const_default/4): `const int x;'
-cpp_decl_pieces(_, L, _, B, [V|_], _) :- B = base(Qv, _), is_list(Qv), memberchk(constexpr, Qv), nb_getval('$cpp_in_lib', no), cpp_uninit_objects(L, B, [V]), fail.
+cpp_decl_pieces(_, L, _, B, [V|_], _) :- B = base(Qv, _), is_list(Qv), ( memberchk(constexpr, Qv) ; memberchk(constinit, Qv) ), nb_getval('$cpp_in_lib', no), cpp_uninit_objects(L, B, [V]), fail.
 cpp_decl_pieces(_, L, _, B, [var(N, T0, _)|_], _) :- atom(N), cpp_literal_fault(B, T0, W), !, cpp_refuse(L, W).   % (1.6.196, cpp_literal_fault/3)
 cpp_decl_pieces(_, L, Sto, B, [var(N, T0, none)|_], _) :- Sto \== extern, atom(N), cpp_const_default(B, N, T0, W), !, cpp_refuse(L, W).
 cpp_decl_pieces(_, L, Sto, _, [var(N, T0, I)|_], _) :- Sto \== typedef, atom(N), \+ sub_atom(N, 0, 1, _, '$'), nb_getval('$cpp_in_lib', no), cpp_auto_var_fault(N, T0, I, W), !, cpp_refuse(L, W).   % an `auto' with no initializer, in its own, or over a list of two types (1.6.73, cpp_auto_var_fault/4)

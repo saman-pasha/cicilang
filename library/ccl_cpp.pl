@@ -693,6 +693,10 @@ cpp_literal_objects(L, B, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(N, T
 %% member that no default initializer, no mem-initializer and no name in the body gives a value, a class member's own default constructor asked so too. Since C++20, before which the constructor is refused
 cpp_uninit_objects(L, base(Q, _), Vs) :- ccl_std_at_least(20), is_list(Q), memberchk(constexpr, Q), member(var(N, T, I), Vs), atom(N), cpp_uninit_count(I, K), catch(cpp_literal_class(T, C), _, fail), catch(cpp_uninit_part(C, K, I, 6, M, ML), _, fail), !,
     cpp_refuse(L, with_notes(constexpr_not_constant(N), [n(L, ['subobject \'', M, '\' is not initialized']), n(ML, ['subobject declared here'])])).
+%% ... a constinit object of the program's class whose constructor is not constexpr (1.6.291)
+cpp_uninit_objects(L, base(Q, _), Vs) :- is_list(Q), memberchk(constinit, Q), member(var(N, T, I), Vs), atom(N), cpp_uninit_count(I, K), catch(cpp_literal_class(T, C), _, fail), \+ cpp_lib_class(C), cpp_class(C, cls(_, _, Ms, _, _, _)),
+    findall(CL-CQ, ( member(ctor(CL, CQ, Ps, _, _), Ms), length(Ps, K) ), [CL1-CQ1]), is_list(CQ1), \+ memberchk(constexpr, CQ1), \+ memberchk(consteval, CQ1), \+ member(template(_, _, _), Ms), cpp_class_bare_name(C, S), !,
+    cpp_refuse(L, with_notes(fault(['variable does not have a constant initializer']), [n(L, ['required by \'constinit\' specifier here']), n(L, ['non-constexpr constructor \'', S, '\' cannot be used in a constant expression']), n(CL1, ['declared here'])])).
 cpp_uninit_objects(_, _, _).
 cpp_uninit_count(I, K) :- ( I == none -> K = 0 ; ( I = ctor(As) ; I = init(As) ), is_list(As), \+ ( member(item(D, _), As), D \== [] ), length(As, K) ).
 cpp_uninit_part(C, K, I, D, M, ML) :- D > 0, \+ cpp_lib_class(C), cpp_class(C, cls(_, _, Ms, _, _, _)), D1 is D - 1, findall(c(Is, B), ( member(ctor(_, _, Ps, Is, B), Ms), length(Ps, K) ), Cs),

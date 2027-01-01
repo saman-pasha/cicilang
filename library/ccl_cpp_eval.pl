@@ -100,7 +100,7 @@ cpp_const_fold(index(id(Name), I0), V) :- cpp_const_value(I0, K), '$cpp_sinit'(C
 %% argument built another enormous atom. `std::equal', `std::mismatch' and `std::lexicographical_compare' each
 %% cost over 180 s where the same file without them costs 28.
 cpp_const_fold(index(id(N), I0), V) :- cpp_global_agg(N, arr(L)), cpp_const_value(I0, K), integer(K), K >= 0, nth0(K, L, V), cpp_eval_scalar(V), !.   % a file-scope constant array's element (0.97)
-cpp_const_fold(member(id(N), F), V) :- cpp_global_agg(N, obj(Ps)), memberchk(F-V, Ps), cpp_eval_scalar(V), !.                                 % a file-scope constant struct's member
+cpp_const_fold(member(id(N), F), V) :- cpp_global_agg(N, obj(Ps)), memberchk(F-V, Ps), cpp_eval_scalar(V), \+ ( nb_current('$ccl_mut_any', yes), nb_current('$cpp_in_lib', no), cpp_eval_mutable_part(member(id(N), F), [], _, _) ), !.                                 % a file-scope constant struct's member
 cpp_const_fold(member(id(Name), F), V) :- nb_getval('$cpp_in_lib', no), atom(Name), '$cpp_sinit'(C, N, init(_)), cpp_static_name(C, N, Name), cpp_static_aggregate(C, N, I), cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T, Ss),
     catch(cpp_in_class(C, cpp_type(T, T1)), _, fail), cpp_agg_value(T1, I, obj(Ps)), memberchk(F-V, Ps), cpp_eval_scalar(V), !.   % ... a class's static constant record's, where its global is not made yet (1.6.214): `static constexpr P p{ 3, 4 }; char a[p.y];'
 %% A CONSTEXPR FUNCTION WITH STATEMENTS ([dcl.constexpr] since C++14: locals, assignments, if, loops, several
@@ -177,7 +177,7 @@ cpp_eval_ref_fn(F) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) 
 %% pointer read through, a body that ends with no value, a throw, a block that nothing freed, a call of a function that is not constexpr, a
 %% trap. A constexpr variable of such an initializer was made at run time with no word (cpp_constexpr_folds/5), and 0.72's road folded an overflow
 cpp_eval_fault(K) :- nb_setval('$cpp_eval_faulted', yes),
-    ( nb_current('$cpp_eval_why', none), nb_current('$cpp_eval_soft', why(_, _, _)), compound(K), functor(K, KF, _), memberchk(KF, [index, beyond, overflow, shift, shift_neg, flt_range]) -> cpp_eval_soft_first   % (clang keeps the first of two that a fold goes past)
+    ( nb_current('$cpp_eval_why', none), nb_current('$cpp_eval_soft', why(_, _, _)), compound(K), functor(K, KF, _), memberchk(KF, [index, beyond, overflow, shift, shift_neg, flt_range, enum_span]) -> cpp_eval_soft_first   % (clang keeps the first of two that a fold goes past)
     ; nb_current('$cpp_eval_why', none) -> ( nb_current('$cpp_eval_line', L) -> true ; L = 0 ), ( nb_current('$cpp_eval_callers', Fs) -> true ; Fs = [] ), nb_setval('$cpp_eval_why', why(K, L, Fs)) ; true ), fail.
 %% a goal whose faults are none of the evaluation's: an arm that an unknown condition leaves
 cpp_eval_unfaulted(G) :- ( nb_current('$cpp_eval_why', W) -> true ; W = none ), ( nb_current('$cpp_eval_faulted', Q) -> true ; Q = no ), nb_setval('$cpp_eval_why', off),
@@ -468,7 +468,7 @@ cpp_eval_reduce(W, _, '$val'(ptr(cell(Id), [0]))) :- compound(W), W =.. [Kind, C
 cpp_eval_reduce(sizeof(E), Env, int(S)) :- cpp_eval_sizeof(E, Env, S), !.                                     % `sizeof(a)', `sizeof(a) / sizeof(a[0])' over a local (0.99)
 cpp_eval_reduce(sizeof(E), Env, int(S)) :- cpp_eval_stype(E, Env, T), catch(ccl_size_of(T, S), _, fail), integer(S), !.   % ... and over what no local holds, a file's array's (1.6.196): its operand was reduced to a pointer
 cpp_eval_reduce(index(P, I), Env, R) :- cpp_eval_addr(index(P, I), Env, A), cpp_eval_load(A, V), !, cpp_eval_decay(V, A, R).   % a place: through its address
-cpp_eval_reduce(member(P, F), Env, R) :- cpp_eval_addr(member(P, F), Env, A), cpp_eval_load(A, V), !, cpp_eval_decay(V, A, R).
+cpp_eval_reduce(member(P, F), Env, R) :- cpp_eval_addr(member(P, F), Env, A), cpp_eval_mutable_read(member(P, F), Env, A, Mu), ( Mu == none -> true ; !, cpp_eval_fault(Mu) ), cpp_eval_load(A, V), !, cpp_eval_decay(V, A, R).
 %% A VIRTUAL CALL IN A CONSTANT EVALUATION (C++20's P1064; 0.257): the slot the call names in the table the object's `$vptr' holds
 %% -- `(*(Base.vt *) b->$vptr).f.0' -- is the function its entry names (cpp_note_vtab/3); it was no value, and every virtual call
 %% failed the fold
@@ -483,7 +483,7 @@ cpp_eval_reduce(dyncast(E, _, _, T), Env, R) :- !, cpp_eval_expr(E, Env, P),
         (   TC == D -> R = '$val'(ptr(Cell, Top))
         ;   catch(once(cpp_base_hops(D, TC, Hops0)), _, fail) -> cpp_eval_trim_base(Hops0, Hops), append(Top, Hops, Path1), R = '$val'(ptr(Cell, Path1))
         ;   R = int(0) ) ).
-cpp_eval_reduce(arrow(P, F), Env, R) :- cpp_eval_addr(arrow(P, F), Env, A), cpp_eval_load(A, V), !, cpp_eval_decay(V, A, R).
+cpp_eval_reduce(arrow(P, F), Env, R) :- cpp_eval_addr(arrow(P, F), Env, A), cpp_eval_mutable_read(arrow(P, F), Env, A, Mu), ( Mu == none -> true ; !, cpp_eval_fault(Mu) ), cpp_eval_load(A, V), !, cpp_eval_decay(V, A, R).
 cpp_eval_reduce(deref(X), Env, R) :- cpp_eval_memptr_addr(X, Env, A), !, cpp_eval_load(A, V), cpp_eval_decay(V, A, R).   % (1.6.196)
 cpp_eval_reduce(deref(P), Env, R) :- \+ cpp_eval_side_effects(P), !, cpp_eval_reduce(P, Env, P1),   % AN OPERAND WITH NO EFFECT REDUCED ONCE (0.165), then its value decides: a pointer's place, a function's value (0.164), else the rest
     (   P1 = '$val'(A), A = ptr(_, _), cpp_eval_load(A, V) -> cpp_eval_decay(V, A, R)
@@ -510,6 +510,8 @@ cpp_eval_reduce(move(E), Env, R) :- !, cpp_eval_reduce(E, Env, R).
 %% ... BUT A reinterpret_cast, AND A CAST THAT DOES WHAT ONE DOES, IS NO CONSTANT ([expr.const]/5.15; 1.6.291): `(void *)1', `(long)&x' and `reinterpret_cast<int *>(4)' were taken
 cpp_eval_reduce(ccast(reinterpret, T, _), _, _) :- cpp_eval_prog_frame, nb_current('$cpp_in_lib', no), \+ T = ref(_, _), \+ T = rref(_, _), !, cpp_eval_fault(rcast).
 cpp_eval_reduce(cast(T, E), Env, _) :- cpp_eval_prog_frame, nb_current('$cpp_in_lib', no), cpp_eval_recast(T, E, Env, K), !, cpp_eval_fault(K).
+%% ... A VALUE OUT OF THE RANGE OF AN ENUMERATION WHOSE UNDERLYING TYPE IS NOT FIXED ([expr.static.cast]/10, [dcl.enum]/8; 1.6.291): `constexpr E e = static_cast<E>(5);' over `enum E { A, B };' was taken. A fold goes past it, as clang's does
+cpp_eval_reduce(C, Env, cast(T, E1)) :- ( C = cast(T, E) -> true ; C = ccast(_, T, E) ), cpp_eval_prog_frame, nb_current('$cpp_in_lib', no), cpp_eval_enum_span(T, N, Lo, Hi), !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_value(E1, V), integer(V), ( V < Lo ; V > Hi ) -> cpp_eval_softly(enum_span(V, Lo, Hi, N)) ; true ).
 cpp_eval_reduce(ccast(_, T, E), Env, R) :- cpp_eval_ref_type(T), !, cpp_eval_reduce(E, Env, R).
 cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_ref_type(T), !, cpp_eval_reduce(E, Env, R).
 cpp_eval_reduce(cast(T, E), Env, R) :- cpp_eval_float_kind(T, K), !, cpp_eval_reduce(E, Env, E1), cpp_eval_fnum_for(K, E1, X0), cpp_eval_round(K, X0, X), R = '$val'(flt(K, X)).   % A CAST TO `float' OR `double' MAKES A FLOATING VALUE (0.258, cpp_eval_fbin/4) -- `u.f = 1.5f' stores one in a union's member, which `u.i = 4' replaces, 0.257's held value
@@ -702,6 +704,17 @@ cpp_eval_ptr_cast(T, E, Env, '$val'(obj([ptr-fn(F), adj-0]))) :- catch(ccl_resol
 %% to member at the run, and `m == nullptr' of it true in a constant
 cpp_eval_ptr_cast(T, E, Env, '$val'(mp(K, T))) :- compound(E), ( E = long(K), integer(K) -> true ; E \= int(_), E \= bool(_) ), catch(ccl_resolve_type(T, memptr(_, _, MT)), _, fail), \+ catch(ccl_resolve_type(MT, fn(_, _, _)), _, fail), ( integer(K) -> true ; cpp_eval_reduce(E, Env, '$val'(mp(K, _))) ), !.
 cpp_eval_ptr_cast(T, E, Env, '$val'(P)) :- cpp_eval_pointer_cast(T), cpp_eval_reduce(E, Env, '$val'(P0)), ( P0 = ptr(_, _) ; P0 = vt(_) ; P0 = fn(_) ), !, cpp_eval_conv_ptr(T, E, Env, P0, P).   % ... and a table's address (0.257); to a base's or a derived class's pointer, converted (0.258)
+%% ... a mutable member of an object that the evaluation did not make has no value in it ([expr.const]/5.9; 1.6.291)
+cpp_eval_mutable_read(E, Env, ptr(cell(Id), _), Mu) :- ( nb_current('$ccl_mut_any', yes), nb_current('$cpp_in_lib', no), atom_concat('$cpp_gcell_of:', Id, K), nb_current(K, _), cpp_eval_mutable_part(E, Env, F, L) -> Mu = mutable_read(F, L) ; Mu = none ).
+cpp_eval_mutable_part(arrow(P, F), Env, N, L) :- !, cpp_eval_mutable_part(member(deref(P), F), Env, N, L).
+cpp_eval_mutable_part(member(P, F), Env, N, L) :- ( atom(F), ( P = deref(P1) -> ( catch(cpp_eval_type_of(P1, Env, PT0), _, fail) -> true ; PT0 = none ), PT0 \== none, catch(ccl_resolve_type(PT0, ptr(_, T0)), _, fail) ; cpp_eval_stype(P, Env, T0) ), catch(ccl_resolve_type(T0, T), _, fail), ( catch(cpp_class_of_type(T, C), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)) -> true ; T = base(_, [struct(C, _)]), catch(ccl_tag(C, Ms), _, fail) ), is_list(Ms), memberchk(mutable(F), Ms) -> N = F, ( member(member(MT, F, _), Ms), cpp_member_line(1, F, MT, L) -> true ; L = 0 ) ; cpp_eval_mutable_part(P, Env, N, L) ).
+%% ... the values that an unscoped enumeration of no fixed type holds: of as many bits as its enumerators ask
+cpp_eval_enum_span(T, N, Lo, Hi) :- T = base(_, _), catch(ccl_resolve_type(T, base(_, [enum(N, Es0)])), _, fail), atom(N), N \== anon, ( is_list(Es0) -> Es = Es0 ; catch(ccl_tag(N, Es), _, fail), is_list(Es) ), \+ memberchk(enum_base(_), Es), cpp_eval_enum_values(Es, -1, Vs),
+    max_list([0|Vs], M), min_list([0|Vs], K), cpp_eval_bits(M, 0, Pb), ( K >= 0 -> Lo = 0, B is max(Pb, 1), Hi is (1 << B) - 1 ; Kn is -K - 1, cpp_eval_bits(Kn, 0, Kb), B is max(Kb, Pb), Lo is -(1 << B), Hi is (1 << B) - 1 ).
+cpp_eval_enum_values([], _, []).
+cpp_eval_enum_values([enumerator(_, X)|Es], P, [V|Vs]) :- ( X == none -> V is P + 1 ; catch(ccl_const_eval(X, V), _, fail), integer(V) ), cpp_eval_enum_values(Es, V, Vs).
+cpp_eval_bits(0, B, B) :- !.
+cpp_eval_bits(X, B0, B) :- X1 is X >> 1, B1 is B0 + 1, cpp_eval_bits(X1, B1, B).
 cpp_eval_recast(T, E, _, recast) :- compound(E), E = int(K), integer(K), K =\= 0, catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.
 cpp_eval_recast(T, E, Env, recast) :- cpp_eval_int_type(T), catch(ccl_resolve_type(T, RT), _, fail), \+ ir_bool_type(RT), cpp_eval_static_ptr(E, Env, _), !.
 cpp_eval_recast(T, E, Env, K) :- catch(ccl_resolve_type(T, ptr(_, X)), _, fail), cpp_eval_scalar_pointee(X, XK), cpp_eval_static_ptr(E, Env, Y), ( catch(ccl_resolve_type(Y, base(_, [void])), _, fail) -> \+ ccl_std_at_least(26), K = from_void ; cpp_eval_scalar_pointee(Y, YK), XK \== YK, K = recast ), !.

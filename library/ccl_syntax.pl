@@ -2270,6 +2270,9 @@ ccl_cpp_ub(E, U) :- ccl_lang(cpp), compound(E), \+ nb_current('$ccl_lib_unit', y
 %% object's initializer the run time's. An arithmetic object's initializer alone, where the reason is sure (ccl_nc_sure/5); one that names an object that is
 %% constexpr itself and that the read does not fold, a floating or a class's, says nothing
 ccl_cpp_ub_vars(L, base(Q, _), Ds) :- ccl_lang(cpp), memberchk(constexpr, Q), !, b_setval('$ccl_cx_strict', yes), ccl_cpp_ub_vars_(L, Ds), b_setval('$ccl_cx_strict', no).
+%% ... `constinit' ASKS THE SAME OF AN INITIALIZER ([dcl.constinit]/2; 1.6.291): `constinit int a = g();' of a function that is not constexpr was made at the run with no word
+ccl_cpp_ub_vars(L, base(Q, _), Ds) :- ccl_lang(cpp), memberchk(constinit, Q), ccl_prog_text, !, b_setval('$ccl_cx_strict', yes),
+    forall(( member(var(N, T, E), Ds), atom(N), compound(E), ccl_cx_value(T, E, X), ccl_nc_why(L, X, F, Ns), ccl_nc_sure(X, F, L, 4, Ns) ), ( ccl_nc_agg_note(Ns, Ns1), ccl_refuse_noted_on(F, L, ['variable does not have a constant initializer'], [n(F, L, ['required by \'constinit\' specifier here'])|Ns1]) )), b_setval('$ccl_cx_strict', no).
 ccl_cpp_ub_vars(_, _, _).
 ccl_cpp_ub_vars_(L, Ds) :- forall(( member(var(N, T, E), Ds), atom(N), compound(E) ), ( Ws = ['constexpr variable \'', N, '\' must be initialized by a constant expression'], ( ccl_cx_value(T, E, X), ccl_cpp_sure(L, X, Ws) -> true ; ccl_cx_leaf(T, E, L, X1) -> ( ccl_cpp_sure(L, X1, Ws) -> true ; ccl_cpp_ub_check(L, X1, Ws) ) ; ccl_cpp_ub_check(L, E, Ws) ) )).
 %% ... a braced list's first item whose evaluation meets an undefined step (1.6.218): `constexpr int a[2] = { 1 / 0, 1 << 40 };' was built, its words two warnings
@@ -8573,7 +8576,7 @@ ccl_late_calls(L, E, F, Ns) :- \+ ccl_use_in_tmpl, once(( ck_sub_term(Y, E), com
 ccl_class_typed(T) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), ( S = typedef(_) ; compound(S), functor(S, K, _), memberchk(K, [struct, class, union]) ), !.
 %% A MUTABLE MEMBER IS MARKED (1.6.24; [dcl.stc]/9): `mutable(N)' after its members, a mark beside them as default_init(N, E)
 %% is, which a const member function may write (cpp_const_assign/2); its type keeps no word, so no type changes
-ccl_mutable_marks(mutable, Ms0, Ms) :- !, findall(mutable(N), member(member(_, N, _), Ms0), Mu), append(Ms0, Mu, Ms).
+ccl_mutable_marks(mutable, Ms0, Ms) :- !, ( ccl_prog_text -> nb_setval('$ccl_mut_any', yes) ; true ), findall(mutable(N), member(member(_, N, _), Ms0), Mu), append(Ms0, Mu, Ms).
 ccl_mutable_marks(_, Ms, Ms).
 ccl_friend_quals(Qs0, [method(L, Qs, R, N, Ps, V, B)], [method(L, Qs1, R, N, Ps, V, B)]) :- !, append(Qs0, Qs, Qs1).
 ccl_friend_quals(_, M, M).
@@ -8607,7 +8610,7 @@ ccl_static_inline_qual(base(Q, S), base([inline|Q], S)) :- memberchk(static, Q),
 ccl_static_inline_qual(ptr(Q, T0), ptr(Q, T)) :- !, ccl_static_inline_qual(T0, T).
 ccl_static_inline_qual(arr(N, T0), arr(N, T)) :- !, ccl_static_inline_qual(T0, T).
 ccl_static_inline_qual(ref(Q, T0), ref(Q, T)) :- ccl_static_inline_qual(T0, T).
-ccl_member_prefix([Q1|Qs]) --> ccl_kw(K), { memberchk(K, [virtual, static, explicit, inline, constexpr, consteval]) }, !,
+ccl_member_prefix([Q1|Qs]) --> ccl_kw(K), { memberchk(K, [virtual, static, explicit, inline, constexpr, consteval, constinit]) }, !,
     ( { K == explicit }, ccl_p('('), ccl_expr(E), ccl_p(')'), { Q1 = explicit(E) } ; { Q1 = K } ), ccl_member_prefix(Qs).   % C++20: explicit(cond) KEPT with its condition, `explicit(E)': a constructor explicit on a condition is not the `explicit' the converting-constructor road refuses -- optional<T &>'s `explicit(!is_convertible_v<_Up, _Tp &>) optional(_Up &&)' is how `r = y' rebinds (the condition itself is not evaluated: implicit where C++ would ask)
 ccl_member_prefix(Qs) --> ccl_gnu_attr, !, ccl_member_prefix(Qs).                           % an attribute among the words
 ccl_member_prefix([]) --> [].
