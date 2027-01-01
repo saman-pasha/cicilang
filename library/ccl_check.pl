@@ -2272,7 +2272,7 @@ ck_array_member(E, F) :- ccl_type_of(member(E, F), MT), ccl_resolve_type(MT, arr
 %% ('$ck_released', ck_path/2's key `*p'), which every path consumes or leaves null, a leak else; at a call the argument
 %% `&v' there consumes v as `free(v)' does -- an owner's and new memory's last use, a borrow's refusal, a freed one's
 %% double free. The pointee's own state at the call is the caller's: a null one is freed with no harm, as free takes it
-ck_releasers(Units) :- ck_own_deallocs(Units),
+ck_releasers(Units) :- ck_own_deallocs(Units), ck_deleters(Units),
     findall(F-I-P, ( ck_unit_item(Units, function(_, _, _, F, Ps, _, B)), atom(F), B \== none, \+ ck_library_fn(F), nth1(I, Ps, param(T, P)), atom(P), P \== anon, ck_ptr_to_ptr(T),
                      ck_sub_term(C, B), nonvar(C), C = call(id(G), [A|_]), nonvar(A), A == deref(id(P)), atom(G), ( G == free ; ck_lib_closer(G) ) ), Rs0),
     findall(F-I-P, ( ck_unit_item(Units, function(_, _, _, F, Ps, _, B)), atom(F), B \== none, \+ ck_library_fn(F), nth1(I, Ps, param(T, P)), atom(P), P \== anon, ck_ptr_to_ptr(T),
@@ -4150,6 +4150,8 @@ ck_merge_state(realloced, freed, freed) :- !.          % realloc's old block (1.
 ck_merge_state(freed, realloced, freed) :- !.
 ck_merge_state(realloced, loose, maybe_freed) :- !.
 ck_merge_state(loose, realloced, maybe_freed) :- !.
+ck_merge_state(freed, borrow(P), dangling(P)) :- !.    % freed on one path, a borrow on the other, a deleter's `if (f) fclose(f);' (1.6.294): nothing leaks, and a later use may read what is freed
+ck_merge_state(borrow(P), freed, dangling(P)) :- !.
 ck_merge_state(freed, null, freed) :- !.               % freed on one path, a null on the other: no memory to follow, neither read (1.6.32)
 ck_merge_state(null, freed, freed) :- !.
 ck_merge_state(loose, null, loose) :- !.
@@ -7192,7 +7194,7 @@ ck_args_([A|As], Callee, I, St0, St) :-
     ck_slot_whole(A, call(Callee, [A|As])),   % a value that owns, handed by value out of a borrowed place (1.6.141)
     ck_dropped_assign(A, St0, call(Callee, [A|As])),
     (   ck_consumes_arg(Callee, I, A)
-    ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_lib_deallocate(F, _) ; ck_own_dealloc(F, _) ; \+ ck_consumes(Callee, I), ck_release_of(A, F) ) -> How = free ; How = move ),   % a library's release that own(fn) names frees as free does; the program's own release takes its own parameter, a move (1.6.138)
+    ->  ( Callee = id(F), ( F == free ; ck_lib_closer(F) ; ck_deleter(F, _, _) ; ck_lib_deallocate(F, _) ; ck_own_dealloc(F, _) ; \+ ck_consumes(Callee, I), ck_release_of(A, F) ) -> How = free ; How = move ),   % a library's release that own(fn) names frees as free does; the program's own release takes its own parameter, a move (1.6.138)
         ( Callee = id(_) -> Form = call(Callee, [A|As]) ; Form = call(pointer, [A|As]) ), ck_release_fits(Callee, A, Form),
         ck_strip_move(A, A1), ck_junk_freed(A1, St0, Form),
         (   ck_plain_null(St0, A1) -> ck_expr(A, St0, St1)   % (1.6.214)
@@ -7209,6 +7211,7 @@ ck_args_([A|As], Callee, I, St0, St) :-
         ;   ck_borrows_from(A, St0, P), ck_state(St0, P, loose), ck_loaded_out(A1, P) -> ck_expr(A, St0, St1)   % an element's own pointer, not the memory that holds it (1.6.214)
         ;   ck_borrows_from(A, St0, P), ck_state(St0, P, loose) -> ( How == free, ck_strip_casts(A1, id(AN)), atom(AN), \+ ck_exact_copy(St0, AN, P) -> ck_fail(borrow_consumed, AN, Form) ; true ),   % a pointer into the memory is not its pointer (1.6.126)
             ck_expr(A, St0, St1a), ( How == free -> ck_free_loose(St1a, P, St1) ; Callee == id(realloc) -> ck_realloc_loose(St1a, P, St1) ; ck_consume_loose(St1a, P, St1) )   % loose memory freed, or taken by an own parameter
+        ;   ck_strip_casts(A1, id(PD)), atom(PD), nb_current('$ck_fn', DF), ck_deleter(DF, _, PD), \+ ck_state(St0, PD, freed) -> ck_expr(A, St0, St1a), ( ck_state(St1a, PD, _) -> ck_set(St1a, PD, freed, St1) ; ck_declare(St1a, PD, freed, St1) )   % a deleter's own parameter (1.6.294)
         ;   ck_kind(A, St0, borrow(P)), \+ ck_library_root(P) -> ( A = id(N) -> true ; P = static(N) -> true ; N = P ), ck_fail(borrow_consumed, N, Form)   % static storage too, freed or given to an own parameter (0.294) ... unless the borrow is of a LIBRARY OBJECT (0.94): a plain pointer a library class's member answers is a borrow of it (0.91, so an array's `end()' is no loose pointer), and what the program then does with it is the library's discipline -- `delete u.release()' is how a unique_ptr hands its object out, and the check refused it as a borrow freed
         ;   ck_expr(A, St0, St1) )
     ;   ck_strip_move(A, A1), ck_struct_path(A1, St0, K), ck_by_value(A1), ck_own_under(St0, K, Fs), Fs \== [], ck_param_by_value(Callee, I)   % a struct with owners handed by value: its fields go to the callee's copy
@@ -7537,6 +7540,7 @@ ck_consumes(id(free), 1) :- !.
 ck_consumes(id(F), 1) :- atom(F), ck_lib_closer(F), !.   % fclose, and the other closers (1.6.83, ck_lib_closer/1)
 ck_consumes(id(realloc), 1) :- !.                                    % the old block goes; the result is the new owner
 ck_consumes(id(F), I) :- ccl_lang(cpp), ck_lib_deallocate(F, J), !, I == J.   % an allocator's block given back (0.238)
+ck_consumes(id(F), I) :- ck_deleter(F, I, _), !.   % the call operator of a smart pointer's deleter (1.6.294)
 ck_consumes(id(F), 2) :- ck_own_dealloc(F, _), !.   % ... and one of the program's own allocator class (1.6.214, ck_own_deallocs/1)
 ck_consumes(id(F), I) :- ccl_declared(F, T), ck_fn_params(T, Ps), ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
 ck_consumes(params(Ps), I) :- ccl_nth(I, Ps, param(PT, _)), ck_own_type(PT).
@@ -7551,6 +7555,21 @@ ck_lib_closer(F) :- memberchk(F, ['_mm_free', catclose, fts_close, fts64_close, 
 %% (ck_consumes_arg/3), and the lowering's store over an element, its drain and its drop call fn where they called free
 %% (ir_release_calls/3); a free or another closer of such an owner is refused, `release_other', and an owner whose
 %% release is not a function of the unit that takes a pointer is refused at its declaration, `release_unknown'
+%% WHAT A SMART POINTER HANDS ITS DELETER IS THE DELETER'S TO FREE (1.6.294; [unique.ptr.single.dtor]/1, [util.smartptr.shared.dest]/1): `struct FC { void operator()(FILE *f) const { if (f) fclose(f); } };' of a
+%% std::unique_ptr<FILE, FC>, a closure and a function that a std::shared_ptr takes were `a borrow consumed: 'f'', where the pointer comes from its owner. '$ck_deleters' has each of the program's functions that is such a
+%% deleter's, with the parameter that its body frees; a call of it by the program gives the memory away as a free does
+ck_deleter(F, I, N) :- nb_current('$ck_deleters', Ds), Ds \== [], atom(F), memberchk(F-I-N, Ds).
+ck_deleters(Units) :- nb_setval('$ck_deleters', []), ccl_lang(cpp), catch(( '$cpp_inst'(_, inst(Sp, _)), memberchk(Sp, [unique_ptr, '__shared_ptr_pointer']) ), _, fail), !,
+    findall(D, ck_deleter_class(D), Ds0), sort(Ds0, Ds), findall(G, ( ck_unit_item(Units, function(_, _, _, _, _, _, B0)), ck_sub_term(call(id(K), [_, _|As]), B0), atom(K), ck_deleter_taker(K), member(A, As), ck_deleter_name(A, G) ), Gs0), sort(Gs0, Gs),
+    findall(F-I-N, ( ck_unit_item(Units, function(_, _, _, F, Ps, _, B)), atom(F), ( memberchk(F, Gs) -> true ; member(D, Ds), atom_concat(D, '.op.call.', Pre), sub_atom(F, 0, _, _, Pre) -> true ), \+ ck_library_fn(F),
+        nth1(I, Ps, P), ( P = param(PT, N) ; P = param(PT, N, _) ), N \== this, ck_is_pointer_type(PT), \+ ck_own_type(PT), ck_frees_name(B, N) ), L0),
+    findall(F1-1-N1, ( member(D1, Ds), atom_concat(D1, '.op.call.', Pre1), member(F0-_-_, L0), sub_atom(F0, 0, _, _, Pre1), atom_concat(D1, '.fn', F1), ck_unit_item(Units, function(_, _, _, F2, [P1|_], _, _)), F2 == F1, arg(2, P1, N1) ), L1), append(L0, L1, L), nb_setval('$ck_deleters', L).
+ck_deleters(_).
+ck_deleter_class(D) :- '$cpp_inst'(_, inst(Sp, [_, base(_, [typedef(D)])|_])), memberchk(Sp, [unique_ptr, '__shared_ptr_pointer']), atom(D), \+ ck_library_class(D).
+ck_deleter_taker(K) :- ( sub_atom(K, 0, _, _, 'unique_ptr.') ; sub_atom(K, 0, _, _, 'shared_ptr.') ), !.
+ck_deleter_name(A0, G) :- nonvar(A0), ck_strip_casts(A0, A), ( A = id(G) ; A = addr(id(G)) ), atom(G), catch(ccl_gdeclared(G, fn(_, _, _)), _, fail).
+ck_frees_name(B, N) :- ck_sub_term(dealloc(_, _, X), B), nonvar(X), ck_strip_casts(X, id(N0)), N0 == N, !.
+ck_frees_name(B, N) :- ck_sub_term(call(id(G), As), B), atom(G), nth1(I, As, A), nonvar(A), ck_strip_casts(A, id(N0)), N0 == N, ( G == free ; I == 1, ck_lib_closer(G) ; ck_lib_deallocate(G, I) ; I == 2, ck_own_dealloc(G, _) ), !.
 ck_consumes_arg(Callee, I, _) :- ck_consumes(Callee, I), !.
 ck_consumes_arg(id(F), 1, A) :- atom(F), ck_release_of(A, F).
 ck_release_of(A, R) :- ck_strip_move(A, A0), catch(ccl_type_of(A0, T), _, fail), T \== unknown, ck_release_type(T, R).
