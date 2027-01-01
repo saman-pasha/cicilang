@@ -257,11 +257,11 @@ cpp_ics_adl(F, As, V) :- cpp_ics_args(As, _), cpp_ics_adl_keys(F, As, Ks0), ( cp
     findall(K-Rs, ( member(K, Ks1), cpp_ics_fn_rows(K, As, Rs) ), KRs), length(Ks1, L), length(KRs, L), findall(k(at(K, Id), Ps, Va, Kd), ( member(K-Rs, KRs), member(k(Id, Ps, Va, Kd), Rs) ), Ks),
     ( Ks == [] -> \+ ( member(K9, Ks1), catch('$cpp_fn'(K9, _, C9, _, _), _, fail), cpp_raw_params(C9) ), V = none(Ks1) ; cpp_ics_best(Ks, As, V0), ( V0 == none -> V = none(Ks1) ; V = V0 ) ), !, cpp_trace(ics_adl(F, Ks1, V)).
 cpp_ics_adl_keys(F, As, Ks) :- ( sub_atom(F, 0, _, _, '$uj') -> cpp_bare_name(F, Fb) ; Fb = F ),
-    findall(K0, ( ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_adl_key(CP, Fb, K0) ; catch('$cpp_using_join'(F, K0), _, fail) ), K0 \== F, cpp_ics_named(K0) ), Ks0), sort(Ks0, Ks), Ks \== [].
+    findall(K0, ( ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), ( CP == [] -> cpp_bare_name(Fb, K0), \+ catch('$cpp_type_ns'(K0, _), _, fail) ; cpp_adl_key(CP, Fb, K0) ) ; catch('$cpp_using_join'(F, K0), _, fail) ), K0 \== F, cpp_ics_named(K0) ), Ks0), sort(Ks0, Ks), Ks \== [].
 cpp_ics_named(K) :- once(( catch('$cpp_fn'(K, _, _, _, _), _, fail) ; catch(cpp_template(K, _, I), _, fail), cpp_fn_item(I, _) )).
 cpp_ics_by_adl(F, As) :- catch('$cpp_type_ns'(F, FP), _, fail), member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP == FP, !.
 %% ... a name whose functions are another namespace's than those around the place, which no using names ([basic.lookup.unqual]/4): the flattened names give the first namespace of a name the bare one
-cpp_ics_unseen(F) :- nb_getval('$cpp_making', []), \+ nb_current('$cpp_ci', [_|_]), catch('$cpp_type_ns'(F, FP), _, fail), ( nb_current('$cpp_ns_at', At), cpp_ns_named_path(At, Cur) -> true ; Cur = [] ), \+ append(FP, _, Cur),
+cpp_ics_unseen(F) :- \+ sub_atom(F, _, _, _, '.'), nb_getval('$cpp_making', []), \+ nb_current('$cpp_ci', [_|_]), catch('$cpp_type_ns'(F, FP), _, fail), ( nb_current('$cpp_ns_at', At), cpp_ns_named_path(At, Cur) -> true ; Cur = [] ), \+ append(FP, _, Cur),
     \+ ( nb_current('$ccl_nsh_used', Us), member(U, Us), ( U = ns(X), memberchk(X, FP) ; U = name(F) ) ), !.
 cpp_ics_adl_go(best(at(K, Id)), _, As, E) :- !, cpp_ics_go(best(Id), K, As, E).
 cpp_ics_adl_go(none(Ks), F, As, _) :- !, ( member(K, Ks), catch('$cpp_tmpl'(K, _, _), _, fail) -> Ns = [] ; findall(cand(fn(K1, L), 'candidate function', Ps, V, fn), ( member(K1, Ks), cpp_fn_cand(K1, L, Ps, V), \+ cpp_friend_elsewhere(K1, L, Ps, As) ), Cs), ( catch(cpp_cand_notes(call, none, Cs, As, Ns), _, fail) -> true ; Ns = [] ) ),
