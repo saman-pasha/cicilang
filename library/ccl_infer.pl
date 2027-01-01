@@ -173,6 +173,8 @@ ccl_const_eval(index(Lit, I), V) :- ccl_lit_units(Lit, Us), !, ccl_const_eval(I,
     ( N =:= Len -> V0 = 0 ; nth0(N, Us, V0) ), ccl_type_of(index(Lit, int(0)), ET), ccl_w_cast(ET, V0, V).
 %% ... AND SO IS AN ELEMENT OF A CONST ARRAY OF THE FILE'S, `const int a[2] = {1, 2}; int b = a[1];', which clang's evaluator reads (1.6.286; C23 6.6/7 of a constexpr one, C17 6.6/10): by position,
 %% by designator, through elided braces, of an array of arrays or of records, of a string's array, and 0 past the last item that the list gives
+%% ... A COMPOUND LITERAL, WHOSE INITIALIZER CLANG'S EVALUATOR READS (1.6.300): `enum { A = (int){1} };', `int x = *&(int){1};', `(struct P){1, 2}.a', an array's element where the array is const; not a volatile one
+ccl_const_eval(compound_lit(T, I), V) :- ccl_lang(c), ccl_const_read(compound_lit(T, I), ET, X), !, ccl_item_int(ET, X, V).
 ccl_const_eval(index(O, I), V) :- ccl_lang(c), ccl_const_item(index(O, I), ET, X), !, ccl_item_int(ET, X, V).
 ccl_const_eval(deref(E), V) :- ccl_lang(c), ccl_const_place(deref(E), L), !, ccl_const_eval(L, V).   % `*&a[0]', `*(a + 1)'
 ccl_const_eval(arrow(E, F), V) :- ccl_lang(c), ccl_const_place(arrow(E, F), L), !, ccl_const_eval(L, V).
@@ -383,23 +385,28 @@ ccl_trailing_bits(V, T0, T) :- ( V /\ 1 =:= 1 -> T = T0 ; T1 is T0 + 1, V1 is V 
 %% the aggregate a named constant of structure type holds, its own or a member's that is one in turn: its type and its items
 ccl_const_agg(id(N), T, Items) :- !, nb_getval('$ccl_scope', Ls), ( ccl_frame_with(Ls, N, Fr) -> ccl_fr_in(Fr, '$cv'(N), A) ; ccl_consts_get(N, A) ), A = agg(T, Items).
 ccl_const_agg(member(O, F), MT, Items) :- atom(F), ccl_agg_member(O, F, MT, X), ( X = init(Is) -> Items = Is ; X == none -> Items = [] ; ccl_string_item(X) -> Items = lit(X) ).
+ccl_const_agg(compound_lit(T, I), T, Items) :- ccl_lang(c), ccl_const_clit(T), ( I = init([item([], S)]), ccl_string_item(S) -> Items = lit(S) ; I = init(Items) ).
 ccl_const_agg(index(O, I), ET, Items) :- ccl_lang(c), ccl_const_item(index(O, I), ET, X), ( X = init(Is) -> Items = Is ; X == none -> Items = [] ; ccl_string_item(X) -> Items = lit(X) ).
 ccl_const_agg(E, T, Items) :- ccl_lang(c), ( E = deref(_) ; E = arrow(_, _) ; E = paren(_) ), ccl_const_place(E, L), ccl_const_agg(L, T, Items).
 %% the item that initializes an element of a const array (1.6.286): its type, and the item, none past the list, or unit(U) of a string's
 ccl_const_item(index(O0, I), ET, X) :- ccl_const_named(O0), ccl_const_eval(I, K0), integer(K0), ccl_const_row(O0, O, K1), K is K0 + K1, K >= 0, ccl_const_agg(O, T, Items), ccl_resolve_type(T, arr(B, ET)),
     (   Items = lit(S) -> ccl_lit_units(S, Us), ( B == none -> length(Us, L), K =< L ; ccl_const_eval(B, N), K < N ), ( nth0(K, Us, U) -> X = unit(U) ; X = none )
     ;   ccl_arr_elide(Items, ET, Is1), ccl_init_norm(arr(B, ET), Is1, Is2), ( nth0(K, Is2, item([], X0)) -> ( X0 == init([]) -> X = none ; X = X0 ) ; B \== none, ccl_const_eval(B, N), integer(N), K < N, X = none ) ).
+%% ... a compound literal that the evaluator reads: not a volatile one, nor an array's that is not const
+ccl_const_clit(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = base(Q, _) ; R = ptr(Q, _) ; R = arr(_, E), ccl_const_clit(E), catch(ccl_resolve_type(E, RE), _, fail), arg(1, RE, Q), is_list(Q), memberchk(const, Q) ), !, is_list(Q), \+ memberchk(volatile, Q).
 %% ... a place of a const object, its type and its item, whatever the type is: an element, a member, and what a pointer to one names
+ccl_const_read(compound_lit(T, init([item([], X)])), T, X) :- ccl_lang(c), ccl_const_clit(T), X \= init(_), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) -> true ; ccl_is_arith(R) ), !.
 ccl_const_read(E, ET, X) :- ccl_lang(c), compound(E), ( E = id(N) -> atom(N), ccl_const_agg(E, ET, ptr(X)) ; E = index(_, _) -> ccl_const_item(E, ET, X) ; E = member(O, F) -> atom(F), ccl_const_named(O), ccl_agg_member(O, F, ET, X0), ( X0 == init([]) -> X = none ; X = X0 ) ; ( E = deref(_) ; E = arrow(_, _) ; E = paren(_) ), ccl_const_place(E, L), L \== E, ccl_const_read(L, ET, X) ), !.
 %% ... an element's address and an array moved by a constant, `(&a[0])[1]', `(a + 1)[0]', are the array and a place in it
 ccl_const_row(paren(A), O, K) :- !, ccl_const_row(A, O, K).
 ccl_const_row(addr(index(A, I)), O, K) :- !, ccl_const_eval(I, K0), integer(K0), ccl_const_row(A, O, K1), K is K0 + K1.
 ccl_const_row(bin('+', A, I), O, K) :- !, ccl_const_eval(I, K0), integer(K0), ccl_const_row(A, O, K1), K is K0 + K1.
 ccl_const_row(O, O, 0).
-ccl_const_named(E) :- compound(E), ( E = id(N), atom(N) -> true ; ( E = member(O, _) ; E = index(O, _) ; E = arrow(O, _) ; E = paren(O) ; E = deref(O) ; E = addr(O) ; E = bin(_, O, _) ), ccl_const_named(O) ).
+ccl_const_named(E) :- compound(E), ( E = id(N), atom(N) -> true ; E = compound_lit(T, _) -> ccl_lang(c), ccl_const_clit(T) ; ( E = member(O, _) ; E = index(O, _) ; E = arrow(O, _) ; E = paren(O) ; E = deref(O) ; E = addr(O) ; E = bin(_, O, _) ), ccl_const_named(O) ).
 ccl_const_place(paren(E), L) :- !, ( compound(E), ccl_const_place(E, L0) -> L = L0 ; L = E ).
 ccl_const_place(deref(paren(E)), L) :- !, ccl_const_place(deref(E), L).
 ccl_const_place(deref(addr(L)), L) :- !.
+ccl_const_place(deref(cast(PT, A)), L) :- ccl_lang(c), ccl_const_place(deref(A), L), L = compound_lit(T, _), catch(( ccl_resolve_type(PT, ptr(_, P)), ccl_type_canon(P, K), ccl_type_canon(T, K) ), _, fail), !.   % (1.6.300)
 ccl_const_place(deref(bin('+', A, K)), index(A, K)) :- ccl_const_named(A), !, ccl_const_agg(A, T, _), ccl_resolve_type(T, arr(_, _)).
 ccl_const_place(deref(A), index(A, int(0))) :- ccl_const_named(A), ccl_const_agg(A, T, _), ccl_resolve_type(T, arr(_, _)).
 ccl_const_place(arrow(E, F), member(L, F)) :- ccl_const_place(deref(E), L).

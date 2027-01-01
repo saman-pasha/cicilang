@@ -1320,7 +1320,7 @@ wx_ap_two([P|Ps], [Q|Qs], L, L0) :- !, ( wx_ap_arr(P, B, E, N), wx_ap_arr(Q, B0,
 wx_ap_two(_, _, _, _).
 wx_ap_arr(P, B, E, N) :- arg(1, P, T0), arg(2, P, N0), ( atom(N0), N0 \== anon -> N = N0 ; N = '' ), ( T0 = arr(_, _) -> T = T0 ; ccl_resolve_type(T0, T) ), T = arr(B, E).
 wx_ap_equal(B, B0) :- ( wx_ap_open(B), wx_ap_open(B0) -> true ; wx_ap_open(B) -> fail ; wx_ap_open(B0) -> fail ; wx_const_val(B, V) -> ( wx_const_val(B0, V0) -> V =:= V0 ; fail ) ; \+ wx_const_val(B0, _) ).
-wx_ap_open(B) :- ( B == none ; B == star ), !.
+wx_ap_open(B) :- ( B == none ; B == '$star' ), !.
 %% ... the parameter's line, and its type as it is written, `int[static 5]'
 wx_ap_at(P, N, L, L1, T) :- ( N == '' -> L1 = L ; wx_line(L, N, L1) ), arg(1, P, T0), ( T0 = arr(_, _) -> T2 = T0 ; ccl_resolve_type(T0, T2) ), ir_type_text(T2, T1), ( N \== '', wx_src(F), catch(dr_file_tokens(F, Ts), _, fail), append(_, [tok(id, N, L1), tok(p, '[', _), tok(_, X, _), tok(_, Y, _)|_], Ts), ( X == static -> In = 'static ' ; X == '*', Y == ']', In = '*' ), sub_atom(T1, K, 1, _, '['), !, K1 is K + 1, sub_atom(T1, 0, K1, _, A), sub_atom(T1, K1, _, 0, Z) -> atomic_list_concat([A, In, Z], T) ; T = T1 ).
 %% ---- A `;' THAT ENDS NOTHING (1.6.214; -Wextra-semi, clang's ConsumeExtraSemi), off the file's tokens, since the read keeps none: in a class or a C struct, after

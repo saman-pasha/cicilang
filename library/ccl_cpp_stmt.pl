@@ -2213,18 +2213,15 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :- nonvar(I), atom(N
     catch(ccl_resolve_type(T0, RT), _, fail), ( RT = rref(_, _) ; RT = ref(_, _) ), !,
     cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I1)|Vs], Pieces).
 cpp_decl_pieces(Ctx, L, Sto, _, [var(N, T0, I)|_], _) :- Sto \== extern, atom(N), nb_getval('$cpp_in_lib', no), I \= ctor(_), I \= init(_), I \== none,
-    catch(( cpp_type(T0, T1), ( T1 = ref(_, RT) ; T1 = rref(_, RT) ), cpp_class_of_type(RT, C), cpp_unevaluated(cpp_expr(Ctx, I, A)), cpp_copy_init_misfit(C, A),
-            cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(RT, RS) ), _, fail), !,
-    cpp_refuse(L, cpp_no_conversion(initializing, AS, RS)).
+    catch(( cpp_type(T0, T1), ( T1 = ref(_, RT), cpp_type_const(RT) ; T1 = rref(_, RT) ), cpp_class_of_type(RT, C), cpp_unevaluated(cpp_expr(Ctx, I, A)), cpp_copy_init_misfit(C, A),   % (a non-const lvalue reference has words of its own, 1.6.300)
+           
+            cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(RT, RS), ( catch(cpp_ctor_notes(copy, C, [A], Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, AS, RS), Ns, W) ), _, fail), !,
+    cpp_refuse(L, W).
 %% ... AND ONE OF ANOTHER CLASS THAT NOTHING CONVERTS (1.6.152; [dcl.init.ref]/5.4.1): `S &&r = t;' and `const S &c = t;' over a class T
 %% that is no S, derives from none, has no conversion to S and that no constructor of S takes, are clang++'s `no viable conversion from
 %% 'T' to 'S'' and `... to 'const S''; they built, the reference bound to t's bytes. A non-const lvalue reference has words of its own
 cpp_decl_pieces(Ctx, L, Sto, _, [var(N, T0, I)|_], _) :- Sto \== extern, atom(N), nb_getval('$cpp_in_lib', no), I \= ctor(_), I \= init(_), I \== none,
-    catch(( cpp_type(T0, T1), ( T1 = rref(_, RT) ; T1 = ref(_, RT), cpp_type_const(RT) ), cpp_rec_tag(RT, C), cpp_unevaluated(cpp_expr(Ctx, I, A)),
-            cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_rec_tag(AT, D), D \== C, \+ cpp_derives(D, C), \+ cpp_ctor_takes_class(C, D),
-            \+ catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), \+ cpp_class_converts_any(D), \+ cpp_class_ctor_any(C),
-            ir_type_aka(AT, AS), ir_type_aka(RT, RS) ), _, fail), !,
-    cpp_refuse(L, cpp_no_conversion(initializing, AS, RS)).
+    catch(( cpp_type(T0, T1), ( T1 = rref(_, _) ; T1 = ref(_, _) ), cpp_unevaluated(cpp_expr(Ctx, I, A)), cpp_class_ref_unmet(T1, A, W) ), _, fail), !, cpp_refuse(L, W).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :-
     Sto \== static, Sto \== extern, atom(N), cpp_type(T0, T1), cpp_size_by_init(T1, I0, T2), ccl_resolve_type(T2, arr(_, ET)),
     cpp_elem_class(ET, EC), cpp_elem_made(EC), !,                        % AN ARRAY OF ARRAYS OF OBJECTS TOO (0.117): each outer element is an array the member road builds (cpp_member_from, cpp_value_init) and the destruction walks (cpp_member_dtor)
@@ -2566,7 +2563,9 @@ cpp_return_ref_check(Ret, E) :-
     ->  (   catch(ccl_resolve_type(Ret, ref(_, X0)), _, fail), \+ cpp_type_const(X0), catch(ir_type_aka(X0, RS), _, fail), catch(( ccl_unref(T, T1), ir_type_aka(T1, AS) ), _, fail)
         ->  cpp_refuse_prog(ref_temp_bind('non-const', RS, AS))
         ;   true )
-    ;   catch(cpp_ref_init_check(Ret, E), error(not_lowered(cpp_no_conversion(initializing, CA, CB)), CW), throw(error(not_lowered(cpp_no_conversion(returning, CA, CB)), CW))) ).
+    ;   catch(cpp_ref_init_check(Ret, E), error(not_lowered(W0), CW), ( cpp_returning(W0, W1) -> throw(error(not_lowered(W1), CW)) ; throw(error(not_lowered(W0), CW)) )) ).
+cpp_returning(cpp_no_conversion(initializing, A, B), cpp_no_conversion(returning, A, B)).
+cpp_returning(with_notes(cpp_no_conversion(initializing, A, B), Ns), with_notes(cpp_no_conversion(returning, A, B), Ns)).
 %% an object of automatic storage, or an rvalue reference, named: its declared type is the frame's, since an expression's type
 %% shows no reference
 cpp_return_movable(paren(E), T) :- !, cpp_return_movable(E, T).
@@ -2607,6 +2606,7 @@ cpp_ref_place(Ctx, deref(bin(Op, X, I)), deref(bin(Op, E, I))) :- cpp_ref_place(
 cpp_ref_object(Ctx, P, N, id(G)) :- cpp_ns_object(P, N, K), ( Ctx \== none, catch(cpp_data_member(Ctx, K, _), _, fail) -> ccl_gdeclared(K, T), \+ cpp_glob_through(T), cpp_glob_alias(K, T, G) ; G = K ).
 cpp_ref_init_check(T, I) :- nb_getval('$cpp_in_lib', no), compound(I), ( I = ctor([I1]) -> true ; I \= ctor(_), I \= init(_), I1 = I ), \+ cpp_generated_init(I), cpp_cref_unmet(T, I1), !, cpp_cref_words(T, I1, W), cpp_refuse_prog(W).   % `const int &r = p;' (1.6.214)
 cpp_ref_init_check(T, I) :- nb_getval('$cpp_in_lib', no), compound(I), ( I = ctor([I1]) -> true ; I1 = I ), compound(I1), functor(I1, F, _), memberchk(F, [id, member, arrow, deref, index]), \+ cpp_generated_init(I), cpp_cref_volatile(T, I1, W), !, cpp_refuse_prog(W).
+cpp_ref_init_check(T, I) :- nb_getval('$cpp_in_lib', no), compound(I), I \= ctor(_), I \= init(_), \+ cpp_generated_init(I), catch(( cpp_type(T, T1), ( T1 = rref(_, _) ; T1 = ref(_, _) ), cpp_ref_init_form(I, I1), cpp_class_ref_unmet(T1, I1, W) ), _, fail), !, cpp_refuse_prog(W).
 cpp_ref_init_check(T, I) :-
     (   nb_getval('$cpp_in_lib', no), I \== none, cpp_ref_init_asked(T), \+ cpp_generated_init(I)
     ->  ccl_global('$cpp_temps', Ts, none),   % the typing of the initializer makes no temporary of the declaration's (cpp_deduce_type/2 has the same care)
@@ -2614,6 +2614,12 @@ cpp_ref_init_check(T, I) :-
         (   ( catch(cpp_ref_init_words(T, I1, W), _, fail) -> true ; catch(cpp_ref_init_called(T, I1, W), _, fail) ) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), cpp_refuse_prog(W)
         ;   ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ) )
     ;   true ).
+%% ... A CLASS'S REFERENCE, A CONST ONE OR AN RVALUE'S, OVER ANOTHER CLASS'S VALUE THAT NOTHING CONVERTS ([dcl.init.ref]/5.4.1), as a call's argument is judged, with the constructors' notes (1.6.300): `const C &k = d;' of a
+%% class D with a base and `const B &g() { return a; }' over an A were built with no word, the reference bound to the other class's bytes
+cpp_class_ref_unmet(T, A, W) :- ( T = rref(_, RT) ; T = ref(_, RT), cpp_type_const(RT) ), cpp_rec_tag(RT, C), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_rec_tag(AT, D), D \== C, \+ cpp_derives(D, C),
+    (   catch(cpp_ics_misfit([A], [param(T, none)], B), _, fail) -> B == yes
+    ;   \+ cpp_ctor_takes_class(C, D), \+ catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), \+ cpp_class_converts_any(D), \+ cpp_class_ctor_any(C) ),
+    ir_type_aka(AT, AS), ir_type_aka(RT, RS), ( catch(cpp_ctor_notes(copy, C, [A], Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, AS, RS), Ns, W).
 %% ... A CONST LVALUE REFERENCE TO A VOLATILE OBJECT OF ITS TYPE ([dcl.init.ref]/5.1.1, /5.4.1; 1.6.219): `const int &r = v;' over `volatile int v' is clang++'s `binding
 %% reference of type 'const int' to value of type 'volatile int' drops 'volatile' qualifier'; it was bound to the object with no word
 cpp_cref_volatile(T, I, W) :- catch(( ccl_resolve_type(T, ref(_, X0)), cpp_type_const(X0), cpp_cv_quals(X0, Q1), \+ memberchk(volatile, Q1), ccl_type_of(I, AT0), AT0 \== unknown, ccl_unref(AT0, AT1), cpp_cref_through(I, AT1, AT), cpp_cv_quals(AT, Q2), memberchk(volatile, Q2),

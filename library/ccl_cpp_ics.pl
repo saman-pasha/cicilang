@@ -514,7 +514,8 @@ cpp_ics_lib_enum(E) :- atom(E), ( cpp_lib_declares(E) -> true ; sub_atom(E, B, 1
 cpp_ics_op_own(b(_, class(_))).
 cpp_ics_op_own(b(_, K)) :- ( K = enum(_) ; K = scoped(_) ).
 %% ... the members, of the class itself or of the one base that declares the operator
-cpp_ics_op_members(Op, A, v(T, _, _, _, _), Args, Vbs, Rs) :- ( T = b(_, class(C)) -> findall(D0, cpp_ics_op_home(C, operator(Op), D0), Ds0), sort(Ds0, Ds), ( Ds == [] -> Rs = [] ; Ds = [D], cpp_obj_state(A, cpp_ics_member_rows(D, C, operator(Op), Args, Vbs, _, Rs0)), findall(w(mem(C, D, Id), Ss, Kd), member(w(Id, Ss, Kd), Rs0), Rs) ) ; Rs = [] ).
+cpp_ics_op_members(Op, A, v(T, _, _, _, _), Args, Vbs, Rs) :- ( T = b(_, class(C)), \+ cpp_bef_class(C) ->   % (a class that a later line completes has no members there, [over.match.oper]/3.2; 1.6.300)
+    findall(D0, cpp_ics_op_home(C, operator(Op), D0), Ds0), sort(Ds0, Ds), ( Ds == [] -> Rs = [] ; Ds = [D], cpp_obj_state(A, cpp_ics_member_rows(D, C, operator(Op), Args, Vbs, _, Rs0)), findall(w(mem(C, D, Id), Ss, Kd), member(w(Id, Ss, Kd), Rs0), Rs) ) ; Rs = [] ).
 cpp_ics_op_home(C, M, D) :- ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, M0, _, _, _), Ms), M0 == M -> D = C ; catch('$cpp_mt'(C, M1, _, _), _, fail), M1 == M -> D = C ; catch('$cpp_mem_del'(C, M2, _, _, _), _, fail), M2 == M -> D = C ; catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_ics_op_home(B, M, D) ).
 %% ... the free ones of the program, a library's found by no operand here
 cpp_ics_op_free(Op, _, _, none, []) :- memberchk(Op, ['()', '[]']), !.

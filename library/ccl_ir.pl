@@ -191,7 +191,7 @@ ir_block_tags(Units0, Units) :-
     ( ccl_lang(c), nb_current('$ccl_blk_bare', Bs), Bs \== [] -> findall(N, ( member(N, Bs), ( memberchk(N-_, Ds) -> true ; ccl_tab_member('$ccl_tags', N, Ms3), is_list(Ms3) -> true ) ), Bs1), append(Bs1, Dups00, Dups0) ; Dups0 = Dups00 ),
     (   Dups0 == []
     ->  Units = Units0
-    ;   sort(Dups0, Dups), nb_setval('$ir_btag_n', 0), findall(N-Ms, ( member(N, Dups), ir_btag_at_file(Units0, N, Ms) ), FNs), nb_setval('$ir_btag_file', FNs), ir_btag_units(Units0, Dups, Units), ccl_scope_init, ir_note_units(Units) ).
+    ;   sort(Dups0, Dups), nb_setval('$ir_btag_n', 0), findall(N-Ms, ( member(N, Dups), ir_btag_at_file(Units0, N, Ms) ), FNs), nb_setval('$ir_btag_file', FNs), ir_btag_units(Units0, Dups, Units), ccl_scope_init, ir_note_units(Units), ir_rc_ut_again(Units) ).
 %% ... AND ONE WHOSE NAME IS USED OUT OF ITS BLOCK (1.6.218; C17 6.2.1/4): `{ struct s { int a; } x; } struct s y;' and `sizeof(struct s)' in another function took
 %% the block's definition, invalid programs built; the name is another type there, which nothing completes. A block that defines the tag holds it whole,
 %% a mention before the definition too (6.7.2.3/4)
@@ -13653,6 +13653,7 @@ ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_ty
 ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_type(T, RT), _, fail), ( RT = ref(_, OT) ; RT = rref(_, OT) ),
     V \= init(_), catch(ccl_resolve_type(OT, OR), _, fail), OR = base(_, _), V \= addr(_), \+ ir_named_type(OR), !, ir_ref_temp_global(OT, V, C).
 ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), V = init([item([], E)|Xs]), ir_char_list(T, E, Xs), !, ir_gconst(E, T, C).   % a literal in braces is the literal (0.302): its bytes went to the array's first element as an address
+ir_gconst_t(V, T, LL0, LL, C) :- nonvar(V), V = deref(_), ccl_lang(c), ccl_const_place(V, L), L = compound_lit(CT, init(_)), ccl_const_clit(CT), !, ir_gconst_t(L, T, LL0, LL, C).   % `struct P p = *&(struct P){1, 2};' (1.6.300)
 ir_gconst_t(V0, T, LL0, LL, C) :- ( nonvar(V0), V0 = compound_lit(_, V) -> true ; V = V0 ), nonvar(V), V = init(Items0), ccl_resolve_type(T, T1), ir_gconst_aggregate(T1), !,
     ( ccl_lang(c) -> ir_io_ranges(global, Items0, ItemsR), ir_io_deep(T1, ItemsR, Items1) ; Items1 = Items0 ), ir_gconst_agg(T1, Items1, LL0, LL, C).   % a positional item after a deep designator in its place (1.6.115, ir_io_deep/3)
 %% A FLEXIBLE ARRAY MEMBER'S INITIALIZER (1.6.25; GNU's extension, which clang takes): its items, or a literal's bytes and

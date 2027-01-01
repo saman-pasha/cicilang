@@ -763,8 +763,10 @@ cpp_drop_as(_, As, As).
 %% one element of a pack: `T &...' and `const T &...' given an ARRAY take the array, the pattern's own qualifiers off its
 %% element (0.167): libc++'s `make_format_args(_Args &... __args)' over a string literal's `const char (&)[2]' deduced the
 %% pointer it decays to, and `std::format("{} {}", "a", "b")' formatted a reference to a pointer that was never made
+cpp_pack_elem(ref(_, base(Q, [typedef(P)])), AT, P, E) :- cpp_ref_volatile(Q, AT, E), !.
 cpp_pack_elem(ref(_, base(Q, [typedef(P)])), AT, P, arr(K, E)) :- ccl_resolve_type(AT, arr(K, E0)), !,
     cpp_strip_quals(E0, EQ, E1), subtract(EQ, Q, EQ1), cpp_with_quals(EQ1, E1, E).
+cpp_pack_elem(ref(_, base(Q, [typedef(P)])), AT, P, AT) :- \+ memberchk(const, Q), cpp_top_const(AT), !.   % ... and a const lvalue its const, as cpp_deduce_one/5 has it (1.6.300): `v(i, c)' over `template <class... Ts> int v(Ts &...)' made Ts int for a const int, which the call refused since 1.6.295
 cpp_pack_elem(rref(_, base(Q, [typedef(P)])), AT, P, arr(K, E)) :- ccl_resolve_type(AT, arr(K, E0)), !, cpp_strip_quals(E0, EQ, E1), subtract(EQ, Q, EQ1), cpp_with_quals(EQ1, E1, E).   % ... and an rvalue reference's, of an xvalue (1.6.300)
 cpp_pack_elem(rref(_, base(_, [typedef(P)])), AT, P, AT) :- catch(ccl_resolve_type(AT, fn(_, _, _)), _, fail), !.
 cpp_pack_elem(rref(_, base(_, [typedef(P)])), AT, P, AT) :- nb_getval('$cpp_in_lib', no), AT = base(_, _), cpp_top_const(AT), !.   % a const xvalue's (1.6.246)
@@ -804,6 +806,7 @@ cpp_deduce_one(rref(_, base(Q, [typedef(P)])), A, TPs, B0, [P-AT|B0]) :- memberc
 %% the stack ran out. Every `_Args &&...' pack the containers forward through takes the same rule (cpp_deduce_args).
 cpp_deduce_one(ref(_, base(_, [typedef(P)])), A, TPs, B0, [P-AT1|B0]) :-                        % `T &' AND `const T &' GIVEN A FUNCTION DEDUCE THE FUNCTION TYPE ([temp.deduct.call]/2: no function-to-pointer conversion for a reference P; 0.126): libc++ 21's `std::thread' hands `std::addressof(__thread_proxy<_Gp>)' to `__libcpp_thread_create', and `_Tp := pointer to function' made it a pointer to a pointer -- the call stayed raw, its definition never emitted (addressfn.cpp)
     memberchk(tparam(type, P, _), TPs), \+ memberchk(P-_, B0), cpp_deduce_type(A, AT), ccl_unref(AT, AT1), ccl_resolve_type(AT1, fn(_, _, _)), !.
+cpp_deduce_one(ref(_, base(Q, [typedef(P)])), A, TPs, B0, [P-AT1|B0]) :- memberchk(tparam(type, P, _), TPs), \+ memberchk(P-_, B0), cpp_deduce_type(A, AT), ccl_unref(AT, AT2), cpp_ref_volatile(Q, AT2, AT1), !.
 cpp_deduce_one(ref(_, base(Q, [typedef(P)])), A, TPs, B0, [P-AT1|B0]) :-                       % `T &' GIVEN A CONST LVALUE DEDUCES T WITH ITS CONST ([temp.deduct.call]/2: the top-level qualifiers decay only for a by-value P; 0.99): `std::addressof(_Tp &)' over a `const int &' is `addressof<const int>', where `_Tp := int' made a `T &' that no const lvalue binds
     memberchk(tparam(type, P, _), TPs), \+ memberchk(P-_, B0), \+ memberchk(const, Q), cpp_deduce_type(A, AT), ccl_unref(AT, AT2), ( catch(ccl_resolve_type(AT2, arr(K, E)), _, fail) -> AT1 = arr(K, E) ; cpp_top_const(AT2), AT1 = AT2 ), !.   % ... and AN ARRAY (by a typedef's name too, 1.6.214) STAYS AN ARRAY (0.112, [temp.deduct.call]/2: no array-to-pointer conversion for a reference P): ranges::begin's `_Tp &' over libc++'s `__entries[1496]' deduced a pointer, `is_array_v<_Tp>' was false and ranges::upper_bound had no candidate
 %% `const T &' GIVEN AN ARRAY DEDUCES T AS THE ARRAY, the reference's own qualifiers off its element ([temp.deduct.call]/2, /3: only a
@@ -815,6 +818,8 @@ cpp_deduce_one(ref(_, base(Q, [typedef(P)])), A, TPs, B0, B) :-
     (   memberchk(P-Bound, B0) -> \+ ( K = int(_), ccl_resolve_type(Bound, arr(int(K1), _)), K \== int(K1) ), cpp_deduced_agree(P, Bound, arr(K, E), B0), B = B0
     ;   B = [P-arr(K, E)|B0] ).
 cpp_deduce_one(PT, A, TPs, B0, B) :- ( cpp_deduce_type(A, AT0) -> cpp_ptr_decay(PT, AT0, AT), cpp_match(PT, AT, TPs, B0, B) ; B = B0 ).
+%% ... a volatile lvalue's volatile, and its const, but for the qualifiers that the parameter writes ([temp.deduct.call]/3, /4; 1.6.300): `f(o)' of a `volatile int o' over `f(T &)' was `no matching function' in every version
+cpp_ref_volatile(Q, T, T1) :- cpp_strip_quals(T, Q1, X), is_list(Q1), memberchk(volatile, Q1), subtract(Q1, Q, Q2), cpp_with_quals(Q2, X, T1).
 %% A FUNCTION OR AN ARRAY GIVEN TO A PARAMETER OF POINTER TYPE IS THE POINTER IT DECAYS TO ([temp.deduct.call]/2: P is no reference;
 %% 0.201): `template <class R, class... A> int arity(R (*)(A...))' called with a function's name, and libc++'s guide `function(_Rp
 %% (*)(_Ap...)) -> function<_Rp(_Ap...)>' of `std::function f{twice};', deduced nothing from the function type, `cannot_deduce(R)'

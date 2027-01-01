@@ -2443,6 +2443,8 @@ ccl_nonice(comma(_, _)) :- !.
 ccl_nonice(cond(C, A, B)) :- !, ( ccl_nonice(C) -> true ; ccl_nonice_uneval(A) -> true ; ccl_nonice_uneval(B) -> true ; catch(ccl_const_eval(C, V), _, fail), ( V \== 0 -> ccl_nonice(A) ; ccl_nonice(B) ) ).
 ccl_nonice(bin(Op, A, B)) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ( ccl_nonice(A) -> true ; ccl_nonice_uneval(B) -> true ; catch(ccl_const_eval(A, X), _, fail), ( X \== 0 -> X1 = 1 ; X1 = 0 ), X1 \== Z, ccl_nonice(B) ).
 ccl_nonice(addr(_)) :- !.
+ccl_nonice(deref(_)) :- !.
+ccl_nonice(compound_lit(_, _)) :- !.   % (both fold where clang's evaluator reads them, 1.6.300)
 ccl_nonice(index(_, _)) :- !.   % an element, a constexpr array's too, folds and is none to clang (1.6.286)
 ccl_nonice(X) :- compound(X), X =.. [_|As], member(A, As), compound(A), ccl_nonice(A), !.
 %% C23'S constexpr OBJECT IS A CONSTANT (1.6.196; C23 6.6/8): a block's by its frame's value ('$cv'(N)), the file's by its table; `int a[n];' over one had
