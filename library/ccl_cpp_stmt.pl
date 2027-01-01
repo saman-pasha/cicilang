@@ -449,7 +449,7 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
     catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_has_ctors(B), cpp_agg_member_constructs(C), !,   % ... of an aggregate over a base that constructs: a declaration's own road (1.6.214), its default member initializers run
     cpp_type(Ret, T), ccl_gensym('$tmp', Tmp), cpp_stmt(Ctx, block([declaration(L, none, T, [var(Tmp, T, init(Items))]), expr(L, id(Tmp))]), block(Ss)), cpp_temp_elide(stmt_expr(block(Ss)), E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, !,
-    findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_enum_raw_call(V0r, cpp_return_int_ptr(V1)), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)), cpp_braced_warn(ret, V0r) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
+    findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_enum_raw_call(V0r, cpp_return_int_ptr(V1)), cpp_narrow_entity(Ret, V1, RetN), cpp_item_at(V0r, cpp_narrow_check(RetN, V1)), cpp_braced_warn(ret, V0r) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
     (   cpp_class_of_type(Ret, C), cpp_has_ctors(C) -> cpp_list_temporary(Ret, C, Vs, E0)
     ;   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC)   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `return _InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
     ->  cpp_type(Ret, T), ccl_gensym('$ret', Tmp), ccl_declare(Tmp, T), cpp_aggregate_vals(Data, Vs, id(Tmp), L, Inits),
@@ -2952,19 +2952,23 @@ cpp_elem_int_ptr(ET, V) :- ( V \= init(_), \+ ET = ref(_, _), \+ cpp_class_of_ty
 %% hold -- an integer out of its range, one that a floating type does not hold exactly, a floating value out of a narrower
 %% floating type's range --; and `non-constant-expression cannot be narrowed from type 'long' to 'int' in initializer list'
 %% otherwise. A floating constant is one of literals and operators alone. The program's C++ alone (cpp_cxx_strict/0)
-cpp_braced_narrow(I, T, X) :- ( compound(I), I = init([item(_, V)]), cpp_braced_scalar_type(T) -> cpp_item_at(V, cpp_narrow_check(T, X)) ; true ).   % at the value's own line (1.6.122): `int x{' over `2.5};' on the next line said the statement's
-cpp_narrow_item(T, init([item([], X)])) :- X \= init(_), cpp_braced_scalar_type(T), !, cpp_narrow_check(T, X).   % a scalar's braced item, `{ 1, {d} }' (1.6.100; [dcl.init.aggr]/4.2, it was taken)
+cpp_braced_narrow(I, T, X) :- ( compound(I), I = init([item(_, V)]), cpp_braced_scalar_type(T) -> cpp_narrow_entity(T, X, T1), cpp_item_at(V, cpp_narrow_check(T1, X)) ; true ).   % at the value's own line (1.6.122): `int x{' over `2.5};' on the next line said the statement's
+cpp_narrow_item(T, init([item([], X)])) :- X \= init(_), cpp_braced_scalar_type(T), !, cpp_narrow_entity(T, X, T1), cpp_narrow_check(T1, X).   % a scalar's braced item, `{ 1, {d} }' (1.6.100; [dcl.init.aggr]/4.2, it was taken)
 cpp_narrow_item(T, V) :- ( V \= init(_), cpp_braced_scalar_type(T) -> cpp_narrow_check(T, V) ; true ).
 cpp_narrow_check(T, X) :- ( nb_getval('$cpp_in_lib', no), cpp_cxx_strict, cpp_narrow_told(T, X, W) -> cpp_refuse_stmt(W) ; true ).
+%% ... WHAT THE VALUE INITIALIZES (1.6.295; clang 23's DiagnoseNarrowingInInitList): a reference's own item -- a constructor's parameter, an aggregate's member, and a class's value in braces -- has the flag `-Wc++11-narrowing-const-reference';
+%% another value in braces initializes the temporary that the reference binds
+cpp_narrow_entity(T, X, T1) :- ( cpp_narrow_refd(T), \+ catch(cpp_class_of_type_of(X, _), _, fail) -> ccl_unref(T, T1) ; T1 = T ).
+cpp_narrow_refd(T) :- ( T = ref(_, _) ; T = rref(_, _) ; catch(once(ccl_resolve_type(T, R)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ) ), !.
 cpp_narrow_told(T, X, W) :- catch(cpp_narrow_words(T, X, W0), _, fail), ( catch(( ccl_unref(T, T1), ccl_resolve_type(T1, RT), cpp_enum_place(RT, _) ), _, fail) -> W = narrow_enum(W0) ; W = W0 ), !.
 cpp_enum_underlying(RT, X, U) :- cpp_enum_place(RT, EA), cpp_enum_fixed(RT), \+ ( catch(ccl_type_of(X, XT), _, fail), XT \== unknown, catch(ccl_resolve_type(XT, RX), _, fail), cpp_enum_source(X, RX, EA) ),
     RT = base(_, [E]), arg(1, E, Tag), arg(2, E, Ms0), ( catch(ccl_enum_tag_members(Tag, Ms0, Ms), _, fail), is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_resolve_type(B, U) ; U = base([], [int]) ), !.
 cpp_narrow_words(T0, X, W) :- ccl_unref(T0, T), catch(ccl_resolve_type(T, RT0), _, fail), \+ cpp_class_of_type(T, _), ( cpp_enum_type(RT0, _) -> cpp_enum_underlying(RT0, X, RT) ; RT = RT0 ), ( ccl_is_arith(RT) ; cpp_bool_res(RT) ),   % an enumeration of a fixed type narrows as its type does (1.6.196)
     catch(ccl_type_of(X, XT0), _, fail), nonvar(XT0), XT0 \== unknown, ccl_unref(XT0, XT), catch(ccl_resolve_type(XT, RX), _, fail), \+ cpp_class_of_type(XT, _),
-    cpp_narrow_kind(RX, RT, X, K), cpp_narrow_term(K, XT, T, W), !.
+    cpp_narrow_kind(RX, RT, X, K), ( cpp_string_literal(X, LT) -> XT1 = LT ; XT1 = XT ), ( cpp_narrow_refd(T0) -> T2 = ref([], T) ; T2 = T ), cpp_narrow_term(K, XT1, T2, W), !.
 %% ... A CLASS'S VALUE by the result of the conversion function that is chosen ([dcl.init.list]/7, [over.ics.user]/1; 1.6.295): `int i{p};' over `operator unsigned()' built with no word
 cpp_narrow_words(T0, X, W) :- nb_getval('$cpp_in_lib', no), X \= init(_), cpp_ics_arg(X, V), V = v(b(_, class(_)), _, _, _, _), ccl_unref(T0, T), cpp_ics_type(T, N), N \= b(_, class(_)), cpp_ics_of(N, T, V, user, S), S = user(cv(_, R, _, _), _), ccl_unref(R, R1), \+ cpp_class_of_type(R1, _),
-    cpp_narrow_words(T, deref(cast(ptr([], R1), int(0))), W), !.
+    cpp_narrow_words(T0, deref(cast(ptr([], R1), int(0))), W), !.
 cpp_narrow_kind(RX, RT, _, type) :- ccl_is_float(RX), \+ ccl_is_float(RT), !.
 cpp_narrow_kind(RX, RT, _, type) :- ( RX = ptr(_, _) ; RX = arr(_, _) ; RX = memptr(_, _, _) ), cpp_bool_res(RT), !.
 cpp_narrow_kind(RX, RT, X, K) :- ccl_is_float(RX), ccl_is_float(RT), !, ccl_size_of(RX, SX), ccl_size_of(RT, ST), SX > ST, ( cpp_fp_const(X, F) -> \+ cpp_fp_fits(F, ST), format(atom(V), '~6e', [F]), K = const(V) ; K = nonconst ).
@@ -2974,8 +2978,9 @@ cpp_narrow_kind(RX, RT, X, K) :- cpp_int_like(RX), ( ccl_is_integer(RT) ; cpp_bo
 cpp_narrow_term(type, XT0, T, narrow_type(SX, ST)) :- cpp_top_unqual(XT0, XT), ir_type_aka(XT, SX), cpp_narrow_spell(T, ST).   % the source's type as an rvalue's, its top-level qualifiers off: `double' for a `const double'
 cpp_narrow_term(nonconst, XT0, T, narrow_nonconst(SX, ST)) :- cpp_top_unqual(XT0, XT), ir_type_aka(XT, SX), cpp_narrow_spell(T, ST).
 cpp_narrow_term(const(V), _, T, narrow_const(V, ST)) :- cpp_narrow_spell(T, ST).
+cpp_narrow_spell(ref(_, T), cref(ST)) :- !, cpp_narrow_spell(T, ST).
 cpp_narrow_spell(T, ST) :- T = base([], [decltype(_)]), catch(cpp_written_words(T, T, ST0), _, fail), !, ST = ST0.   % `decltype(v){d}' by its written type and its aka (1.6.80)
-cpp_narrow_spell(T, ST) :- ir_type_aka(T, ST).
+cpp_narrow_spell(T, ST) :- cpp_top_unqual(T, T1), ir_type_aka(T1, ST).   % (with no qualifier of its own, 1.6.295: `const int i{d};' was `to 'const int'')
 cpp_bool_res(R) :- R = base(_, S), is_list(S), ( memberchk(bool, S) ; memberchk('_Bool', S) ), !.
 cpp_int_like(R) :- ( ccl_is_integer(R) ; cpp_enum_type(R, _) ), !.
 %% ... a bit-field's width: a member named through an object or a pointer, whose declaration in its record gives a width that folds
@@ -3103,17 +3108,17 @@ cpp_agg_skip([_|_], [], []) :- !.
 cpp_agg_skip([B|Bs], [E|Es], Out) :- ( cpp_empty_class(B) -> Out = Out1 ; Out = [E|Out1] ), cpp_agg_skip(Bs, Es, Out1).
 %% ... AT EVERY LEVEL OF A LIST, A GLOBAL'S TOO (1.6.214): `Im g{{}, {1}};' and `M m{{{}, {1}}, 3};' over `struct Im : L0, L1 { };' and an empty L0 were `excess elements in
 %% struct initializer'. An aggregate's member whose braces are elided takes the literals of its elements; any other item with no braces there ends the walk
-cpp_list_sans_empty(Top, T, init(Is0), init(Is)) :- nb_getval('$cpp_in_lib', no), is_list(Is0), Is0 \== [], catch(cpp_lse(Top, T, Is0, Is), B, true), ( B == '$cpp_lse_past' -> cpp_refuse_prog(excess_elements(struct)) ; var(B) ), Is \== Is0, !.
+cpp_list_sans_empty(Top, T, init(Is0), init(Is)) :- nb_getval('$cpp_in_lib', no), is_list(Is0), Is0 \== [], catch(cpp_lse(Top, T, Is0, Is), B, true), ( B == '$cpp_lse_past' -> cpp_refuse_prog(excess_elements(struct)) ; nonvar(B), B = '$cpp_lse_none'(V0) -> cpp_item_at(V0, cpp_refuse_prog(fault(['initializer for aggregate with no elements requires explicit braces']))) ; var(B) ), Is \== Is0, !.
 cpp_list_sans_empty(_, _, I, I).
 %% ... Top is keep where the list's own empty bases are dropped elsewhere (cpp_plain_init/3)
 cpp_lse(Top, T, Is0, Is) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), cpp_direct_bases(C, Bs), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_lse_bases(Bs, Top, Is0, Js, Rest), findall(g(K, N), '$cpp_anon_grp'(C, N, K), Gs0), sort(0, @>=, Gs0, Gs), cpp_lse_mem(Data, Gs, Rest, no, Ks), append(Js, Ks, Is).
-cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, arr(_, ET)), !, findall(I, ( member(I0, Is0), cpp_lse_item(ET, I0, I) ), Is).
+cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, arr(_, ET)), !, cpp_lse_some(ET, Is0), findall(I, ( member(I0, Is0), cpp_lse_item(ET, I0, I) ), Is).
 cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, base(_, [Sp])), ( Sp = struct(_, Ms) -> true ; Sp = union(_, Ms) ), is_list(Ms), findall(M, ( member(M, Ms), M = member(_, _, _) ), Ds), cpp_lse_mem(Ds, [], Is0, no, Is).   % a union's first member (1.6.196)
 cpp_lse_item(T, item(D, init(Sub)), item(D, I)) :- !, cpp_list_sans_empty(drop, T, init(Sub), I).
 cpp_lse_item(_, I, I).
 cpp_lse_bases([], _, Is, [], Is).
 cpp_lse_bases([_|_], _, [], [], []) :- !.
-cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D == none ), !, ( Top == drop, cpp_empty_class(B) -> Js = Js1 ; cpp_lse_item(base([], [typedef(B)]), I0, I1), Js = [I1|Js1] ), cpp_lse_bases(Bs, Top, Is0, Js1, Rest).
+cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D == none ), !, cpp_lse_some(base([], [typedef(B)]), [I0]), ( Top == drop, cpp_empty_class(B) -> Js = Js1 ; cpp_lse_item(base([], [typedef(B)]), I0, I1), Js = [I1|Js1] ), cpp_lse_bases(Bs, Top, Is0, Js1, Rest).
 %% ... the members past the bases, Gs the anonymous structs among them, the widest first ('$cpp_anon_grp'/3): one's own braces hold its members' items, and the item after them
 %% names its member, since they may be fewer
 cpp_lse_mem(_, _, [], _, []) :- !.
@@ -3127,11 +3132,15 @@ cpp_lse_split(0, Ms, [], Ms) :- !.
 cpp_lse_split(K, [member(T, N, A)|Ms], [member(T, N, A)|Gs], Rest) :- ( N == anon -> K1 = K ; K1 is K - 1 ), cpp_lse_split(K1, Ms, Gs, Rest).
 %% ... a member's own item, or the literals of its elements where its braces are elided
 cpp_lse_take(_, [], [], []) :- !.
-cpp_lse_take(T, [I0|Is], [I], Is) :- I0 = item(D, V), ( D == [] ; D == none ), ( V = init(_) -> true ; \+ cpp_agg_member_type(T) ), !, cpp_lse_item(T, I0, I).
+cpp_lse_take(T, [I0|Is], [I], Is) :- cpp_lse_some(T, [I0]), I0 = item(D, V), ( D == [] ; D == none ), ( V = init(_) -> true ; \+ cpp_agg_member_type(T) ), !, cpp_lse_item(T, I0, I).
 cpp_lse_take(T, Is0, Js, Rest) :- Is0 = [item(_, int(_))|_], ccl_resolve_type(T, R),
     ( R = arr(B, ET) -> ccl_const_eval(B, N), N > 0, N =< 256, length(Ts, N), maplist(=(ET), Ts) ; R = base(_, [struct(_, Ms)]), findall(MT, member(member(MT, _, _), Ms), Ts) ), cpp_lse_takes(Ts, Is0, Js, Rest).
 cpp_lse_takes([], Is, [], Is).
 cpp_lse_takes([T|Ts], Is0, Js, Rest) :- cpp_lse_take(T, Is0, Js1, Is1), cpp_lse_takes(Ts, Is1, Js2, Rest), append(Js1, Js2, Js).
+%% ... a scalar whose elided braces lead to an aggregate with no elements is refused ([dcl.init.aggr]/16; 1.6.295, clang's CheckImplicitInitList): `T t{1};' over `struct T : P { int d; };' and an empty P gave d the 1
+cpp_lse_some(T, Is) :- ( Is = [item(D, V)|_], ( D == [] ; D == none ), nonvar(V), V \= init(_), cpp_lse_first(T), cpp_lse_scalar(V) -> throw('$cpp_lse_none'(V)) ; true ).
+cpp_lse_first(T) :- cpp_bad_kind(T, parts(_, Ts)), ( Ts == [] -> true ; Ts = [T1|_], cpp_lse_first(T1) ).
+cpp_lse_scalar(V) :- cpp_past_type(V, VT0), VT0 \== unknown, ccl_unref(VT0, VT), catch(once(ccl_resolve_type(VT, R)), _, fail), ( ccl_is_arith(R) ; R = ptr(_, _) ; cpp_enum_type(R, _) ), !.
 cpp_agg_member_type(T) :- ( catch(cpp_class_of_type(T, C), _, fail) -> cpp_aggregate_class(C) ; catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, _) ; R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ) ), !.
 cpp_direct_bases(C, Bs) :- cpp_class_l(C, cls(B, _, _, _, _)), ( B == none -> Bs0 = [] ; Bs0 = [B] ), ( '$cpp_extra'(C, Ex) -> true ; Ex = [] ), append(Bs0, Ex, Bs).
 cpp_agg_defaults(Obj, Defs) :- cpp_agg_obj_class(Obj, C), catch(cpp_class_l(C, cls(_, _, _, Defs, _)), _, fail).

@@ -778,7 +778,7 @@ cpp_arg_words(A, S) :- ( cpp_string_literal(A, T) -> true ; cpp_src_asked(A, T) 
 %% ('$cpp_list_ctor', cpp_list_ctor/2), and the constructor that the arguments choose asks each item, once
 cpp_list_ctor(I, C) :- ( nb_getval('$cpp_in_lib', no), nonvar(I), ( I = init([_|_]) -> true ; I = braced_temp(call(_, [_|_])) ) -> nb_setval('$cpp_list_ctor', C) ; nb_setval('$cpp_list_ctor', none) ).
 cpp_list_ctor_narrow(C, Ps, Args) :- nb_current('$cpp_list_ctor', C0), C0 == C, C0 \== none, !, nb_setval('$cpp_list_ctor', none),
-    forall(( nth0(K, Args, A), nth0(K, Ps, P), arg(1, P, PT) ), ( ccl_unref(PT, PT1), cpp_item_at(A, cpp_narrow_item(PT1, A)) )).
+    forall(( nth0(K, Args, A), nth0(K, Ps, P), arg(1, P, PT) ), cpp_item_at(A, cpp_narrow_item(PT, A))).
 cpp_list_ctor_narrow(_, _, _).
 %% ... AND ONE OF A LIST THAT IS NO DECLARATION'S (1.6.214): `return Q{n, 'a'};', `g({n, 'a'})', `a = {n, 'a'}', an array's element and a value thrown away were built,
 %% each a constructor's call that the narrowing makes ill-formed; the constructor that the arguments choose asks each item
@@ -1147,7 +1147,7 @@ cpp_ref_args_([_|Ps], [A|As], [A|Bs]) :- cpp_ref_args_(Ps, As, Bs).
 %% ... A LIST OF ONE ITEM THAT IS THE ITEM ([dcl.init.list]/3.9; 1.6.295): an object that the reference binds to itself, `f({p})' over `f(P &)', and a class's value that a conversion function makes a scalar, `f({p})' over `f(int)',
 %% were `not lowered yet: expr(init(...))' and `no conversion from 'P' to 'int'', valid programs
 cpp_braced_through(PT, A) :- ( PT = ref(_, X) ; PT = rref(_, X) ), cpp_ics_type(X, N), cpp_ics_arg(A, v(U, _, _, _, _)), cpp_ics_related(N, U), !.
-cpp_braced_through(PT0, A) :- ccl_unref(PT0, PT), cpp_braced_scalar_type(PT), cpp_ics_arg(A, v(b(_, class(_)), _, _, _, _)), cpp_narrow_check(PT, A).
+cpp_braced_through(PT0, A) :- ccl_unref(PT0, PT), cpp_braced_scalar_type(PT), cpp_ics_arg(A, v(b(_, class(_)), _, _, _, _)), cpp_narrow_check(PT0, A).
 %% ... of an item that no walk has met, by its type
 cpp_braced_through(Ctx, PT, A) :- cpp_quiet_type(Ctx, A, _, T0), T0 \== unknown, ccl_unref(T0, T), ( ( PT = ref(_, X) ; PT = rref(_, X) ) -> cpp_ics_type(X, N), cpp_ics_type(T, U), cpp_ics_related(N, U) ; cpp_class_of_type(T, _), cpp_braced_through(PT, deref(cast(ptr([], T), int(0)))) ), !.
 %% ... and of a temporary that the read made of the value, `gt(row(3, 4))' over a vector<int>, the temporary, not what a move takes out of it (1.6.214): the reference bound a copy that nothing dropped

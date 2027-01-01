@@ -3676,11 +3676,11 @@ dr_value_text(dup_case2(P, C, V), ['duplicate case value: ''', P, ''' and ''', C
 dr_value_text(ret_novalue(F), ['non-void function ''', F, ''' should return a value [-Wreturn-mismatch]']).   % a return's value and a function's result (1.6.76)
 dr_value_text(ret_value(F), ['void function ''', F, ''' should not return a value [-Wreturn-mismatch]']).
 dr_value_text(paren_init_list(A), ['cannot initialize non-class type ''', A, ''' with a parenthesized initializer list']).   % 1.6.196 (cpp_braced_args/3)
-dr_value_text(narrow_type(A, B), ['type ''', A, ''' cannot be narrowed to ''', B, ''' in initializer list [-Wc++11-narrowing]']).   % a narrowing conversion in a braced list (1.6.75, cpp_narrow_words/3)
-dr_value_text(narrow_nonconst(A, B), ['non-constant-expression cannot be narrowed from type ''', A, ''' to ''', B, ''' in initializer list [-Wc++11-narrowing]']).
+dr_value_text(narrow_type(A, B0), ['type ''', A, ''' cannot be narrowed to ''', B, ''' in initializer list [-Wc++11-narrowing', G, ']']) :- dr_narrow_to(B0, B, G).   % a narrowing conversion in a braced list (1.6.75, cpp_narrow_words/3)
+dr_value_text(narrow_nonconst(A, B0), ['non-constant-expression cannot be narrowed from type ''', A, ''' to ''', B, ''' in initializer list [-Wc++11-narrowing', G, ']']) :- dr_narrow_to(B0, B, G).
 dr_value_text(enum_narrowed(V, B), ['enumerator value evaluates to ', V, ', which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).   % (1.6.214, cpp_enum_fits/3)
 dr_value_text(enum_past(V, B), ['enumerator value ', V, ' is not representable in the underlying type ''', B, '''']).
-dr_value_text(narrow_const(V, B), ['constant expression evaluates to ', V, ' which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).
+dr_value_text(narrow_const(V, B0), ['constant expression evaluates to ', V, ' which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing', G, ']']) :- dr_narrow_to(B0, B, G).
 dr_value_text(not_callable(B), ['called object type ''', B, ''' is not a function or function pointer']).   % a call of an object that is no function (1.6.74, ir_uncallable/2)
 dr_value_text(void_value(initializing, B), ['initializing ''', B, ''' with an expression of incompatible type ''void''']).
 dr_value_text(void_value(assigning, B), ['assigning to ''', B, ''' from incompatible type ''void''']).
@@ -3957,6 +3957,9 @@ dr_value_text(address_of_vector_element, ['address of vector element requested']
 dr_value_text(arm64e(K), ['not lowered yet: arm64e''s pointer authentication of ', W]) :- memberchk(K-W, [block-'a block', virtual-'a virtual table', typeinfo-'a type''s information', member_function-'a pointer to a member function', coroutine-'a coroutine']).   % (1.6.196, ir_arm64e_check/1)
 dr_value_text(vector_swizzle_place(N), ['not lowered yet: the swizzle ''', N, ''' of several elements as a place']).   % `v.xy += ...', `&v.xy' (1.6.165)
 dr_value_text(vector_duplicate_components, ['vector is not assignable (contains duplicate components)']).   % `v.xx = w' (1.6.165)
+%% ... a narrowing's target, a reference's own item with the flag of its own (1.6.295, cpp_narrow_entity/3)
+dr_narrow_to(cref(B), B, '-const-reference') :- !.
+dr_narrow_to(B, B, '').
 %% ... A RECORD OF NO NAME IN A RECORD WITH THE NAMES THAT HOLD IT (1.6.214; clang names the declaration here, not the type): `p->pos.z' of a `struct person { struct { int x; } pos; };' has no member named 'z' in
 %% 'struct person::(unnamed at f.c:1:17)'; a typedef's record by the typedef, one with neither `(unnamed struct)'. One in a function's braces, whose words hold its whole head, is left as it was
 dr_anon_scoped(T0, T) :- atom(T0), sub_atom(T0, B, _, A, ' (unnamed at '), sub_atom(T0, 0, B, _, K), memberchk(K, [struct, union]), sub_atom(T0, _, A, 0, R0), nb_current('$ccl_src_file', F), atom_concat(F, R1, R0), atom_concat(R2, ')', R1), atomic_list_concat(['', LA, CA], ':', R2),

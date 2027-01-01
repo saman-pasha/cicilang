@@ -778,7 +778,7 @@ cpp_bad_take(T, S, [item(_, init(Js))|Is], Is, Ps) :- !, ( cpp_list_bad(T, S, Js
 cpp_bad_take(T, S, [item(D, V)|Is0], Is, Ps) :- ( cpp_past_type(V, VT) -> true ; VT = unknown ),
     (   \+ cpp_bad_kind(T, _) -> Is = Is0, Ps = []
     ;   cpp_bad_kind(T, scalar) -> Is = Is0, ( cpp_item_bad(T, V) -> Ps = [p(S, T, V)] ; Ps = [] )
-    ;   ( VT == unknown ; cpp_list_copies(VT, T) ; cpp_string_literal(V, _) ) -> Is = Is0, Ps = []
+    ;   ( VT == unknown ; cpp_list_copies(VT, T) ; cpp_string_literal(V, _), catch(ccl_resolve_type(T, arr(_, _)), _, fail) ) -> Is = Is0, Ps = []
     ;   cpp_bad_kind(T, class(_)) -> Is = Is0, ( ( catch(cpp_convertible(VT, T), _, true) -> true ; ccl_unref(VT, VT2), cpp_item_conv_tmpl(VT2, V, T) ) -> Ps = [] ; Ps = [p(S, T, V)] )
     ;   ccl_unref(VT, VT1), cpp_class_of_type(VT1, _), ( \+ \+ catch(cpp_convertible(VT, T), _, fail) -> true ; cpp_item_conv_tmpl(VT1, V, T) ) -> Is = Is0, Ps = []
     ;   cpp_bad_kind(T, parts(_, [])) -> Is = Is0, Ps = [empty]   % (an aggregate with no elements takes no item, 1.6.295)

@@ -2272,7 +2272,7 @@ cpp_rc_convs(K, error(not_lowered(W0), _), L, var(Vn, T, I)) :- cpp_rc_narrow_wo
     ( Cs == [] -> true ; ( nb_current('$cpp_rc_convs', Ks) -> true ; Ks = [] ), nb_setval('$cpp_rc_convs', [K-Cs|Ks]) ).
 cpp_rc_convs(_, _, _, _).
 cpp_rc_braces(Vn, T, init(Is), L, Bs) :- !, catch(ccl_resolve_type(T, R), _, fail),
-    (   catch(cpp_braced_scalar_type(T), _, fail) -> ( Vn == '$sub', Is = [item([], V)], V \= init(_) -> cpp_rc_item_line(V, L, L1), Bs = [L1-braced_scalar] ; Bs = [] )
+    (   catch(cpp_braced_scalar_type(T), _, fail) -> ( Vn == '$sub', Is = [item([], V)], V \= init(_), \+ ( catch(cpp_class_of_type_of(V, _), _, fail) ) -> cpp_rc_item_line(V, L, L1), Bs = [L1-braced_scalar] ; Bs = [] )   % (a class's value is converted with no word of its braces, 1.6.295)
     ;   R = arr(_, ET) -> cpp_rc_braces_each(Is, arr(ET), L, Bs)
     ;   R = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Is), D \== [], D \== none ), ccl_members_of(R, Ms) -> cpp_rc_braces_each(Is, Ms, L, Bs)
     ;   Bs = [] ).
