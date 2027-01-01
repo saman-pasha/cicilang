@@ -397,7 +397,7 @@ cpp_expr(Ctx, preinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_const_static_write(C
 cpp_expr(Ctx, predec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_const_static_write(Ctx, A), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(sub, 'std::nullptr_t')) ; true ), cpp_assignable_named(A, A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), cpp_operator('--', A1, [], predec(A1), E).
 cpp_expr(Ctx, postinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_const_static_write(Ctx, A), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(add, 'std::nullptr_t')) ; true ), cpp_assignable_named(A, A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), ( ( cpp_op_operand(A1) ; cpp_enum_typed(A1, _) ) -> cpp_operator('++', A1, [int(0)], postinc(A1), E) ; E = postinc(A1) ).
 cpp_expr(Ctx, postdec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_const_static_write(Ctx, A), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(sub, 'std::nullptr_t')) ; true ), cpp_assignable_named(A, A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), ( ( cpp_op_operand(A1) ; cpp_enum_typed(A1, _) ) -> cpp_operator('--', A1, [int(0)], postdec(A1), E) ; E = postdec(A1) ).
-cpp_expr(Ctx, not(A), E)    :- !, cpp_expr(Ctx, A, A1), ( cpp_vector_operand(A1) -> E = bin('==', A1, int(0)) ; cpp_to_bool(A1, A2), cpp_operator('!', A1, [], not(A2), E), ( A2 == A1, E == not(A1), cpp_no_bool(A1, _, UT) -> cpp_refuse_stmt(unary_operand(UT)) ; true ) ).
+cpp_expr(Ctx, not(A), E)    :- !, cpp_expr(Ctx, A, A1), ( cpp_vector_operand(A1) -> E = bin('==', A1, int(0)) ; cpp_ics_op('!', A1, [], F9, V9), V9 = best(Id9), Id9 \= bi(_), cpp_ics_op_made(V9, '!', A1, [], F9, none, E9) -> E = E9 ; cpp_to_bool(A1, A2), cpp_operator('!', A1, [], not(A2), E), ( A2 == A1, E == not(A1), cpp_no_bool(A1, _, UT) -> cpp_refuse_stmt(unary_operand(UT)) ; true ) ).
 cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_uneval_unary('-', A1), cpp_operator('-', A1, [], neg(A1), E).
 cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
 cpp_expr(Ctx, bitnot(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_uneval_unary('~', A1), cpp_operator('~', A1, [], bitnot(A1), E).
@@ -5216,20 +5216,28 @@ cpp_ics_op_made(best(mem(C, D, Id)), Op, A, Args, _, _, E) :- M = operator(Op), 
     cpp_cmp_used(Op, A, call(id(Name), [])), cpp_hops(A, Hops, B), cpp_fill_defaults(Name, Args, Args0), cpp_ref_args_of(Name, Args0, Args1), cpp_object_arg(Name, addr(B), Obj), cpp_copies(call(id(Name), [Obj|Args1]), E1), cpp_op_dispatched(A, C, M, Hops, E1, E).
 cpp_ics_op_made(best(free(Id)), Op, A, Args, F, _, E) :- cpp_ics_go(best(Id), F, [A|Args], E0), cpp_cmp_used(Op, A, E0), cpp_copies(E0, E).
 cpp_ics_op_made(best(bi(_)), '<=>', A, [B], _, _, E) :- !, cpp_ics_scalar(A, A1), cpp_ics_scalar(B, B1), cpp_scalar_ordering(A1, B1, E).
-cpp_ics_op_made(best(bi(_)), _, A, Args, _, Plain, E) :- Plain \== none, ( cpp_builtin_via_conv(A, Args, Plain, E0) -> E = E0 ; \+ cpp_op_operand(A), \+ ( Args = [B], cpp_op_operand(B) ), E = Plain ).
+cpp_ics_op_made(best(bi([lr(N0)|Ns])), _, A, Args, _, Plain, E) :- Plain \== none, ( cpp_class_of_type_of(A, _) -> cpp_ics_shown_type(N0, T0), cpp_conv_to(implicit, A, ref([], T0), A1), A1 \== A ; A1 = A ), ( Plain = assign(Op, _, _) -> Ns = [N1], Args = [B], cpp_ics_bi_to(N1, B, B1), E = assign(Op, A1, B1) ; Plain =.. [F, _], E =.. [F, A1] ), !.   % a compound assignment's and a step's
+cpp_ics_op_made(best(Id), _, A, Args, _, Plain, E) :- Id = bi(_), Plain \== none, ( cpp_ics_bi_conv(Id, A, Args, Plain, E0) -> E = E0 ; cpp_builtin_via_conv(A, Args, Plain, E0) -> E = E0 ; \+ cpp_class_of_type_of(A, _), \+ ( Args = [B], cpp_class_of_type_of(B, _) ), E = Plain ).
 cpp_ics_op_made(best(rw(R, O, F, Id)), Op, A, [B], _, _, E) :- ( R =:= 1 -> X = A, Y = B ; X = B, Y = A ), cpp_ics_op_made(best(Id), O, X, [Y], F, none, E0), ( Op == '<=>' -> cpp_ordering_mirror(A, B, E0, E) ; cpp_ics_rw_made(Op, R, E0, E) ), !.
 cpp_ics_op_made(best(rw(_, O, F, Id)), Op, A, [B], _, _, _) :- Op \== '!=', Op \== '==', cpp_ics_op_made(best(Id), O, B, [A], F, none, E0), catch(ccl_type_of(E0, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), ir_type_aka(T, S), cpp_refuse_stmt(binary_operands(int, S)).   % (its value is compared with a zero)
 cpp_ics_op_made(tie(Ws), Op, A, Args, F, _, _) :- cpp_ics_op_tied(Op, F, Ws, [A|Args]).
 %% ... none: an operator that the language gives every operand, and one whose conversions this set does not ask, keep the older roads
 cpp_ics_op_made(none, Op, _, _, _, Plain, Plain) :- ( Plain == none ; memberchk(Op, ['&&', '||', ',']) ), !.   % (the built-in one, or none)
-cpp_ics_op_made(none, Op, A, Args, _, Plain, _) :- Plain \== none, \+ memberchk(Op, ['!', '&&', '||', ',', '()']), \+ ( Op == '&', Args == [] ), cpp_ics_args([A|Args], Vs9), findall(U9, ( member(v(U8, _, _, _, _), Vs9), cpp_ics_decay(U8, U7), cpp_ics_bare(U7, U9) ), Us9), ( memberchk(b(_, class(_)), Us9) -> true ; Us9 = [X9, Y9], cpp_ics_odd_pair(X9, Y9) ),
-    \+ ( ( cpp_assign_op(Op) ; memberchk(Op, ['++', '--']) ), \+ ( cpp_ics_arg(A, v(U, Ct, Xv, AT, _)), U = b(_, class(D)), cpp_ics_convs(D, v(U, Ct, Xv, AT, A), Cs), \+ member(cf(_, lr(_)), Cs) ) ),
+cpp_ics_op_made(none, Op, A, Args, _, Plain, _) :- Plain \== none, \+ memberchk(Op, ['!', '&&', '||', ',', '()']), \+ ( Op == '&', Args == [] ), cpp_ics_args([A|Args], Vs9), findall(U9, ( member(v(U8, _, _, _, _), Vs9), cpp_ics_decay(U8, U7), cpp_ics_bare(U7, U9) ), Us9), ( memberchk(b(_, class(_)), Us9) -> true ; Us9 = [X9, Y9], cpp_ics_odd_pair(X9, Y9) ), !,
+    \+ ( cpp_assign_op(Op), \+ ( member(B9, [A|Args]), cpp_class_of_type_of(B9, _) ) ),   % (over enumerations and pointers alone a compound assignment has words of its own)
     cpp_scoped_op_check(Op, A, Args), ( cpp_src_words(cpp_builtin_op_words(Op, A, Args, W)) -> true ; Args = [B], cpp_ics_operand_text(A, TA), cpp_ics_operand_text(B, TB), W = binary_operands(TA, TB) ), cpp_self_cmp_warn(Op, A, Args), cpp_refuse_stmt(W).
 cpp_ics_op_made(amb(_), Op, A, Args, _, _, _) :- cpp_tied_texts([A|Args], Ss), cpp_refuse_prog(ambiguous_operator(Op, Ss)).
+%% ... over enumerations alone the built-in one, which the set does not ask where it takes none
+cpp_ics_op_made(none, Op, A, Args, _, Plain, Plain) :- Plain \== none, \+ memberchk(Op, ['!', '()']), \+ ( Op == '&', Args == [] ), \+ ( member(X, [A|Args]), cpp_class_of_type_of(X, _) ), cpp_scoped_op_check(Op, A, Args), !.
 %% ... an operand that no built-in operator has beside an enumeration: a null pointer, a pointer, one of a scoped enumeration
 cpp_ics_operand_text(X, S) :- cpp_ics_arg(X, v(T, _, _, AT, _)), T = b(_, K), ( K = enum(_) ; K = scoped(_) ), !, cpp_top_unqual(AT, AT1), ir_type_aka(AT1, S0), cpp_enum_text(S0, S).
 cpp_ics_operand_text(X, S) :- cpp_src_words(cpp_arg_words(X, S)).
 cpp_ics_odd_pair(X, Y) :- ( X = b(_, enum(_)), Z = Y ; Y = b(_, enum(_)), Z = X ), ( Z = p(_, _) ; Z = b(_, nullptr) ; Z = b(_, scoped(_)) ; Z = m(_, _, _) ), !.
+%% ... a pointer's operator and an arithmetic one whose class operand converts to several types: each operand by the type that the set chose for it
+cpp_ics_bi_conv(bi(Ns), A, [B], Plain, E) :- cpp_ics_op_pair(Plain, F, Op, _, _), \+ memberchk(Op, ['&&', '||', ',']), \+ cpp_assign_op(Op), ( cpp_conv_many(A) -> true ; cpp_conv_many(B) ), Ns = [N1, N2], cpp_ics_bi_to(N1, A, A1), cpp_ics_bi_to(N2, B, B1), ( F == index -> E = index(A1, B1) ; E =.. [F, Op, A1, B1] ).
+cpp_ics_op_pair(index(A, B), index, '[]', A, B) :- !.
+cpp_ics_op_pair(bin(Op, A, B), bin, Op, A, B).
+cpp_ics_bi_to(N, X, Y) :- ( cpp_class_of_type_of(X, _) -> cpp_ics_shown_type(N, T), cpp_conv_to(implicit, X, T, Y), Y \== X ; Y = X ).
 cpp_ics_scalar(X, Y) :- ( cpp_class_of_type_of(X, _) -> ( cpp_scalar_conv(X, Y) -> true ; cpp_sub_operand(X, Y, _) ) ; Y = X ).
 %% ... a rewritten comparison over the function's value ([over.match.oper]/8, /9): `!=' its negation, and a relation with zero in the order that the operands had
 cpp_ics_rw_made('==', _, E, E) :- !, cpp_rw_result('==', E).

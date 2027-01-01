@@ -1600,6 +1600,7 @@ cpp_try_member(Cands, C, Explicit, As, Name) :-
     cpp_member_holding(Cands, C, Explicit, As, Hs0), cpp_enif_holding(Hs0, As, Hs), Hs \== [],
     cpp_ics_left(Hs, As, Bs), cpp_most_special_member(C, Bs, HB), HB = h(_, _, method(_, Qs, _, M, _, _, _), _, _), ( cpp_lib_class(C) -> true ; cpp_tmpl_tied(member(C, M, Qs), As, HB, Hs) ), cpp_member_held(HB, C, As, Name).
 %% ... the chosen one's instance
+cpp_member_held(H, C, As, _) :- nb_getval('$cpp_in_lib', no), member(A0, As), nonvar(A0), A0 = init(_), cpp_as_callee(C, cpp_ics_array_lists(t(H), As)), fail.   % (1.6.296)
 cpp_member_held(h(_, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, _), C, As, Name) :-
     ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_del_mtmpl(Body, DK, C, M, L, TPs, B, As), cpp_deleted_body_check(Body, DK, M),   % the fewest conversions, the first declared among equals (the object's constness ordered the list)
     cpp_instance_name(M, TPs, B, MName), cpp_subst(method(L, Qs, Ret, M, Ps, V, Body), B, method(_, Qs1, Ret1, _, Ps1, _, Body1)),

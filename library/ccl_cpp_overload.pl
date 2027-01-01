@@ -1950,7 +1950,10 @@ cpp_cand_viable(C, As, Cd) :- \+ catch(cpp_cand_verdict(Cd, 1, call, C, As, _, _
 %% a function's overloads by its name, each at its line ('$cpp_fn_at'/4, the program's file), and a class's member functions of a name
 cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), ( cpp_fn_cand(F, L, Ps, V), \+ cpp_friend_elsewhere(F, L, Ps, As) ), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).
 %% ... a friend that its class alone declares is one where an argument is of that class ([basic.lookup.argdep]/4; 1.6.280)
-cpp_friend_elsewhere(F, L, Ps, As) :- findall(C, ( catch('$cpp_friend_inst'(C, Fs), _, fail), member(function(L, _, _, F, Qs, _, _), Fs), length(Qs, N), length(Ps, N) ), Cs), Cs \== [], cpp_params_key(Ps, K), \+ ( catch('$cpp_fn_at'(F, K, _, _, L2), _, fail), L2 \== L ), \+ ( member(A, As), cpp_adl_arg_class(A, C1), memberchk(C1, Cs) ).
+cpp_friend_elsewhere(F, L, Ps, As) :- findall(C, ( catch('$cpp_friend_inst'(C, Fs), _, fail), member(function(L, _, _, F, Qs, _, _), Fs), length(Qs, N), length(Ps, N), cpp_friend_same(C, Qs, Ps) ), Cs), Cs \== [], cpp_params_key(Ps, K), \+ ( catch('$cpp_fn_at'(F, K, _, _, L2), _, fail), L2 \== L ), \+ ( member(A, As), cpp_adl_arg_class(A, C1), memberchk(C1, Cs) ).
+%% ... by its parameters too, where a line declares several (1.6.296)
+cpp_friend_same(C, Qs, Ps) :- catch(cpp_params_key(Ps, K), _, fail), ( catch(cpp_in_class(C, ( cpp_plain_params(Qs, Qs1), cpp_params_key(Qs1, K1) )), _, fail) -> true ; catch(cpp_params_key(Qs, K1), _, fail) ), !, K1 == K.
+cpp_friend_same(_, _, _).
 cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), ( nb_current('$cpp_line', At), integer(At), At > 0 -> true ; At = none ), member(K-(L-Ps1-V), Ks), \+ ( member(K-(L2-_-V2), Ks), V2 == V, cpp_cand_later(At, L, L2) ),   % (one with an ellipsis is another function)
     findall(P, ( nth1(I, Ps1, P1), ( P1 = param(T, N), member(K-(L3-Ps3-V3), Ks), V3 == V, L3 \== L, nth1(I, Ps3, param(_, _, D)) -> P = param(T, N, D) ; P = P1 ) ), Ps).   % ... with the default arguments that its other declarations give ([dcl.fct.default]/4; 1.6.214)
 %% ... at the last of its declarations that stands before the error (1.6.214): the definition after it was named
