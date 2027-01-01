@@ -36,6 +36,7 @@ cpp_args_no_clash([P|Ps], [A|As]) :-
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_ref(PT0, PT), cpp_param_takes_class(PT, C), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), \+ cpp_class_of_type(AT1, _),
          ( \+ cpp_converting_ctor(C, A) ; cpp_ctor_none(copy, C, [A]) ) ),   % (... nor one whose plain constructors none takes it, its templates explicit, 1.6.218)   % and NEVER A CLASS PARAMETER FOR A SCALAR ARGUMENT without a converting constructor: a program's friend `operator<<(ostream &, const P &)' took every `cout << x' the members were not exact for   % and NO POINTER FOR AN ARITHMETIC PARAMETER, nor the reverse (0.73's rule, here too): `__str.append(__first, __last)' took `append(const char *, size_type)' by arity, the pointer as the SIZE, and the library asked for a string the size of an address -- C++ takes the member template `append(_InputIterator, _InputIterator)'arity, and the struct was sign-extended to a byte
     cpp_args_no_clash(Ps, As).
+cpp_method(C, M, Args, Name, Hops) :- cpp_ics_member(C, M, Args, V), !, cpp_ics_method(V, C, M, Args, Name), Hops = [].   % by the implicit conversion sequences, each type told (1.6.295)
 cpp_method(C, M, Args, Name, Hops) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mem_del'(C, M, _, _, _), _, fail), \+ catch(cpp_deleted_mt(C, M, _, _), _, fail), once(( cpp_listed_arg(Args) ; cpp_ell_members(C, M, Args) )), catch(cpp_member_lists(C, M, Args, V), _, fail), !, Hops = [],   % braced arguments ranked, as a free function's (1.6.249)
     ( V = word(W0, L, PN) -> cpp_param_note(PN, NW), ( W0 = with_notes(W1, Ns1) -> findall(n(P1, X1), ( member(n(P0, X1), Ns1), ( P0 == here -> P1 = in(C, L) ; P1 = P0 ) ), Ns0) ; W1 = W0, Ns0 = [] ), append(Ns0, [n(in(C, L), NW)], Ns), cpp_noted(W1, Ns, W), cpp_refuse_prog(W) ; V = best(c(plain, Ps))-Qs -> ( memberchk(static, Qs) -> Kd = function ; Kd = method ), cpp_ell_list_check(Ps, Args, Kd), cpp_mangle_q(C, M, Qs, Ps, Name), cpp_use_member(C, Name) ; V = best(_)-_ -> cpp_member_template_call(C, M, [], Args, Name) ; V = tie(Ts)-Qs -> cpp_lists_tied(member(C, M, Qs), C, Ts, Args) ; V = none-Qs, ( memberchk(static, Qs), \+ cpp_obj_expr_now(_) -> Obj = no ; Obj = yes ), cpp_refuse_nomember(C, M, Args, Obj) ).
 cpp_method(C, M, Args, Name, Hops) :-
@@ -65,6 +66,18 @@ cpp_method(C, M, Args, Name, Hops) :-
     ;   cpp_hides_base(C, M) -> fail
     ;   cpp_dominating(C, M, D) -> cpp_method(D, M, Args, Name, Hops1), cpp_base_hops(C, D, Hops0), append(Hops0, Hops1, Hops)
     ;   cpp_hiding(C, M, cpp_base_method(C, B, M, Args, Name, Hops)) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
+cpp_ics_ctor_go(best(p(Ps)), C, As, Name) :- cpp_not_abstract(C), nb_setval('$cpp_copy_init', none), cpp_class(C, cls(_, _, Ms, _, _, _)), cpp_ctor_acc_ok(C, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_list_ctor_narrow(C, Ps, As), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
+cpp_ics_ctor_go(best(t(_)), C, As, Name) :- cpp_not_abstract(C), cpp_member_template_ctor(C, As, Name).
+cpp_ics_ctor_go(ellist, _, _, _) :- cpp_refuse_prog(fault(['cannot pass initializer list to variadic constructor'])).
+cpp_ics_ctor_go(amb(_), C, As, _) :- cpp_tied_word(ctor(C, direct), As, W), cpp_refuse_prog(W).
+cpp_ics_ctor_go(none, C, As, _) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), cpp_refuse_prog(W).
+cpp_ics_ctor_go(tie(Ws), C, As, _) :- ( nb_current('$cpp_copy_init', C) -> How = copy ; How = direct ), cpp_as_callee(C, cpp_ics_tied(ctor(C, How), Ws, As)).
+cpp_ics_method(best(m(Qs, Ps)), C, M, _, Name) :- cpp_mangle_q(C, M, Qs, Ps, Name), cpp_use_member(C, Name).
+cpp_ics_method(best(t(_)), C, M, As, Name) :- cpp_member_template_call(C, M, [], As, Name).
+cpp_ics_method(ellist, _, _, _, _) :- cpp_refuse_prog(fault(['cannot pass initializer list to variadic function'])).
+cpp_ics_method(amb(_), _, M, _, _) :- cpp_refuse_prog(ambiguous_call(M)).
+cpp_ics_method(none, C, M, As, _) :- cpp_class(C, cls(_, _, Ms, _, _, _)), ( member(method(_, Qs, _, M, _, _, _), Ms), memberchk(static, Qs), \+ cpp_obj_expr_now(_) -> Obj = no ; Obj = yes ), cpp_refuse_nomember(C, M, As, Obj).
+cpp_ics_method(tie(Ws), C, M, As, _) :- ( member(w(m(Qs, _), _, _), Ws) -> true ; member(w(t(H), _, _), Ws), H = h(_, _, method(_, Qs, _, _, _, _, _), _, _) ), cpp_as_callee(C, cpp_ics_tied(member(C, M, Qs), Ws, As)).
 %% ... AND A LIBRARY CLASS'S OPERATOR OVER A NUMBER'S VALUE (1.6.279): `std::cin >> 5' bound the 5 to a `bool &', the first of its count, with no word
 cpp_op_of_rvalue(operator(Op), [A]) :- atom(Op), \+ memberchk(Op, ['()', '[]']), nonvar(A), A \= init(_), \+ cpp_arg_lvalue(A), catch(( cpp_arg_type(A, T0), T0 \== unknown, T0 \= ref(_, _), ccl_unref(T0, T1), ccl_resolve_type(T1, T) ), _, fail), ccl_is_arith(T).
 cpp_base_method(C, B, M, Args, Name, Hops) :-
@@ -637,6 +650,7 @@ cpp_slot_pure(C, M, K) :- cpp_class(C, cls(B, _, Ms, _, _, _)),   % the slot's i
 cpp_slot_deleted(C, M, K) :- cpp_class(C, cls(B, _, Ms, _, _, _)), ( cpp_slot_method(C, Ms, M, K, Qs, _) -> memberchk(deleted, Qs) ; B \== none, cpp_slot_deleted(B, M, K) ).   % (1.6.284)
 cpp_ctor(C, Args, _) :- cpp_deleted_ctor_check(C, Args), cpp_ctor_access_check(C, Args), cpp_void_ctor_check(C, Args), cpp_plain_ctor_check(C, Args), fail.   % a deleted constructor the arguments choose, or a deleted copy, is refused first (0.257); a void argument fits none (1.6.14)
 cpp_ctor(C, _, _) :- \+ nb_current('$cpp_base_ctor', yes), '$cpp_bad_layout'(C, V), !, cpp_refuse(0, empty_virtual_base_moved(C, V)).   % A COMPLETE OBJECT OF A CLASS THIS MODEL LAYS OTHERWISE than the ABI (0.235; cpp_empty_vbases_laid/3): refused by name where it is built
+cpp_ctor(C, Args, Name) :- cpp_ics_ctor(C, Args, V), \+ ( V == none, \+ nb_current('$cpp_uneval', yes) ), !, cpp_ics_ctor_go(V, C, Args, Name).   % by the implicit conversion sequences, each type told (1.6.295)
 cpp_ctor(C, Args, Name) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), once(( cpp_listed_arg(Args) ; cpp_ell_ctors(C, Args) )), \+ nb_current('$cpp_copy_init', C), cpp_not_abstract(C), catch(cpp_ctor_lists(C, Args, V), _, fail), !,   % braced arguments ranked, as a function's (1.6.250)
     ( V = best(c(plain, Ps)) -> cpp_ell_list_check(Ps, Args, constructor), cpp_class(C, cls(_, _, Ms, _, _, _)), nb_setval('$cpp_copy_init', none), cpp_ctor_acc_ok(C, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_list_ctor_narrow(C, Ps, Args), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name) ; V = best(_) -> cpp_member_template_ctor(C, Args, Name) ; V = tie(Ts) -> cpp_lists_tied(ctor(C, direct), C, Ts, Args) ; V = own(Ts) -> cpp_list_copy_tied(C, Ts, Args)
     ; cpp_ctor_notes(call, C, Args, Ns), cpp_noted(no_matching_ctor(C), Ns, W), cpp_refuse_prog(W) ).
@@ -1751,6 +1765,8 @@ cpp_gone_notes(_, _, 0, []) :- !.
 cpp_gone_notes(K, C, _, [n(in(C, L), [W, ' is implicitly deleted because ''', S, ''' has a user-declared move ', X])]) :- memberchk(K-W, [copy-'copy constructor', assign-'copy assignment operator']),
     \+ cpp_defaulted_at(C, K, _), '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !,   % (one that the class writes and defaults is no implicit one, [class.copy.ctor]/6)
     cpp_class_own_name(C, S).
+%% ... a move that the class has not declared is its copy, which its own other move member deletes (1.6.294)
+cpp_gone_notes(K, C, D, Ns) :- memberchk(K-K1-S, [move-copy-move_ctor, massign-assign-move_assign]), \+ cpp_sdecl(C, S, _), cpp_gone_notes(K1, C, D, Ns), Ns = [n(_, [_, _, _, ''' has a user-declared move ', _])], !.
 cpp_gone_notes(K, C, D, Ns) :- cpp_gone_parts(K, C, D, Ns).
 cpp_gone_parts(default, C, _, [n(class(C), ['default constructor of ''', S, ''' is implicitly deleted because all data members are const-qualified'])]) :- cpp_union_all_const(C), !, cpp_class_own_name(C, S).
 cpp_gone_parts(K, C, D, Ns) :- cpp_special_words(K, W), cpp_class_own_name(C, S), cpp_gone_part(C, Pl, Part, T, Q), ( cpp_gone_why(K, Part, T, Q, Y, Next) ; cpp_gone_inacc(C, K, Part, T, Q, Y), Next = none ), !,

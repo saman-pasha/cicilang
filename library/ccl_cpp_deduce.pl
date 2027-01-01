@@ -23,7 +23,7 @@ cpp_refs_better(Hs, _, Hs).
 %% ... AND BEFORE BOTH, WHERE EACH ARGUMENT'S CONVERSION HAS ITS RANK, THE ONES THAT NO OTHER IS BETTER THAN ([over.match.best]/2; 1.6.271): `a(ci, ar)' over `a(T &, ...)' and
 %% `a(const int &, U (&)[3])' is the second's, whose second conversion is no ellipsis; the older count took the first, with no word
 cpp_ics_left(Hs, As, Bs) :- Hs = [_, _|_], nb_getval('$cpp_in_lib', no), findall(H-Ps, ( member(H, Hs), arg(3, H, F), arg(4, H, B), cpp_ics_ps(F, B, Ps) ), HPs), length(Hs, N), length(HPs, N),
-    cpp_ics_undominated(HPs, As, Bs), !.
+    ( cpp_ics_undone(HPs, As, Bs) -> true ; cpp_ics_undominated(HPs, As, Bs) ), !.
 cpp_ics_left(Hs, As, Bs) :- cpp_fewest_conversions(Hs, Hs1), cpp_refs_better(Hs1, As, Bs).
 %% ... the parameters of the instance, a pack's each its own (1.6.284): `v(1, 2)' over `v(T, ...)' and `v(T, U...)' was the first's, whose second conversion is the ellipsis's
 cpp_ics_ps(F, B, Ps) :- ( F = function(_, _, _, _, Ps0, _, _) -> true ; F = method(_, _, _, _, Ps0, _, _) -> true ; F = ctor(_, _, Ps0, _, _) ), is_list(Ps0), cpp_params_own(Ps0, Ps1),
@@ -70,7 +70,11 @@ cpp_most_special_member(_, [H|Hs], B) :- ( Hs \== [] -> findall(K-F, ( nth0(K, [
 cpp_most_special_fn([H|_], All, H) :- \+ ( member(Y, All), Y \== H, cpp_fn_beats(Y, H) ), !.
 cpp_most_special_fn([_|Hs], All, H) :- cpp_most_special_fn(Hs, All, H).
 %% ... the more specialized, else of two that are as special as each other the more constrained (1.6.214, cpp_more_constrained/2)
-cpp_fn_beats(Y, H) :- once(cpp_fn_more_special(Y, H)), ( \+ cpp_fn_more_special(H, Y) -> true ; nb_getval('$cpp_in_lib', no), cpp_fn_constr(Y, CY), cpp_fn_constr(H, CH), CY = c(TPs, Qs), once(( memberchk(requires(_), TPs) ; is_list(Qs), memberchk(requires(_), Qs) )), catch(cpp_more_constrained(CY, CH), _, fail) ), !.
+cpp_fn_beats(Y, H) :- once(cpp_fn_more_special(Y, H)), ( \+ cpp_fn_more_special(H, Y) -> true ; nb_getval('$cpp_in_lib', no), cpp_fn_constr(Y, CY), cpp_fn_constr(H, CH), CY = c(TPs, Qs), once(( memberchk(requires(_), TPs) ; is_list(Qs), memberchk(requires(_), Qs) )), cpp_fn_params_alike(Y, H), catch(cpp_more_constrained(CY, CH), _, fail) ), !.
+%% ... where the two have the same parameters, the template's and the function's ([temp.func.order]/6.2.2; 1.6.295): `f(1)' over `f(T)' and a constrained `f(const T &)' is ambiguous
+cpp_fn_params_alike(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)) :- cpp_fn_tparams(TPs, Ns), cpp_fn_tparams(TPs2, Ms), length(Ns, K), length(Ms, K), findall(M-base([], [typedef(N)]), ( nth1(I, Ms, M), nth1(I, Ns, N), M \== N ), B), arg(5, F, Ps), arg(5, G, Qs0), ( B == [] -> Qs = Qs0 ; cpp_subst(Qs0, B, Qs) ),
+    length(Ps, J), length(Qs, J), \+ ( nth1(I1, Ps, P), nth1(I1, Qs, Q), cpp_param_type_of(P, T), cpp_param_type_of(Q, U), T \== U ).
+cpp_fn_tparams(TPs, Ns) :- findall(N, member(tparam(_, N, _), TPs), Ns).
 cpp_fn_constr(h(_, TPs, function(_, Qs, _, _, _, _, _), _, _), c(TPs, Qs)).
 cpp_fn_more_special(h(_, TPsX, function(_, _, _, _, PsX, _, _), _, _), h(_, TPsY, function(_, _, _, _, PsY, _, _), _, _)) :-
     \+ ( cpp_has_pack_param(PsX), \+ cpp_has_pack_param(PsY) ),   % A FUNCTION PARAMETER PACK IS LESS SPECIALIZED than a parameter that is none ([temp.deduct.partial]/8; 0.99): `f(F &&, A0 &&)' beats `f(F &&, Args &&...)' for two arguments, where the pack's overload had won libc++'s `__invoke' for a pointer to data member

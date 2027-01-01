@@ -82,6 +82,7 @@
 :- use_module(library(ccl_cpp_class)).
 :- use_module(library(ccl_cpp_layout)).
 :- use_module(library(ccl_cpp_overload)).
+:- use_module(library(ccl_cpp_ics)).
 :- use_module(library(ccl_cpp_virtual)).
 :- use_module(library(ccl_cpp_init)).
 :- use_module(library(ccl_cpp_stmt)).

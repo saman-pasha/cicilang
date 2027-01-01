@@ -696,7 +696,7 @@ cpp_pf_free_name(Src, S) :- atom(Src), cpp_pf_ns_name(Src, fn, S).
 cpp_pf_short(operator(Op), S) :- !, cpp_pf_op(Op, S).
 cpp_pf_short(Src, S) :- atom(Src), atomic_list_concat(Ss, '.', Src), ccl_last(Ss, S).
 cpp_pf_op(conv(T), S) :- !, cpp_pf_type(w([]), T, TS), atom_concat('operator ', TS, S).
-cpp_pf_op(literal(Sfx), S) :- !, atom_concat('operator""', Sfx, S).
+cpp_pf_op(literal(Sfx0), S) :- !, cpp_lit_real(Sfx0, Sfx), atom_concat('operator""', Sfx, S).
 cpp_pf_op(Op, S) :- memberchk(Op, [new, delete, co_await]), !, atom_concat('operator ', Op, S).
 cpp_pf_op(Op, S) :- atom_concat(operator, Op, S).
 %% A SOURCE LOCATION ([support.srcloc.cons]): `__builtin_source_location()' is the address of a constant of libc++'s

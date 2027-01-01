@@ -15211,6 +15211,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   : virtual V` and `D : V`, each with its own f, was refused; two overriders over a base of a virtual base, over two
   subobjects of one class and in a class template's instance were taken; a class derived from a refused one is asked
   no more. Fixtures `iw_r24.cpp`, `iw_w12.cpp`. (1.6.294)
+- **A move that the class has not declared is the copy that its other move member deletes, in the notes too**
+  (`cpp_gone_notes/4`): `copy constructor is implicitly deleted because 'C' has a user-declared move assignment
+  operator` after a base's `has a deleted move constructor`. Fixture `iw_r21.cpp`. (1.6.294)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -29172,6 +29175,9 @@ in the first topic (The ccllib gate).
   frees what it is given. A road that frees beside one that does not leaves the parameter dangling
   (`ck_merge_state/3`). Any other function of the program that frees through a plain parameter is refused as before:
   its parameter is written `own`. Fixtures `iw_r15.cpp`, `iw_r16.cpp`, the faults `iw_f2.cpp`. (1.6.294)
+- **`std::move` of a record that owns nothing is its copy** (`ck_moves_library/1`; [expr.xvalue],
+  [class.copy.ctor]/14): `f(std::move(p))` of a parameter by value and `return std::move(p);` of a member, over
+  `struct P { int a = 0; };`, were `move of a non-owner: 'p'` in every version. Fixture `iw_r30.cpp`. (1.6.294)
 
 ## The lowering
 - A TARGET THAT HAS NO THREAD'S STORAGE (1.6.196; clang's DarwinTargetInfo; `ir_tls_target/1`): macOS below 10.7, a

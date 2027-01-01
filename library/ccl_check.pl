@@ -6881,6 +6881,9 @@ ck_moves_library(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_i
 %% non-owner: 'f'' -- a closure is an object of a class that the program does not write, and what the move names is what a copy of
 %% it names, its captures; one that holds an object with a destructor stays refused, its bytes copied would be destroyed twice
 ck_moves_library(E) :- ccl_lang(cpp), catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, base(_, [struct(N, _)])), _, fail), catch('$cpp_pf_closure'(N, _, _), _, fail), \+ catch(cpp_dtor(N, _), _, fail), !.
+%% ... AND A RECORD OF THE PROGRAM THAT OWNS NOTHING (1.6.294; [expr.xvalue], [class.copy.ctor]/14): `f(std::move(p))' of a parameter by value and `return std::move(p);' of a member, over `struct P { int a = 0; };',
+%% were `move of a non-owner: 'p'' in every version; its move is its copy. One that a destructor ends is made by its constructor, and never comes here
+ck_moves_library(E) :- ccl_lang(cpp), catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, R), _, fail), R = base(_, [S]), ( S = struct(N, _) ; S = union(N, _) ), \+ catch(cpp_dtor(N, _), _, fail), !.
 %% the parameters of a function type, or of a pointer to one
 ck_fn_params(T, Ps) :- ccl_resolve_type(T, T1), ( T1 = fn(_, Ps, _) -> true ; T1 = ptr(_, FT), ccl_resolve_type(FT, fn(_, Ps, _)) ).
 ck_exprs([], St, St).

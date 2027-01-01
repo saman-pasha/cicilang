@@ -217,6 +217,7 @@ cpp_arith_arg(A, A1) :- catch(cpp_arg_type(A, AT0), _, fail), ccl_unref(AT0, AT)
 cpp_viable_cands(Cs, As, Vs) :- ( nb_getval('$cpp_in_lib', no), exclude(cpp_cand_misfits(As), Cs, Vs0), Vs0 \== [] -> Vs = Vs0 ; Vs = Cs ).
 %% ... AND AN ELLIPSIS IS THE WORST OF ALL ([over.best.ics]/3.3 [over.ics.rank]/2; 1.6.247): `f(1)' over `f(...)' and `f(C)' of a `C(int)' took the ellipsis where it was declared
 %% first, each score 0; one whose ellipsis takes an argument goes out where another, of its own parameters before, takes the rest by a class's conversion
+cpp_cand_misfits(As, Ps) :- nb_getval('$cpp_in_lib', no), cpp_ics_misfit(As, Ps, B), !, B == yes.   % (1.6.295)
 cpp_cand_misfits(As, Ps) :- catch(cpp_int_ptr_misfit(Ps, As), _, fail).
 cpp_cand_misfits(As, Ps) :- nb_getval('$cpp_in_lib', no), catch(cpp_cand_bad(Ps, As, 1, call, none, fn, _, _), _, fail), !.   % ... by the candidates' notes' test (1.6.247): `f(s)' over an lvalue s took `f(S &&)' beside `template <class T> int f(T &&)' and beside `f(...)', with no word
 %% A CALL QUALIFIED BY THE LIBRARY'S NAMESPACE FINDS NONE OF THE PROGRAM'S OWN FUNCTIONS OF THE NAME (0.221; [namespace.qual]/2):

@@ -1224,6 +1224,7 @@ cpp_conv_fn_at(How, C, K, RT, RCT, D, L, Qs) :- K < 16, K1 is K + 1, cpp_base_sc
 cpp_conv_ranked(C, RT, Cs, Ds) :- findall(R-(CT0-Qs), ( member(CT0-Qs, Cs), ( catch(( cpp_conv_ct(C, CT0, CT), ccl_resolve_type(CT, R0), cpp_conv_result_type(R0, RCT), ( cpp_conv_mode(exact, RT, RCT) -> R1 = 0 ; cpp_conv_rank(RT, RCT, R1) ) ), _, fail) -> R = R1 ; R = 3 ) ), Ks0), keysort(Ks0, Ks), findall(X, member(_-X, Ks), Ds).
 cpp_conv_rank(RT, RCT, R) :- ccl_is_arith(RCT), \+ ir_bool_type(RT), !, ( cpp_conv_promotes(RT, RCT) -> R = 1 ; R = 2 ).
 cpp_conv_rank(ptr(_, P0), ptr(_, A0), R) :- !, once(ccl_resolve_type(P0, P)), once(ccl_resolve_type(A0, A)), cpp_level_cv(P, Q1), cpp_level_cv(A, Q2), subtract(Q2, Q1, []), ( Q1 == Q2 -> R = 1 ; R = 2 ).
+cpp_conv_rank(RT, ptr(_, _), 2.5) :- ir_bool_type(RT), !.   % a pointer to bool, the worst of its rank ([over.ics.rank]/4.1; 1.6.295): `bool b = x;' over `operator int()' and `operator const char *()' was ambiguous
 cpp_conv_rank(_, _, 2).
 cpp_conv_promotes(base(_, [double]), base(_, [float])) :- !.
 cpp_conv_promotes(base(_, S), RCT) :- S == [int], ccl_promote(RCT, T), T = base(_, [int]).
@@ -2818,7 +2819,7 @@ cpp_agg_usable(base(Q, _)) :- memberchk(constexpr, Q).
 %% spelling); the program still builds the object at run time. `constexpr OptBool none, yes(true);' had no value, so
 %% `static_assert(!none.has_value() && yes.has_value())' did not fold (within.cpp, libc++ 22) -- it passed unasked until a
 %% condition that does not fold was refused
-cpp_note_constexpr_object(N, T, CName, Args) :- atom(N), cpp_eval_watch, catch(cpp_with_ce(cpp_eval_construct(T, CName, Args, AV)), _, fail), !,
+cpp_note_constexpr_object(N, T, CName, Args) :- atom(N), cpp_eval_watch, ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), ( catch(cpp_with_ce(cpp_eval_construct(T, CName, Args, AV)), _, fail) -> nb_setval('$cpp_warns', Ws) ; nb_setval('$cpp_warns', Ws), fail ), !,   % (the object's own evaluation said its words, 1.6.294)
     cpp_note_local_agg(N, T, '$value'(AV)), ( nb_current('$cpp_in_lib', no) -> nb_setval('$cpp_cx_seen', yes) ; true ).
 cpp_note_constexpr_object(N, _, _, _) :- ( atom(N), nb_current('$cpp_in_lib', no) -> cpp_object_faulted(N) ; true ).
 %% ... and a constexpr array of class objects, `constexpr S loc[2] = {1, 2}; static_assert(loc[1].a == 2);' (1.6.196, cpp_const_array/3)

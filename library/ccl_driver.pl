@@ -3588,7 +3588,7 @@ dr_value_text(ret_only(_), ['functions that differ only in their return type can
 dr_value_text(deleted_late(_), ['deleted definition must be first declaration']).   % (1.6.291)
 %% A USER-DEFINED LITERAL THAT NO LITERAL OPERATOR TAKES (1.6.85; [lex.ext]/3-/8; cpp_udl_note/3): clang++'s words by the literal's
 %% kind (cpp_udl_check/2)
-dr_value_text(udl_none(Sfx, K), ['no matching literal operator for call to ''operator""', Sfx, '''', Tail]) :- dr_udl_tail(K, Tail).
+dr_value_text(udl_none(Sfx0, K), ['no matching literal operator for call to ''operator""', Sfx, '''', Tail]) :- cpp_lit_real(Sfx0, Sfx), dr_udl_tail(K, Tail).
 dr_value_text(base_twice(B), ['base class ''', S, ''' specified more than once as a direct base class']) :- dr_class_spelled(B, S).   % (1.6.196)
 dr_value_text(base_flexible(B), ['base class ''', S, ''' has a flexible array member']) :- dr_class_spelled(B, S).   % (1.6.214)
 dr_value_text(base_union, ['unions cannot be base classes']).
