@@ -49,6 +49,7 @@ ccl_declared(N, T) :- ( ccl_fr_find('$ccl_scope', N, T0) -> T = T0 ; ccl_gdeclar
 %% ccl_enumr_int/2)
 ccl_gdeclared(N, T) :- var(T), !, ccl_gentry(N, E), ( E = '$enumr'(Tag, F) -> ccl_enumr_members(Tag, F, Es), T = base([], [enum(Tag, Es)]) ; T = E ).
 ccl_gdeclared(N, T) :- ccl_nm_get('$ccl_g:', N, '$enumr'(Tag, F)), !, ccl_enumr_members(Tag, F, Es), T = base([], [enum(Tag, Es)]).
+ccl_gdeclared(N, T) :- nonvar(T), !, ccl_gdeclared(N, T0), T = T0.   % a question that gives a form asks the name's own type, the first (1.6.296): one of `fn(rref(_, _), _, _)' found another overload's further down, and the cache kept it as the name's
 ccl_gdeclared(N, T) :- ccl_cached_named('$ccl_g:', N, T, ( ccl_tab_member('$ccl_gscope', N, E), ( E = '$enumr'(Tag, F) -> ccl_enumr_members(Tag, F, Es), T = base([], [enum(Tag, Es)]) ; T = E ), ! )).
 ccl_gentry(N, E) :- ccl_cached_named('$ccl_g:', N, E, ccl_tab_find('$ccl_gscope', N, E)).
 ccl_declared_id(N, T) :- ( ccl_fr_find('$ccl_scope', N, T0) -> T = T0 ; ccl_gentry(N, E), ( E = '$enumr'(Tag, F) -> ( ccl_enumr_int(Tag, F) -> T = base([], [int]) ; ccl_enumr_members(Tag, F, Es), T = base([], [enum(Tag, Es)]) ) ; T = E ) ).
