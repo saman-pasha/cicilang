@@ -13378,7 +13378,7 @@ ir_gtruth_const(E, 1) :- catch(ir_gaddress(E), _, fail), !.   % ... a string lit
 %% ... the offset of the base that T points at in the class whose object's address E is
 ir_gup_offset(E, T, K) :- E \= init(_), ir_class_pointee(T, A), catch(ccl_type_of(E, ET0), _, fail), ccl_resolve_type(ET0, ET), ( ET = ptr(_, Q) ; ET = arr(_, Q) ), !, ccl_resolve_type(Q, base(_, [struct(D, _)])), atom(D), D \== A, ir_down_offset(D, A, K), K > 0.
 ir_gconst_refuse(E) :- ccl_lang(c), E \= init(_), ( ir_gnot_constant(E) -> true ; ir_gread(E) ), !,
-    ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), nb_getval('$ir_line', L), forall(( ck_sub_term(X, E), compound(X), X = index(A, I) ), ir_index_warn(A, I)), ir_late_warns(L), ir_fail(not_constant_init).
+    ( nb_getval('$ir_fn', file), nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), nb_getval('$ir_line', L), forall(( ck_sub_term(X, E), compound(X), X = index(A, I) ), ( ( ck_sub_term(Z, E), compound(Z), Z = addr(W), W == X -> nb_setval('$ir_in_addr', X) ; true ), ir_index_warn(A, I), nb_setval('$ir_in_addr', none) )), ir_late_warns(L), ir_fail(not_constant_init).   % (an address one past the end is no access, 1.6.300)
 ir_gconst_refuse(E) :- ir_fail(global_init(E)).
 ir_glit_fold(E, E) :- ( E = addr(_) ; ir_no_lits(E) ), !.
 ir_glit_fold(member(E0, F), E) :- atom(F), ir_glit_fold(E0, compound_lit(T, init(Is))), catch(( ccl_resolve_type(T, R), ccl_members_of(R, Ms) ), _, fail), ccl_member_pos(Ms, F, 0, I), I1 is I + 1, ccl_nth(I1, Ms, member(MT, _, _)), !,

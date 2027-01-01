@@ -155,11 +155,18 @@ cpp_ics_list_explicit(C, Vs, A, L) :- cpp_ics_ctor_set(C, [A], direct, Ks0), fin
     ;   V = best(t(h(_, _, ctor(L, Qs, _, _, _), B, _))), ( memberchk(explicit, Qs) -> true ; cpp_explicit_under(C, Qs, B) ) ).
 %% ... said of a call's arguments, with the constructor's note and the parameter's
 cpp_ics_listed(_, Id, As) :- cpp_ics_array_lists(Id, As), fail.
+cpp_ics_listed(Who, Id, As) :- \+ \+ catch('$cpp_mem_del'(_, '$ctor', _, _, _), _, fail), cpp_ics_gone_conv(Who, Id, As), fail.
 cpp_ics_listed(Who, Id, As) :-
     (   member(A0, As), nonvar(A0), A0 = init(_), ( Id = p(Ps) ; Id = m(_, Ps) ; Id = t(H), H = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Ps) ), nth1(I, As, A), nonvar(A), A = init(_), nth1(I, Ps, P), cpp_ics_arg(A, v(list, _, list(Vs), _, _)), Vs \== [],
         ( P = param(PT, PN) ; P = param(PT, PN, _) ), cpp_ics_type(PT, N0), ( ( N0 = lr(N) ; N0 = rr(N) ) -> true ; N = N0 ), N = b(_, class(C)), \+ cpp_lib_class(C), \+ catch(cpp_aggregate_class(C), _, fail), catch(cpp_class(C, _), _, fail), \+ ( Vs = [v(U, _, _, _, _)], U = b(_, class(D)), ( D == C -> true ; cpp_derives(D, C) ) ), cpp_ics_list_explicit(C, Vs, A, L)
     ->  ( cpp_ics_note(Who, Id, _, n(Pl, _)) -> cpp_param_note(PN, NW), Ns = [n(Pl, NW)] ; Ns = [] ), cpp_refuse_prog(with_notes(explicit_copy_list, [n(in(C, L), ['explicit constructor declared here'])|Ns]))
     ;   true ).
+%% ... NOR AN ARGUMENT WHOSE CONVERSION CHOOSES A DELETED CONSTRUCTOR ([dcl.fct.def.delete]/2; 1.6.214, with the parameter's note here since 1.6.300): by value `conversion function from 'double' to 'N' invokes a deleted
+%% function' and the parameter, for a reference `attempt to use a deleted function'
+cpp_ics_gone_conv(Who, Id0, As) :- ( Id0 = at(_, Id) -> true ; Id = Id0 ), once(cpp_ics_id_params(Id, Ps)), nth1(I, As, A), nonvar(A), A \= init(_), nth1(I, Ps, P), cpp_param_type_of(P, T0), cpp_ics_arg(A, V), cpp_ics_type(T0, N), cpp_ics_of(N, T0, V, user, S), S = user(ct(C, d(Ds), _), _), !,
+    cpp_arg_words(A, AS), '$cpp_del_line'(C, '$ctor', Ds1, L), Ds1 =@= Ds, cpp_class_bare(C, CB), N1 = n(in(C, L), ['\'', CB, '\' has been explicitly marked deleted here']),
+    ( ( T0 = ref(_, _) ; T0 = rref(_, _) ) -> cpp_refuse_prog(with_notes(deleted_use, [N1])) ; true ), dr_class_spelled(C, CS), arg(2, P, PN), cpp_param_note(PN, NW), ( Who = member(Cl, _, _), cpp_closure_place(Cl, _, LC, _) -> Ns = [N1, n(LC, NW)] ; cpp_ics_note(Who, Id0, _, n(Pl, _)) -> Ns = [N1, n(Pl, NW)] ; Ns = [N1] ),
+    cpp_refuse_prog(with_notes(fault(['conversion function from \'', AS, '\' to \'', CS, '\' invokes a deleted function']), Ns)).
 %% ... nor a list for an array's reference whose element narrows, which ranks no candidate and makes the call ill-formed ([over.ics.list]/6, [dcl.init.list]/7; 1.6.296): `test<int>({1.5})' of `test(D (&&)[1])'
 cpp_ics_array_lists(Id, As) :- ( member(A0, As), nonvar(A0), A0 = init(_), ( Id = p(Ps) ; Id = m(_, Ps) ; Id = t(H), H = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Ps) ) -> forall(( nth1(I, As, A), nonvar(A), A = init([_|_]), nth1(I, Ps, P), cpp_param_type_of(P, PT0), catch(cpp_type_or_self(PT0, PT1), _, fail), ccl_unref(PT1, PT), catch(ccl_resolve_type(PT, arr(_, _)), _, fail) ), cpp_narrow_list(PT, A)) ; true ).
 cpp_ics_list_made(best(K), C, Is, user(ct(C, K, il), Is)) :- !.
@@ -206,7 +213,7 @@ cpp_ics_scope(D, E) :- catch(cpp_direct_bases(D, Bs), _, fail), member(B, Bs), a
 cpp_ics_closure(C) :- atom(C), sub_atom(C, _, _, _, 'lambda.'), !.
 cpp_ics_ret_type(cv(E, CT, _, _), T) :- atom(E), cpp_type_or_self(CT, T0), ccl_unref(T0, T).
 %% THE CONVERTING CONSTRUCTORS of a class that take V by a standard conversion ([over.best.ics]/4, [over.match.copy]), as rows of the one set, its templates and the deleted ones among them
-cpp_ics_made(C, V, Ws) :- \+ cpp_lib_class(C), \+ cpp_ics_closure(C), V = v(_, _, _, _, A), cpp_ics_ctor_set(C, [A], copy, Ks1), findall(k(d(Ps), Ps, no, plain), ( catch('$cpp_mem_del'(C, '$ctor', _, Ps, _), _, fail), cpp_arity_fits(Ps, 1), \+ cpp_copy_or_move(C, Ps) ), Ks2), append(Ks1, Ks2, Ks),
+cpp_ics_made(C, V, Ws) :- \+ cpp_lib_class(C), \+ cpp_ics_closure(C), V = v(_, _, _, _, A), cpp_ics_ctor_set(C, [A], copy, Ks1), findall(k(d(Ps), Ps, no, plain), ( catch('$cpp_mem_del'(C, '$ctor', Qd, Ps, _), _, fail), \+ ( is_list(Qd), memberchk(explicit, Qd) ), cpp_arity_fits(Ps, 1), \+ cpp_copy_or_move(C, Ps) ), Ks2), append(Ks1, Ks2, Ks),
     ( Ks == [] -> Ws = [] ; cpp_as_callee(C, cpp_ics_rows(Ks, [V], std, Ws0)), findall(W, ( member(W, Ws0), W = w(_, Ss, _), \+ memberchk(none, Ss) ), Ws) ).
 %% the constructors of a class as the candidates of some arguments, How `direct' or `copy', which takes no explicit one
 cpp_ics_ctor_set(C, As, How, Ks) :- ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ), length(As, N),
@@ -426,7 +433,8 @@ cpp_ics_rows([], _, _, []).
 cpp_ics_rows([k(Id, Ps, Va, Kd)|Ks], Vs, M, [w(Id, Ss, Kd)|Rs]) :- cpp_ics_row(Vs, Ps, Va, M, Ss), !, cpp_ics_rows(Ks, Vs, M, Rs).
 cpp_ics_row([], _, _, _, []).
 cpp_ics_row([V|Vs], [], Va, M, [S|Ss]) :- !, ( Va == yes -> ( V = v(list, _, _, _, _) -> S = ellist ; S = ell ) ; S = none ), cpp_ics_row(Vs, [], Va, M, Ss).
-cpp_ics_row([V|Vs], [P|Ps], Va, M, [S|Ss]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_ics_type(PT, N), cpp_ics_of(N, PT, V, M, S), cpp_ics_row(Vs, Ps, Va, M, Ss).
+cpp_ics_row([V0|Vs], [P|Ps], Va, M, [S|Ss]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_ics_type(PT, N), ( V0 = v(_, _, _, _, A0), nonvar(A0), A0 = move(X), cpp_read_move(PT, X), cpp_ics_arg(X, V1) -> V = V1 ; V = V0 ), cpp_ics_of(N, PT, V, M, S),   % (the read's own move of an instance's object, whose place a reference binds, 1.6.300: a call over `vector<int> &' of ccllib was `no matching function' since 1.6.295)
+    cpp_ics_row(Vs, Ps, Va, M, Ss).
 %% A FUNCTION THAT WANTS A LITERAL'S CHARACTERS AS NO CONSTANTS' IS BEHIND EACH OTHER, WHATEVER THE OTHER ARGUMENTS SAY (clang's IsIllFormedConversion; 1.6.300): `f("a", 1)' over `f(char *, int)' and `f(const char *, long)' is the second, and was ambiguous since 1.6.295
 cpp_ics_beats(w(_, Ss, _), w(_, Ts, _)) :- ( memberchk(strw, Ss) ; memberchk(strw, Ts) ), cpp_ics_ill(Ss, Ts, R), R \== same, !, R == better.
 cpp_ics_beats(w(I, Ss, K), w(J, Ts, L)) :- cpp_ics_cmps(Ss, Ts, Rs), ( memberchk(worse, Rs) -> cpp_ics_rev_same(I, J), Bt = no ; memberchk(better, Rs) -> Bt = yes ; Bt = no ),

@@ -1,3 +1,6 @@
 opbuiltin1.cpp:3: error: use of overloaded operator '+' is ambiguous (with operand types 'C' and 'int')
+opbuiltin1.cpp:1: note: candidate function
 opbuiltin1.cpp:3: error: use of overloaded operator '+' is ambiguous (with operand types 'D' and 'int')
+opbuiltin1.cpp:2: note: candidate function
 opbuiltin1.cpp:3: error: use of overloaded operator '==' is ambiguous (with operand types 'D' and 'int')
+opbuiltin1.cpp:2: note: candidate function

@@ -1,4 +1,5 @@
 // arrays of objects that own in a new-expression: new T[n], its values, a struct's, arrays of arrays, placement, a template's; delete[] drops each (1.6.214)
+#include <new>
 #include <vector.pl>
 #include <string.h>
 #include <string.pl>
