@@ -2753,12 +2753,14 @@ cpp_call(_, id(F), As, E) :- !, ( cpp_fn_best(F, As, Ps, D) -> ( cpp_no_overload
     ;   cpp_object_call_words(id(F), As, W) -> cpp_refuse_prog(W)   % ... AND A LOCAL OBJECT THAT NO operator() OF ITS CLASS TAKES THE ARGUMENTS OF, OR WHOSE CLASS HAS NONE (1.6.67)
     ;   cpp_ptr_lref_misfit(id(F), As, W) -> cpp_refuse_prog(W)
     ;   cpp_use_cdecl(F), cpp_fill_defaults(F, As, As1), cpp_ref_args(F, As1, As2), E = call(id(F), As2) ).   % a C function a header declares in C++'s words, its types resolved (0.227, cpp_use_cdecl/1)
-cpp_call(Ctx, ccast(_, R, X0), As, E) :- ( R = ref(_, T) ; R = rref(_, T) ), cpp_this_form(X0, X),   % A CALL THROUGH A CAST TO A REFERENCE CALLS THE OPERAND ([expr.static.cast]: the cast names the object, an lvalue or an xvalue; 0.93): libc++ 18's `__invoke' writes `static_cast<_Fp &&>(__f)(static_cast<_Args &&>(__args)...)', and the callee reached the lowering as the cast itself
+cpp_call(Ctx, ccast(_, R, X0), As, E) :- ( R = ref(_, T) ; R = rref(_, T) ), \+ ( nb_getval('$cpp_in_lib', no), catch(cpp_class_of_type(T, C9), _, fail), atom(C9), \+ cpp_lib_class(C9), \+ cpp_ics_closure(C9) ), cpp_this_form(X0, X),   % (an object of the program's class is called as what the cast names, its const and its category, 1.6.296)
+      % A CALL THROUGH A CAST TO A REFERENCE CALLS THE OPERAND ([expr.static.cast]: the cast names the object, an lvalue or an xvalue; 0.93): libc++ 18's `__invoke' writes `static_cast<_Fp &&>(__f)(static_cast<_Args &&>(__args)...)', and the callee reached the lowering as the cast itself
     (   cpp_class_of_type(T, C)
     ->  cpp_operand_class(Ctx, X, D),                                                    % ... AND A CAST TO A BASE'S REFERENCE CALLS THE BASE'S operator() OVER THE BASE SUB-OBJECT (0.94): libc++ 18's `__map_value_compare' writes `static_cast<const _Compare &>(*this)(x.first, y.first)' over its empty base `less<K>', and `*this' -- the reader's `deref(this)', the bare atom -- was untyped, so the guard below took the operand's road and the comparator called ITSELF until the stack was gone (every map of strings segfaulted before its first line). The operand `*this' is the class being walked; a class the cast does not change takes the operand's road, a base of it its own operator() -- dispatched when virtual, as `(*p)(a)' is
         ( D == C -> cpp_call(Ctx, X, As, E) ; cpp_base_hops(D, C, Hops0), cpp_base_operator_call(X, C, Hops0, As, E) )
     ;   cpp_call(Ctx, X, As, E) ), !.
-cpp_call(Ctx, F, As, E) :- ( F = move(X0) -> true ; cpp_std_move_call(F, X0) ), !, cpp_call(Ctx, X0, As, E).   % ... AND THROUGH `std::move' THE OBJECT IT NAMES (0.206): libc++'s `basic_string::resize_and_overwrite' calls `std::move(__op)(data(), __n)', and the call of a `move' reached the lowering
+cpp_call(Ctx, F, As, E) :- ( F = move(X0) -> true ; cpp_std_move_call(F, X0) ), !,
+    ( nb_getval('$cpp_in_lib', no), catch(( cpp_quiet_type(Ctx, X0, _, T0), T0 \== unknown, ccl_unref(T0, T), cpp_class_of_type(T, C) ), _, fail), atom(C), \+ cpp_lib_class(C), \+ cpp_ics_closure(C) -> cpp_call(Ctx, ccast(static, rref([], T), X0), As, E) ; cpp_call(Ctx, X0, As, E) ).   % ... AND THROUGH `std::move' THE OBJECT IT NAMES (0.206): libc++'s `basic_string::resize_and_overwrite' calls `std::move(__op)(data(), __n)', and the call of a `move' reached the lowering
 cpp_call(Ctx, F, As, E) :- cpp_call_value(Ctx, F, As, E).
 %% A MEMBER OF A CALL'S CLASS VALUE WITH A DESTRUCTOR (1.6.149; [class.temporary]/4): `lit(9).v' and `lit(9).get()' read the call's
 %% value and never destroyed it, where `Q(9).v' did; the value initializes a temporary of the statement, destroyed at its end, and the
@@ -5316,7 +5318,7 @@ cpp_op_notes(Op, A, Args, Ns) :- nb_getval('$cpp_in_lib', no), length(Args, NA),
     findall(K-n(fn(operator(O), L), T), ( member(I-t(O, L, TPs, Ps, V, As), Ts), cpp_op_tmpl_why(TPs, Ps, V, As, N1, none, K0, T), cpp_op_key(Bi, 2, K0, Ps, L, I, K) ), KN3),
     append([KN1, KN2, KN3], KNs), msort(KNs, So), findall(N, member(_-N, So), Ns).
 %% ... the free functions that the lookup finds there: of a namespace around or of an operand's, no hidden friend of another class (1.6.280)
-cpp_op_free_fn(O, As, L, Ps, V, F-K) :- cpp_free_operator(O, As, F), cpp_fn_cand(operator(O), L, Ps, V), ( catch(cpp_params_key(Ps, K0), _, fail) -> K = K0 ; K = none ), \+ cpp_op_unseen(O, F, K, Ps), cpp_op_found(O, F, K, L, As).
+cpp_op_free_fn(O, As, L, Ps, V, F-K) :- cpp_free_operator(O, As, F), cpp_fn_cand(operator(O), L, Ps, V), ( catch(cpp_params_key(Ps, K0), _, fail) -> K = K0 ; K = none ), \+ cpp_op_unseen(O, F, K, Ps), \+ cpp_friend_elsewhere(operator(O), L, Ps, As), cpp_op_found(O, F, K, L, As).
 %% ... ([over.match.oper]/3.2): one of the nearest namespace around that declares the operator, of a namespace that a using-directive names, or of an operand's class's; and a friend that its
 %% class alone declares where an operand is of that class
 cpp_op_found(Op, F, K, L, As) :- ( catch('$cpp_op_ns'(F, K, FP), _, fail) -> cpp_op_ns_found(F, FP, As) ; member(A, As), cpp_adl_arg_class(A, C), catch('$cpp_friend_inst'(C, Fs), _, fail), member(function(L, _, _, operator(Op), _, _, _), Fs) ), !.
@@ -5710,6 +5712,7 @@ cpp_free_operator_call(Op, A, Args, E) :-
 %% t, a::S s) { return t + s; } }' takes no `int operator+(a::S, a::S)' of the file, clang++'s `invalid operands to binary expression'; it was
 %% called. An operand's class or enumeration of the operator's own namespace finds it still ([basic.lookup.argdep]); a unit that declares an
 %% operator by a using-declaration or that names a namespace in a using-directive is not asked
+cpp_op_hidden(N, F, As) :- nb_getval('$cpp_in_lib', no), atom_concat(N, KA, F), atom_concat('.', K, KA), cpp_op_friend_hidden(N, K, As), !.   % a hidden friend of a class that no operand has (1.6.296)
 cpp_op_hidden(N, F, As) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$ccl_op_using', yes), F \== N, catch('$cpp_fninst'(F, N, _, _, _, Ps, _), _, fail), catch('$cpp_op_ns'(tmpl(N), _, _), _, fail), \+ ( '$cpp_op_ns'(tmpl(N), _-Ps1, FP), Ps1 =@= Ps, cpp_op_ns_found(N, FP, As) ), !.
 cpp_op_hidden(N, F, As) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$ccl_op_using', yes), ( atom_concat(N, KA, F), atom_concat('.', K, KA) -> true ; F == N, findall(K1, catch('$cpp_op_ns'(N, K1, _), _, fail), [K]) ), catch('$cpp_op_ns'(N, K, _), _, fail), \+ ( '$cpp_op_ns'(N, K, FP), cpp_op_ns_found(N, FP, As) ), !.   % one of a namespace that neither the place nor an operand sees (1.6.296)
 cpp_op_hidden(N, F, As) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_ns_at', Cur0), Cur0 \== [], cpp_ns_named_path(Cur0, Cur), Cur \== [],
@@ -5717,6 +5720,9 @@ cpp_op_hidden(N, F, As) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_ns_at'
     catch('$cpp_op_ns'(N, K, FP), _, fail), ( F == N -> \+ ( catch('$cpp_op_ns'(N, K2, _), _, fail), K2 \== K ) ; atomic_list_concat([N, '.', K], F) ), !,
     append(FP, [_|_], Near), \+ ( member(A, As), cpp_adl_arg_class(A, C), ( cpp_own_class_path(C, CP) -> CP == FP ; true ) ),
     \+ nb_current('$ccl_op_using', yes).
+cpp_op_friend_hidden(N, K, As) :- cpp_op_named(N, Op), catch('$cpp_fn_at'(operator(Op), K, Ps, _, L), _, fail), cpp_friend_elsewhere(operator(Op), L, Ps, As), !.
+%% ... the operator of a free operator's name, `op.plus.2'
+cpp_op_named(N, Op) :- atom(N), atom_concat('op.', W0, N), sub_atom(W0, B, 1, 1, '.'), sub_atom(W0, 0, B, _, W), cpp_word_op(W, Op), !.
 %% ... ONE WHOSE PARAMETERS TAKE THE OPERANDS, or none ([over.match.viable]/3; 1.6.1, a binary one since 1.6.6): the call's
 %% road takes a lone candidate by its count alone, so `-m' over a class with `operator double()', beside a free `W
 %% operator-(W)', called it and was refused, `no conversion from 'M' to 'W'', and `+m' beside `int operator+(E)' over a

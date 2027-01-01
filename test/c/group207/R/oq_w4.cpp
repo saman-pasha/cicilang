@@ -1,0 +1,15 @@
+#include <compare>
+template <class U, class W> constexpr bool ix = requires(U u, W w) { u[w]; }; template <class U, class W> constexpr bool md = requires(U u, W w) { u % w; }; template <class U, class W> constexpr bool sh = requires(U u, W w) { u << w; }; template <class U, class W> constexpr bool bn = requires(U u, W w) { u & w; }; template <class U> constexpr bool cm = requires(U u) { ~u; }; template <class U, class W> constexpr bool as = requires(U &u, W w) { u %= w; }; template <class U, class W> constexpr bool pl = requires(U &u, W w) { u += w; };
+template <class U, class W> constexpr bool sp = requires(U u, W w) { u <=> w; }; template <class U, class W> constexpr bool lt = requires(U u, W w) { u < w; }; template <class U, class W> constexpr bool eq = requires(U u, W w) { u == w; }; template <class U, class W> constexpr bool ab = requires(U &&u, W &&w) { static_cast<U &&>(u) = static_cast<W &&>(w); }; template <class T> concept addr = requires(T &&t) { &static_cast<T &&>(t); };
+enum E { e0, e1 }; enum class F { f0 }; enum G { g0 }; struct A { }; A operator%(A, int); struct C { operator int() const { return 1; } }; typedef decltype(nullptr) N; struct Mv { Mv() { } int operator=(Mv &&) { return 1; } int a = 0; }; struct Nv : Mv { }; struct Eqn { bool operator==(const Eqn &) { return true; } };
+static_assert(!ix<int, int> && !ix<int *, double> && !ix<int *, int *> && !ix<int, double> && !ix<void *, int> && !ix<int (*)(), int> && ix<int, const char *> && ix<C, const char *> && ix<const char *, C> && ix<int *, E>);
+static_assert(!md<E, double> && !md<double, E> && md<E, E> && md<E, int> && !md<double, double> && !md<int, double> && md<A, E> && !md<A, A> && md<A, double>);
+static_assert(!sh<E, double> && !sh<double, E> && sh<E, E> && sh<E, int> && !bn<E, double> && !bn<E, int *> && bn<E, bool>);
+static_assert(cm<E> && !cm<double> && !cm<int *> && !as<E, int> && as<int, E> && !as<int, double> && !as<double, int> && !pl<E, int> && pl<int, E> && pl<double, E> && pl<int *, E> && !pl<E, int *>);
+static_assert(!sp<F, long> && !sp<long, F> && sp<F, F> && sp<E, long> && !sp<F, E> && !sp<E, double> && sp<int, long> && !sp<int, int *> && !sp<int *, int> && sp<int *, int *> && !sp<double, int *>);
+static_assert(!sp<E, G> && !sp<bool, int> && !sp<int, bool> && sp<bool, bool> && !sp<E, bool> && !sp<int *, N> && !sp<void (*)(), void (*)()> && sp<int, double> && !sp<bool, double> && !sp<int *, long *> && sp<int *, void *>);
+static_assert(!lt<F, long> && lt<F, F> && lt<E, long> && !lt<F, E> && lt<E, double> && !lt<int, int *> && !lt<void *, int> && !lt<int *, long *>);
+static_assert(!eq<F, long> && eq<F, F> && eq<E, long> && !eq<F, E> && eq<E, double> && !eq<int, int *> && !eq<void *, int> && !eq<int *, long *> && eq<void *, int *> && eq<int *, N> && !eq<int, N> && eq<N, N> && !lt<N, N>);
+static_assert(!ab<Mv, const Nv &> && !ab<Mv &, const Mv &> && ab<Mv &, Mv> && ab<Mv &, Nv> && !ab<Mv &, Nv &> && !ab<const Mv &, Mv>);
+static_assert(addr<A &> && !addr<A> && !addr<A &&> && !addr<int> && addr<const int &> && !eq<Eqn, Eqn>);
+int main() { }

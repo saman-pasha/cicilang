@@ -163,10 +163,13 @@ cpp_glob_named(declaration(_, _, B, Vs), N) :- ( member(var(N0, _, _), Vs), N0 =
 cpp_glob_named(typedef(_, Vs), N) :- member(var(N0, _, _), Vs), N0 == N.
 cpp_glob_named(declare(_, B), N) :- cpp_glob_tag(B, N).
 cpp_glob_tag(base(_, [S]), N) :- compound(S), ( S = class(_, N0, _, _) -> true ; S =.. [K, N0|_], memberchk(K, [struct, union, enum, enum_class]) ), ( N0 == N -> true ; N0 = tmpl(N1, _), N1 == N ).
+cpp_lib_entity(N) :- cpp_lib_std_typedef(N), !.
 cpp_lib_entity(N) :- catch('$cpp_hdr_ast_ns'(N, P), _, fail), P \== c, cpp_ns_named_path(P, [_|_]), catch('$cpp_hdr_ast'(N, I0), _, fail), ( I0 = template(_, _, I) -> true ; I = I0 ), ( I = declaration(_, _, _, [var(_, T, _)|_]), \+ T = fn(_, _, _) ; I = declare(_, _) ; I = typedef(_, _) ), !.
 cpp_lib_paths(N, LPs) :- findall(NP, ( catch('$cpp_hdr_ast_ns'(N, P), _, fail), ( P == c -> NP = [] ; cpp_ns_named_path(P, NP) ) ), L0),
     findall(NP, catch('$cpp_ns_libname'(N, NP), _, fail), L1), append(L0, L1, L2), sort(L2, LPs).
-cpp_lib_declares(N) :- ( catch('$cpp_hdr_ast_ns'(N, _), _, fail) ; catch('$cpp_ns_libname'(N, _), _, fail) ), !.
+cpp_lib_declares(N) :- ( catch('$cpp_hdr_ast_ns'(N, _), _, fail) ; catch('$cpp_ns_libname'(N, _), _, fail) ; cpp_lib_std_typedef(N) ), !.
+%% ... A TYPEDEF OF std'S FOR AN INSTANCE OF A TEMPLATE OF ITS OWN, `string', `string_view', `ostream' (1.6.296): the index has no typedefs, and the file's own `struct string { int k; };' beside <string> was `field has incomplete type 'string''
+cpp_lib_std_typedef(N) :- atom(N), catch(ccl_typedef_of(N, T), _, fail), nonvar(T), T = base(_, [typedef(X)]), cpp_template_id(X, M, _), atom(M), catch('$cpp_hdr_ast_ns'(M, _), _, fail), !.
 %% the names the units' library headers declare: a served or a summarized header's AST loaded, a header flattened in the process
 %% and not summarized read for its names ('$cpp_ns_libname')
 cpp_lib_names_load(Units) :- cpp_reset('$cpp_ns_libname'/2), forall(member(unit(Is), Units), cpp_lib_names_items(Is)).

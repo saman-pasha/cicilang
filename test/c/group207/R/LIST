@@ -1074,3 +1074,14 @@ mended|w|ix_w6.cpp|-std=c++20 -ferror-limit=0
 mended|n|ix_w7.cpp|-std=c++20 -ferror-limit=0
 mended|w|ix_w8.c|-ferror-limit=0
 mended|r|ix_ra.cpp|-std=c++20
+mended|r|oq_r1.cpp|-std=c++20 -w
+mended|r|oq_r2.cpp|-std=c++20 -w
+mended|r|oq_r3.cpp|-std=c++20 -w
+mended|r|oq_r4.cpp|-std=c++20 -w
+mended|r|oq_r5.cpp|-std=c++20 -w
+mended|r|oq_r6.cpp|-std=c++20 -w
+mended|r|oq_r7.c|
+mended|w|oq_w1.cpp|-std=c++20 -ferror-limit=0
+mended|w|oq_w2.cpp|-std=c++20 -ferror-limit=0
+mended|w|oq_w3.cpp|-std=c++20 -ferror-limit=0
+mended|w|oq_w4.cpp|-std=c++20 -ferror-limit=0
