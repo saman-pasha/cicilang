@@ -36,7 +36,7 @@ cpp_vtable(L, C, Slots, [declare(L, base([], [struct(VTP, VMs)])),
     PItems = [item([], int(0)), item([], TI), item([], init(Items))],
     ( cpp_vbase_offsets(C, C, none, VBOs) -> cpp_vbo_fields(VBOs, 0, VBMs, VBItems), append(VBMs, PMs, VMs), append(VBItems, PItems, VItems) ; VMs = PMs, VItems = PItems ),   % one vbase offset a slot (0.171)
     ( catch(cpp_rtti_chain(C, Ch), _, fail) -> TI = rtti(Ch) ; TI = nullptr ),
-    findall(item([], E)-Fs, ( member(slot(M, K, Ret, Ps, V), Slots), cpp_primary_entry(L, C, M, K, Ret, Ps, V, E, Fs) ), EFs),
+    findall(item([], E)-Fs, ( member(slot(M, K, Ret, Ps, V), Slots), cpp_primary_entry(L, C, M, K, Ret, Ps, V, E00, Fs00), cpp_exact_entry(L, C, C, [], [], [], own, slot(M, K, Ret, Ps, V), [C, '.thunkx'], E00, Fs00, E, Fs) ), EFs),
     findall(I, member(I-_, EFs), Items), findall(F, ( member(_-Fs, EFs), member(F, Fs) ), PThunks), nb_setval('$cpp_pthunks', PThunks),
     cpp_note_vtab(Name, Slots, Items), ( '$cpp_table'(Name, _) -> true ; assertz('$cpp_table'(Name, C)) ).   % the table's class, for its linkage (1.6.149, cpp_table_links/2)
 %% A TABLE'S SLOTS AND ENTRIES, NOTED FOR THE CONSTANT EVALUATOR (0.257): a slot's name and the function its entry names, in the
@@ -63,6 +63,47 @@ cpp_final_overrider(C, M, K, Impl-X) :- cpp_class(C, cls(B, _, Ms, _, _, _)),
     ;   ( B == none -> Bs0 = [] ; Bs0 = [B] ), ( '$cpp_extra'(C, Es) -> append(Bs0, Es, Bs) ; Bs = Bs0 ),
         findall(F, ( member(Y, Bs), cpp_final_overrider(Y, M, K, F) ), Fs0), sort(Fs0, Fs),
         member(Impl-X, Fs), \+ ( member(_-X2, Fs), X2 \== X, cpp_derives(X2, X) ), ! ).
+%% THE FINAL OVERRIDER OF ONE SUBOBJECT'S FUNCTION (1.6.294; [class.virtual]/2): a class's subobjects are a graph, each by its key, the classes on the way from the complete object after the last
+%% virtual base (`['$v', V | Bs]', else the whole way); an overrider of a function of the subobject S is a class that holds S and declares it, the final one held by no other. The entries below look for
+%% one by the function's name in the class: `struct Both : ImplA, ImplB {}' over two interfaces that each have a `virtual int id()', virtual bases with data, ran one implementation for both or
+%% `pure virtual method called', and one of two subobjects of a class took the other's. An entry that names another function than the exact one, or a class that the object holds twice, is made anew: the
+%% function itself at the subobject's own place, else a thunk that moves `this' from there to the overrider's
+cpp_sog(D, Ns) :- catch('$cpp_sog'(D, Ns0), _, fail), !, Ns = Ns0.
+cpp_sog(D, Ns) :- cpp_sog_walk([[]-D], [], Ns), assertz('$cpp_sog'(D, Ns)).
+cpp_sog_walk([], Ns, Ns).
+cpp_sog_walk([K-X|Q], Ns0, Ns) :- ( memberchk(sn(K, _, _), Ns0) -> cpp_sog_walk(Q, Ns0, Ns) ; cpp_bases_written(X, Bs), findall(KB-B, ( member(B-Kd, Bs), atom(B), ( Kd == plain -> append(K, [B], KB) ; KB = ['$v', B] ) ), Ks), findall(KB, member(KB-_, Ks), BKs), append(Q, Ks, Q1), cpp_sog_walk(Q1, [sn(K, X, BKs)|Ns0], Ns) ).
+cpp_sog_holds(_, K, K) :- !.
+cpp_sog_holds(Ns, K, K2) :- memberchk(sn(K, _, Bs), Ns), member(B, Bs), cpp_sog_holds(Ns, B, K2), !.
+cpp_sog_plain(D) :- cpp_sog(D, Ns), \+ ( member(sn(_, _, Bs), Ns), ( Bs = [_, _|_] ; Bs = [['$v'|_]|_] ) ).
+cpp_fo_exact(D, KN, M, K, fo(T, KT, Qs, Ps)) :- cpp_sog(D, Ns), memberchk(sn(KN, N, _), Ns), cpp_fo_source(Ns, KN, N, M, K, KS),
+    findall(KT0-T0, ( member(sn(KT0, T0, _), Ns), cpp_fo_declares(T0, M, K, _, _), cpp_sog_holds(Ns, KT0, KS) ), Ts),
+    member(KT-T, Ts), \+ ( member(KT2-_, Ts), KT2 \== KT, cpp_sog_holds(Ns, KT2, KT) ), !, cpp_fo_declares(T, M, K, Qs, Ps).
+cpp_fo_declares(T, M, K, Qs, Ps) :- cpp_class(T, cls(_, _, Ms, _, _, _)), cpp_slot_method(T, Ms, M, K, Qs, Ps), !.
+%% ... the subobject whose function the slot is: the table's own where its class declares it, else its primary base's that has the slot, else a base's that no other base overrides
+cpp_fo_source(_, KN, N, M, K, KN) :- cpp_fo_declares(N, M, K, _, _), !.
+cpp_fo_source(Ns, KN, N, M, K, KS) :- ( '$cpp_vprim'(N, P) -> KP = ['$v', P] ; cpp_primary_of(N, P), append(KN, [P], KP) ), cpp_class_l(P, cls(_, _, _, _, PSlots)), memberchk(slot(M, K, _, _, _), PSlots), memberchk(sn(KP, P, _), Ns), !, cpp_fo_source(Ns, KP, P, M, K, KS).
+cpp_fo_source(Ns, KN, _, M, K, KS) :- findall(KT, ( member(sn(KT, T, _), Ns), cpp_sog_holds(Ns, KN, KT), cpp_fo_declares(T, M, K, _, _) ), Ts), member(KS, Ts), \+ ( member(K2, Ts), K2 \== KS, cpp_sog_holds(Ns, K2, KS) ), !.
+%% ... a subobject's key by its hops from a class, and its hops in C by its key in the class D that lies at DH there
+cpp_hops_key(D, Hops, K) :- cpp_hops_key_(Hops, D, [], K).
+cpp_hops_key_([], _, K, K).
+cpp_hops_key_([H|Hs], Y, K0, K) :- cpp_hop_class(Y, H, N), ( cpp_vb_member(H) -> K1 = ['$v', N] ; cpp_bases_written(Y, Bs), memberchk(N-Kd, Bs), Kd == plain -> append(K0, [N], K1) ; K1 = ['$v', N] ), !, cpp_hops_key_(Hs, N, K1, K).
+cpp_key_hops(C, _, _, ['$v', V|Bs], Hops) :- !, cpp_vbase_loc(C, V, H0), cpp_plain_hops(Bs, V, H1), append(H0, H1, Hops), !.
+cpp_key_hops(_, D, DH, Bs, Hops) :- cpp_plain_hops(Bs, D, H1), append(DH, H1, Hops), !.
+cpp_plain_hops([], _, []).
+cpp_plain_hops([B|Bs], Y, [H|Hs]) :- cpp_abi_hop(Y, B, H), !, cpp_plain_hops(Bs, B, Hs).
+cpp_exact_entry(L, C, D, DH, K0, NH, TT0, slot(M, K, Ret, Ps, V), TNs, E0, Fs0, E, Fs) :- \+ memberchk(M, ['$dtor', '$dtor_del']), \+ cpp_lib_class(C), \+ cpp_sog_plain(D),
+    catch(( cpp_exact_key(K0, D, DH, KN), cpp_fo_exact(D, KN, M, K, fo(T, KT, Qs, TPs)) ), _, fail), cpp_exact_made(E0, Fs0, Impl0),
+    (   memberchk(pure, Qs) -> \+ memberchk(Impl0, [none, '__cxa_pure_virtual', '__cxa_deleted_virtual']), ( memberchk(deleted, Qs) -> E = id('__cxa_deleted_virtual') ; E = id('__cxa_pure_virtual') ), Fs = []
+    ;   cpp_mangle_q(T, M, Qs, TPs, Impl), \+ ( Impl == Impl0, cpp_sog(D, Ns), findall(x, member(sn(_, T, _), Ns), [_]) ), cpp_key_hops(C, D, DH, KT, TH), cpp_trace(exact_overrider(C, D, KN, M, Impl0, Impl)),
+        (   TH == NH, \+ ( catch(cpp_ita_covariant(Impl, Ret, Y, X), _, fail), cpp_ret_moves(Y, X) ) -> E = id(Impl), Fs = []
+        ;   cpp_slot_name(M, K, SN), append(TNs, ['.', SN], TNs1), atomic_list_concat(TNs1, TN), ( TT0 == own -> cpp_vt_owner(C, Owner), cpp_this_type(Owner, [], TT) ; TT = TT0 ), cpp_far_adj(C, NH, T, TH, Adj), cpp_mk_thunk(L, TN, Impl, Ret, Ps, V, TT, Adj, Fn), E = id(TN), Fs = [Fn] ) ), !.
+cpp_exact_entry(_, _, _, _, _, _, _, _, _, E, Fs, E, Fs).
+cpp_exact_key(hops(Hs), D, _, K) :- !, cpp_hops_key(D, Hs, K).
+cpp_exact_key(sub(Hs), D, DH, K) :- !, ( append(DH, H1, Hs), catch(cpp_hops_key(D, H1, K), _, fail) -> true ; K = none ).
+cpp_exact_key(vsub(C, Hs), D, _, K) :- !, cpp_vbases_of(D, Vs), findall(N-(V-H1), ( member(V, Vs), once(cpp_vbase_loc(C, V, VL)), append(VL, H1, Hs), length(VL, N) ), Ks), keysort(Ks, Ks1), ( last(Ks1, _-(V1-Hs1)) -> cpp_hops_key_(Hs1, V1, ['$v', V1], K) ; K = none ).   % ... inside a virtual base, the innermost one
+cpp_exact_key(K, _, _, K).
+cpp_exact_made(nullptr, _, none) :- !.
+cpp_exact_made(id(TN), Fs, Impl) :- ( member(F, Fs), F = function(_, _, _, TN, _, _, Body), ck_sub_term(X, Body), nonvar(X), X = call(id(I), _) -> Impl = I ; Impl = TN ).
 cpp_primary_entry(L, C, '$dtor_del', _, _, _, _, id(D0), Fs) :- cpp_d0_fn(L, C, D0, Fs), !.   % THE DELETING DESTRUCTOR (0.202): the class's own D0, made with its table (cpp_d0_fn/4)
 cpp_primary_entry(L, C, M, K, Ret, Ps, V, id(TN), [Fn]) :- cpp_final_impl(C, M, K, IE, Sub), cpp_slot_root(C, M, K, N0), \+ cpp_impl_foreign(C, N0, M, K, IE), !,
     cpp_slot_name(M, K, SN), atomic_list_concat([C, '.thunkp', Sub, '.', SN], TN), cpp_vt_owner(C, Owner), cpp_this_type(Owner, [], ThisT),
@@ -294,7 +335,7 @@ cpp_ctor_table(L, C, P, Hops, Items) :-
     cpp_ct_j(C, P, Hops, J), cpp_hops_offset(C, Hops, none, Off),   % at the class's own address an offset of 0 (0.178)
     cpp_vt_owner(P, Owner), cpp_slots_vt(P, Owner, VT), atomic_list_concat([C, '.ctvtp', J], VTP), atomic_list_concat([C, '.ctvtable', J], TName),
     cpp_class_l(P, cls(_, _, _, _, PSlots)), cpp_this_type(Owner, [], ThisT),
-    findall(E-Fs, ( member(slot(M, K, Ret, Ps, Var), PSlots), once(cpp_ct_entry(L, C, P, Hops, M, K, Ret, Ps, Var, ThisT, E, Fs)) ), EFs),
+    findall(E-Fs, ( member(slot(M, K, Ret, Ps, Var), PSlots), once(cpp_ct_entry(L, C, P, Hops, M, K, Ret, Ps, Var, ThisT, E00, Fs00)), cpp_exact_entry(L, C, P, Hops, [], Hops, ThisT, slot(M, K, Ret, Ps, Var), [C, '.ctthunkx', J], E00, Fs00, E, Fs) ), EFs),
     findall(item([], E), member(E-_, EFs), SlotItems), findall(F, ( member(_-Fs, EFs), member(F, Fs) ), Thunks),
     ( catch(cpp_rtti_chain(P, Ch), _, fail) -> TI = rtti(Ch) ; TI = nullptr ),
     PMs = [member(base([], [long]), '$off', none), member(ptr([], base([const], [void])), '$ti', none), member(base([], [struct(VT, none)]), '$vt', none)],
@@ -317,7 +358,7 @@ cpp_ctor_vb_table(L, C, P, Hops, V, Items) :- cpp_vb_table_name(C, V, VN), ( VN 
     cpp_vt_owner(V, VO), cpp_slots_vt(V, VO, VT), atomic_list_concat([C, '.ctvtp', VN, J], VTP), atomic_list_concat([C, '.ctvtable', VN, J], TName),
     cpp_class_l(V, cls(_, _, _, _, VSlots)), CT = base([], [typedef(C)]), cpp_des_off(CT, VDes, VOff), Delta = bin('-', VOff, POff),
     cpp_this_type(VO, [], ThisT),
-    findall(E-Fs, ( member(slot(M, K, Ret, Ps, Var), VSlots), once(cpp_ct_vb_entry(L, C, P, V, J, M, K, Ret, Ps, Var, Delta, ThisT, E, Fs)) ), EFs),
+    findall(E-Fs, ( member(slot(M, K, Ret, Ps, Var), VSlots), once(cpp_ct_vb_entry(L, C, P, V, J, M, K, Ret, Ps, Var, Delta, ThisT, E00, Fs00)), ( cpp_vbase_loc(C, V, VLH) -> true ; VLH = [] ), cpp_exact_entry(L, C, P, Hops, ['$v', V], VLH, ThisT, slot(M, K, Ret, Ps, Var), [C, '.ctthunkx', VN, J], E00, Fs00, E, Fs) ), EFs),
     findall(item([], E), member(E-_, EFs), SlotItems), findall(F, ( member(_-Fs, EFs), member(F, Fs) ), Thunks),
     ( catch(cpp_rtti_chain(P, Ch), _, fail) -> TI = rtti(Ch) ; TI = nullptr ),
     PMs = [member(base([], [long]), '$off', none), member(ptr([], base([const], [void])), '$ti', none), member(base([], [struct(VT, none)]), '$vt', none)],
@@ -344,7 +385,7 @@ cpp_ctor_sec_table_(L, C, X, Hops, N, HopsN, Sfx, Items) :-
     cpp_class_l(N, cls(_, _, _, _, NSlots)), CT = base([], [typedef(C)]), OffN = offsetof(CT, DesN), Delta = bin('-', OffN, OffX),
     cpp_this_type(NO, [], ThisT),
     ( Sfx = ['.sec'|_] -> How = sec(TPre, C, HopsN) ; How = mv(TPre, C, X, Hops, HopsN) ),
-    findall(E-Fs, ( member(slot(M, K, Ret, Ps, Var), NSlots), once(cpp_ct_sec_entry(L, X, N, How, M, K, Ret, Ps, Var, Delta, ThisT, E, Fs)) ), EFs),
+    findall(E-Fs, ( member(slot(M, K, Ret, Ps, Var), NSlots), once(cpp_ct_sec_entry(L, X, N, How, M, K, Ret, Ps, Var, Delta, ThisT, E00, Fs00)), ( Sfx = ['.sec'|_] -> KN0 = sub(HopsN) ; KN0 = vsub(C, HopsN) ), cpp_exact_entry(L, C, X, Hops, KN0, HopsN, ThisT, slot(M, K, Ret, Ps, Var), [TPre, '.x'], E00, Fs00, E, Fs) ), EFs),
     findall(item([], E), member(E-_, EFs), SlotItems), findall(F, ( member(_-Fs, EFs), member(F, Fs) ), Thunks),
     ( catch(cpp_rtti_chain(X, Ch), _, fail) -> TI = rtti(Ch) ; TI = nullptr ),
     PMs = [member(base([], [long]), '$off', none), member(ptr([], base([const], [void])), '$ti', none), member(base([], [struct(VT, none)]), '$vt', none)],
@@ -511,7 +552,7 @@ cpp_secondary_table(L, C, N, S, Items) :-
     cpp_vt_owner(N, Owner), cpp_slots_vt(N, Owner, VT), atomic_list_concat([C, '.vtp', S], VTP), atomic_list_concat([C, '.vtable', S], TName),
     cpp_class_l(N, cls(_, _, _, _, NSlots)), CT = base([], [typedef(C)]), cpp_poly_hops(C, S, Hops), cpp_poly_designator(Hops, Des), Off = offsetof(CT, Des),
     cpp_this_type(Owner, [], ThisT), cpp_this_type(Owner, [], [dying], DyingT),
-    findall(E-Fs, ( member(slot(M, K, Ret, Ps, V), NSlots), once(cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, Off, ThisT, DyingT, E, Fs)) ), EFs), cpp_trace(secondary(C, N, NSlots)),
+    findall(E-Fs, ( member(slot(M, K, Ret, Ps, V), NSlots), once(cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, Off, ThisT, DyingT, E00, Fs00)), cpp_exact_entry(L, C, C, [], hops(Hops), Hops, ThisT, slot(M, K, Ret, Ps, V), [C, '.thunkx', S], E00, Fs00, E, Fs) ), EFs), cpp_trace(secondary(C, N, NSlots)),
     findall(item([], E), member(E-_, EFs), SlotItems), findall(F, ( member(_-Fs, EFs), member(F, Fs) ), Thunks),
     ( catch(cpp_rtti_chain(C, Ch), _, fail) -> TI = rtti(Ch) ; TI = nullptr ),
     PMs = [member(base([], [long]), '$off', none), member(ptr([], base([const], [void])), '$ti', none), member(base([], [struct(VT, none)]), '$vt', none)],
@@ -615,10 +656,12 @@ cpp_hops_offset(C, Hops, Off, E) :- cpp_poly_designator(Hops, Des), CT = base([]
 %% is the dynamic class's own; an override where its class lies (a virtual base where the layout class lays it); the base's own where
 %% the layout class lays the base
 cpp_vcall_hops(_, _, '$dtor', _, dyn(_, DH), DH) :- !.
+cpp_vcall_hops(C, I, M, K, dyn(D, DH), Hops) :- \+ cpp_lib_class(C), cpp_fo_exact(D, ['$v', I], M, K, fo(X, KX, _, _)), ( X == I ; cpp_in_primary_chain(I, X) -> cpp_vbase_loc(C, I, Hops) ; cpp_key_hops(C, D, DH, KX, Hops) ), !.   % (1.6.294)
 cpp_vcall_hops(C, I, M, K, dyn(D, _), Hops) :- catch(cpp_final_overrider(D, M, K, _-X), _, fail), X \== I, cpp_in_primary_chain(I, X), !, cpp_vbase_loc(C, I, Hops).   % the base's own primary chain defines it: where the base lies (0.175)
 cpp_vcall_hops(C, I, M, K, dyn(D, DH), Hops) :- catch(cpp_final_overrider(D, M, K, _-X), _, fail), X \== I, !, cpp_overrider_hops(C, D, DH, X, Hops).
 cpp_vcall_hops(C, I, _, _, _, Hops) :- cpp_vbase_loc(C, I, Hops), !.
 cpp_vcall_hops(_, _, _, _, dyn(_, DH), DH).
+cpp_vcalln_entry(C, T, I, M, K, SH, Off, dyn(D, DH), E) :- \+ memberchk(M, ['$dtor', '$dtor_del']), \+ cpp_lib_class(C), cpp_hops_key_(SH, T, ['$v', T], KI), cpp_fo_exact(D, KI, M, K, fo(X, KX, _, _)), ( ( X == I ; cpp_in_primary_chain(I, X) ) -> cpp_poly_designator(SH, Des), E = offsetof(base([], [typedef(T)]), Des) ; cpp_key_hops(C, D, DH, KX, Hops), cpp_hops_offset(C, Hops, Off, E) ), !.   % (1.6.294)
 cpp_vcalln_entry(_, T, I, M, K, SH, _, dyn(D, _), E) :- \+ memberchk(M, ['$dtor', '$dtor_del']), catch(cpp_final_overrider(D, M, K, _-X), _, fail), ( X == I -> true ; cpp_in_primary_chain(I, X) ), !,
     cpp_poly_designator(SH, Des), E = offsetof(base([], [typedef(T)]), Des).
 cpp_vcalln_entry(C, _, I, M, K, _, Off, Dyn, E) :- cpp_vcall_hops(C, I, M, K, Dyn, Hops), cpp_hops_offset(C, Hops, Off, E).

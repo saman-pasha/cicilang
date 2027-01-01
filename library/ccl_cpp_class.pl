@@ -221,6 +221,12 @@ cpp_base_acc_word(none, D, D) :- !.
 cpp_base_acc_word(A, _, A).
 cpp_base_access(C, B, A) :- '$cpp_bacc'(C, Q, A0), ( Q == B ; catch(cpp_base_name(Q, B1), _, fail), B1 == B ), !, A = A0.
 cpp_base_access(_, _, public).
+%% A WAY TO A BASE THAT NO CONVERSION TAKES (1.6.294; [conv.ptr]/3, [dcl.init.ref]/5, [class.access.base]/4): a base that the class has twice, and one whose every path has a
+%% hop that is not open -- to a trait each hop is public, asked outside any class ([meta.rel]), to an operand what the class Ctx may name. `std::is_convertible_v<P *, B *>' over `struct P : private B'
+%% was true, and a shared_ptr of a class with a private enable_shared_from_this base set its weak pointer
+cpp_way_barred(D, A, Ctx) :- atom(D), atom(A), D \== A, findall(P, ir_base_paths(D, A, P), Ps), Ps = [_|_],
+    (   findall(K, ( member(P, Ps), ir_path_object(P, K) ), Ks0), sort(Ks0, Ks), Ks = [_, _|_] -> true
+    ;   \+ ( member(P, Ps), \+ ( member(h(X, Y), P), cpp_base_access(X, Y, Acc), Acc \== (public), \+ ( Ctx \== '$trait', cpp_may_access(Ctx, X, Acc, '$ctor', none) ) ) ) ).
 cpp_note_friend(C, friend_class(Q)) :- Q = scoped(P, L), atom(L), P \= [global], catch(cpp_type(base([], [typedef(Q)]), T), _, fail), ( cpp_rec_tag(T, K) -> true ; T = base(_, [typedef(K)]) ), atom(K), !, cpp_afriend_put(C, class(K)).   % a class nested in another by its own key (1.6.283): `friend H::Fd;' befriended a class Fd of the file
 cpp_note_friend(C, friend_class(Q)) :- !, ( cpp_friend_class_name(Q, F) -> cpp_afriend_put(C, class(F)) ; cpp_afriend_put(C, any) ).
 %% ... the friend operators of a class's item, seen from it on (1.6.280, cpp_op_unseen/4; 1.6.281: they were put when the class was registered, before every item)

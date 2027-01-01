@@ -876,6 +876,7 @@ cpp_ns_type_name(base(_, Ss), N) :- is_list(Ss), member(S, Ss), compound(S), ( S
 cpp_ns_blocks(Is, N) :- is_list(Is), member(I, Is), ( I = namespace(_, N0, Js) -> ( atom(N0), N0 \== anon, N = N0 ; N0 = inline(N), atom(N) ; cpp_ns_blocks(Js, N) ) ; ( I = extern_c(_, Js1) ; I = include(_, _, file(_, raw, unit(Js1))) ), cpp_ns_blocks(Js1, N) ).
 %% ... the unit's namespace P, by its last segments, has no N, and Q is the path of one that has it
 cpp_ns_lacks(P, N, Q) :- nb_current('$cpp_in_lib', no), atom(N), cpp_ns_only(P), findall(S, ( member(S, P), S \== global ), NP), NP \== [], \+ ( catch('$cpp_ns_alias'(Al), _, fail), member(S1, NP), memberchk(S1, Al) ),
+    \+ ( NP = [LS|_], cpp_library_namespace(LS), cpp_lib_declares(N) ),   % (std, which the program opens again, has the library's names, 1.6.294: `std::size(a)' beside the file's own size was refused)
     catch('$cpp_ns_has'(_, N), _, fail), findall(R, ( '$cpp_ns_has'(R, _), append(_, NP, R) ), Rs0), sort(Rs0, Rs), Rs = [_|_], \+ ( member(R1, Rs), ( '$cpp_ns_has'(R1, N) ; '$cpp_ns_open'(R1) ) ), \+ '$cpp_ns_open'(NP), \+ catch(cpp_ns_key(P, N, _), _, fail),
     findall(Q0, '$cpp_ns_has'(Q0, N), Qs), ( memberchk([], Qs) -> Q = [] ; Qs = [Q|_] ), !.
 %% ... and the global namespace, `::f(3)' where a namespace alone has the name, unkeyed: nothing else of the program or of a header has it

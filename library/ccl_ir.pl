@@ -2423,8 +2423,13 @@ ir_base_conv_word(From, To, D, A, W) :- nb_current('$ir_fn', F), atom(F), \+ ( F
 ir_base_down(CF, From, To) :- ( ccl_lang(cpp), catch(ir_base_down_word(CF, From, To, W), _, fail) -> ir_fail(W) ; true ).
 ir_base_down_word(CF, From, To, W) :- nb_current('$ir_fn', F), atom(F), \+ ( F \== file, ck_library_fn(F) ), ir_reint_class(From, A), ir_reint_class(To, D), D \== A, \+ cpp_lib_class(D), \+ cpp_lib_class(A),
     findall(P, ir_base_paths(D, A, P), Ps), Ps = [_|_], findall(K, ( member(P, Ps), ir_path_object(P, K) ), Ks0), sort(Ks0, Ks), ir_conv_quals(From, QA), ir_conv_quals(To, QD),
-    (   Ks = [_, _|_] -> dr_class_spelled(D, DS), dr_class_spelled(A, AS), ( memberchk(const, QD) -> Pre = 'const ' ; Pre = '' ), findall(PT, ( member(P, Ps), ir_path_down_text(P, Pre, PT) ), PTs), W = base_down_ambiguous(AS, DS, PTs)
+    (   Ks = [_, _|_] -> ir_down_ambig(D, A, QD, Ps, W)
     ;   CF \== cstyle, ir_fn_scopes(F, Scopes), Ps = [P|_], member(h(X, Y), P), \+ ir_hop_open(X, Y, F, Scopes), !, cpp_base_access(X, Y, Acc), ir_type_aka(base(QD, [typedef(D)]), DS), ir_type_aka(base(QA, [typedef(A)]), AS), W = base_down_barred(Acc, AS, DS, X, Y) ).
+ir_down_ambig(D, A, QD, Ps, base_down_ambiguous(AS, DS, PTs)) :- dr_class_spelled(D, DS), dr_class_spelled(A, AS), ( memberchk(const, QD) -> Pre = 'const ' ; Pre = '' ), findall(PT, ( member(P, Ps), ir_path_down_text(P, Pre, PT) ), PTs).
+%% ... the way's own faults, a cast of any kind (1.6.294): the base twice in the class, and a virtual base on the way, the first from the class
+ir_down_way(D, A, From, To, W) :- findall(P, ir_base_paths(D, A, P), Ps), Ps = [_|_], findall(K, ( member(P, Ps), ir_path_object(P, K) ), Ks0), sort(Ks0, Ks),
+    (   Ks = [_, _|_] -> ir_conv_quals(To, QD), ir_down_ambig(D, A, QD, Ps, W)
+    ;   member(P1, Ps), member(h(X, Y), P1), cpp_bases_written(X, Bs), memberchk(Y-Kd, Bs), Kd \== plain, !, ir_type_aka(From, SA), ir_type_aka(To, SB), dr_class_spelled(Y, V), W = static_ptr_virtual(SA, SB, V) ).
 ir_path_down_text([h(X, Y)|P], Pre, T) :- ir_type_key_word(X, KW), dr_class_spelled(X, XS), findall(ZS, ( ( Z = Y ; member(h(_, Z), P) ), dr_class_spelled(Z, ZS) ), Zs), reverse(Zs, Rs), findall(E, ( member(R, Rs), member(E, [R, ' -> ']) ), Es), append(Es, [Pre, KW, ' ', XS], Ps), atomic_list_concat(Ps, T).
 %% ... each side by its qualifiers, a reference's referent with the target's too
 ir_conv_texts(From, To, D, A, DS, AS) :- ir_conv_quals(To, QA), ir_conv_quals(From, QD0), ( ( To = ref(_, _) ; To = rref(_, _) ) -> append(QD0, QA, QD1), sort(QD1, QD) ; QD = QD0 ), ir_type_aka(base(QD, [typedef(D)]), DS), ir_type_aka(base(QA, [typedef(A)]), AS).

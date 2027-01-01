@@ -937,7 +937,7 @@ cpp_promise_init(PT, Params, ctor(Args)) :- Params \== [], catch(cpp_type(PT, T)
 %% ... and one that is an aggregate takes them as its members' values in parentheses, as clang has it (1.6.287; P0960, [dcl.init.general]/16.6.2.2), where each fits
 cpp_promise_init(PT, Params, ctor(Args)) :- Params \== [], nb_getval('$cpp_in_lib', no), catch(cpp_type(PT, T), _, fail), cpp_class_of_type(T, C), catch(cpp_aggregate_class(C), _, fail),
     findall(V, ( member(P, Params), cpp_coro_param_type(P, X0), ccl_unref(X0, X), V = deref(cast(ptr([], X), int(0))) ), Vs), length(Vs, N), length(Params, N), \+ catch(cpp_list_excess(T, Vs), _, fail), \+ catch(cpp_list_misfit(T, Vs), _, true),
-    findall(item([], V1), member(V1, Vs), Its), \+ catch(cpp_list_bad(T, member_init, Its, _), _, fail), !,   % (a class's member too, 1.6.294: `const N *n' for a std::optional<int> member was `no viable conversion')
+    findall(ref([], X1), ( member(P1, Params), cpp_coro_param_type(P1, X2), ccl_unref(X2, X1) ), Xs), catch(cpp_agg_constructible(T, Xs), _, true), !,   % (a class's member too, 1.6.294: `const N *n' for a std::optional<int> member was `no viable conversion')
     findall(A, ( member(P, Params), cpp_coro_param_arg(P, A) ), Args).
 cpp_promise_init(_, _, none).
 cpp_promise_fits([C|Cs], [P|Ps], [V|Vs]) :- !, ( arg(1, C, CT), cpp_arg_fit(CT, V, S), S > 0 -> true ; cpp_coro_param_type(P, X), arg(1, C, CT1), catch(( cpp_type(CT1, CT2), cpp_convertible(X, CT2) ), _, fail) ), cpp_promise_fits(Cs, Ps, Vs).
@@ -1301,7 +1301,8 @@ cpp_range_bound(R, AT, RT) :- ( cpp_arg_lvalue(R) -> RT = ref([], AT) ; RT = rre
 cpp_range_makes(Ctx, T0, R, NE, ET, T1) :- catch(( cpp_quiet_type(Ctx, R, RX, RT0), cpp_lvalue(RX), ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(NE, ET)), NE \== none,
         cpp_type(T0, T), cpp_range_type(T, ET, T1), ccl_unref(T1, TU),
         ( cpp_term_calls(R) -> true ; cpp_class_of_type(TU, C), atom(C) -> ( TU == T1 -> ( cpp_has_ctors(C) ; cpp_dtor(C, _) ) ; \+ cpp_class_of_type(ET, C), \+ ( cpp_class_of_type(ET, D), cpp_derives(D, C) ) ) ; \+ cpp_class_of_type(ET, _) ) ), _, fail), !.   % (a reference's class asked by its name: 1.6.218)
-cpp_lvalue(id(N)) :- \+ cpp_enumerator_name(id(N)).   % an enumerator is a value (1.6.214; [expr.prim.id.unqual]/3): `int *p = a1;' is `with an rvalue of type 'X''
+cpp_lvalue(id(N)) :- N \== this, \+ cpp_enumerator_name(id(N)).   % (`this' is a prvalue, [expr.prim.this]/1; 1.6.294: `f(this)' over `T &&' deduced `C *&')
+%   % an enumerator is a value (1.6.214; [expr.prim.id.unqual]/3): `int *p = a1;' is `with an rvalue of type 'X''
 cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
 cpp_lvalue(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), R = ref(_, _).   % a call returning an lvalue REFERENCE is an lvalue: `cout << a << b' hands the first insertion's result on as one
 cpp_lvalue(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(R, _, _)), R = ref(_, _).   % ... SO IS ONE OF THE FILE'S FUNCTION BY A PATH, beside a local of its name (1.6.211; cpp_global_callee/2): `auto &all = db::all();' bound a copy, destroyed twice, and `int &n = app::n();' was refused

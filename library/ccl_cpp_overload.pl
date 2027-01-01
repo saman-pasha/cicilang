@@ -496,8 +496,9 @@ cpp_own_assigns(C) :- \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail), cpp_
 %% `C &operator=(const C &)' binds the derived object's C part, [over.ics.ref]; 0.163) -- `sd2 = se' over `SE : SD' was refused
 %% `assignment_to_a_class_with_destructor(SD)', the implicit memberwise assignment taking SD's own value only. Where the class
 %% writes its copy or move `operator=', that road chooses as before.
-cpp_assign_sliced(A1, B1, B) :- cpp_class_of_type_of(A1, C), ( B1 = move(X) -> Mv = yes ; X = B1, Mv = no ), cpp_class_of_type_of(X, DC), DC \== C,
-    cpp_class_fits(DC, C), \+ cpp_written_copy_assign(C), !,
+cpp_assign_sliced(A1, B1, B) :- cpp_class_of_type_of(A1, C), ( B1 = move(X) -> Mv = yes ; X = B1, ( nb_getval('$cpp_in_lib', no), \+ cpp_arg_lvalue(X) -> Mv = yes ; Mv = no ) ), cpp_class_of_type_of(X, DC), DC \== C,   % (an rvalue's part is one, 1.6.294: `C1::operator=(mv(o))' of a base with no copy assignment was refused)
+   
+    cpp_class_fits(DC, C), ( \+ cpp_written_copy_assign(C) -> true ; cpp_assign_defaulted(C, B1, _) ), !,
     cpp_base_sub(DC, C, X, Sub), ( Mv == yes -> B = move(Sub) ; B = Sub ).
 cpp_assign_sliced(_, B, B).
 %% ... AND A PLAIN STRUCT MADE OF AN OBJECT OF A CLASS THAT DERIVES FROM IT (1.6.214; [dcl.init.general]/16.6.1, [dcl.init.list]/3.1, [class.copy.ctor]):
@@ -564,7 +565,8 @@ cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Default
     ( cpp_lib_class(C) -> Lib = yes ; Lib = no ),
     \+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, ( cpp_declare_members([M], C), cpp_member_fns([M], C, Base, Defaults, Fns) ))), cpp_add_instance_items(Fns) )).
 cpp_assign_part_stmts(C, Base, Data, Kind, S, Stmts) :-
-    findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, S, Src) ; cpp_memberwise_base_src(C, BC, Kind, S, member(id(S), BN), Src) ) ), BStmts),
+    findall(BC-expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, S, Src) ; cpp_memberwise_base_src(C, BC, Kind, S, member(id(S), BN), Src) ) ), BPs),
+    ( catch(cpp_bases_written(C, WBs), _, fail) -> findall(DB, member(DB-_, WBs), DBs) ; DBs = [] ), findall(St, ( member(B1, DBs), member(B2-St, BPs), B2 == B1 ), BS1), findall(St, ( member(B2-St, BPs), \+ memberchk(B2, DBs) ), BS2), append(BS1, BS2, BStmts),   % in the order of their declaration (1.6.294; [class.copy.assign]/12), not the table's base first
     findall(St, ( member(member(MT, N, _), Data), N \== '$vptr', N \== anon, cpp_memberwise_assign(MT, arrow(this, N), member(id(S), N), Kind, St) ), MStmts), append(BStmts, MStmts, Stmts).
 %% AN ARRAY MEMBER IS ASSIGNED ELEMENT BY ELEMENT (1.6.196; [class.copy.assign]/12: "if the member is an array, each element is
 %% assigned, in the manner appropriate to the element type"), its bytes where the element's assignment is trivial: `struct P { M arr[2]; };'
@@ -590,7 +592,7 @@ cpp_assigns_parts_(C) :- cpp_class_l(C, cls(B, Data, _, _, _)),
 cpp_assign_base_slot(_, Base, '$base', Base) :- Base \== none, \+ cpp_empty_class(Base).
 cpp_assign_base_slot(_, Base, '$none', Base) :- Base \== none, cpp_empty_assigns(Base).   % an EMPTY one that writes its assignment (1.6.196)
 cpp_assign_base_slot(C, _, Slot, B) :- cpp_extra_slots(C, ESs), member(B-Slot, ESs), ( Slot == '$none' -> cpp_empty_assigns(B) ; true ).
-cpp_empty_assigns(B) :- cpp_empty_class(B), \+ cpp_lib_class(B), cpp_written_copy_assign(B).
+cpp_empty_assigns(B) :- cpp_empty_class(B), \+ cpp_lib_class(B), ( cpp_written_copy_assign(B) -> true ; cpp_assigns_parts(B) ), !.   % (or one over such a base, 1.6.294)
 cpp_assign_base_dst(C, B, Slot, ccast(static, ref([], base([], [typedef(B)])), deref(id(this)))) :- ( Slot == '$none' -> true ; '$cpp_nv_base'(C, B) ), !.   % a diamond's path: the object as the base (its slot is the `.nv' struct)
 cpp_assign_base_dst(_, _, Slot, arrow(this, Slot)).
 %% A CLASS WITH A TABLE POINTER, its own or a base's, or a virtual base, has no trivial copy assignment ([class.copy.assign]/9):
@@ -1103,11 +1105,18 @@ cpp_const_xvalue(A, A) :- A = cond(_, P, Q), !, nb_getval('$cpp_in_lib', no), \+
 cpp_const_xvalue(A, A) :- A = stmt_expr(block(Is)), nb_getval('$cpp_in_lib', no), is_list(Is), append(_, [expr(_, id(N))], Is), atom(N), sub_atom(N, 0, _, _, '$tmp'), !, catch(ccl_type_of(A, T), _, fail), T \== unknown, cpp_top_const(T), cpp_class_of_type(T, _).
 cpp_const_xvalue(A, A) :- ( A = ccast(_, T0, _) -> cpp_type_or_self(T0, rref(_, T)) ; A = call(_, _), catch(cpp_call_ret_type(A, T1), _, fail), ( T1 = rref(_, T) -> true ; T1 \= ref(_, _), T = T1, ( cpp_class_of_type(T, _) -> true ; nb_getval('$cpp_in_lib', no), cpp_rec_tag(T, _) ) ) ), cpp_top_const(T).   % a const prvalue of a class too, `u = cmk(11)' over `const Tr cmk(int)'
 %% a reference parameter takes the object: `move(x)' handed to `C &&' is x itself (its address), the move being the callee's
+cpp_ref_args(Name, As, _) :- nb_current('$cpp_uneval', yes), nb_getval('$cpp_in_lib', no), ( ccl_declared(Name, fn(_, Ps, _)) -> true ; atom(Name), cpp_callee_params(id(Name), Ps) ), cpp_args_way_bad(Ps, As), !, cpp_refuse_stmt(base_way).   % (1.6.294)
 cpp_ref_args(Name, As, As1) :- ccl_declared(Name, fn(_, Ps, _)), !, ( cpp_raw_params(Ps) -> As1 = As ; cpp_ambig_arg(Name, Ps, As, cpp_ref_args_(Ps, As, As1)) ).   % the table's ONE type of a name may be a template's raw signature (`abs' after <chrono>): no pass is read off it (0.136)
 cpp_ref_args(Name, As, As1) :- atom(Name), cpp_callee_params(id(Name), Ps), !, cpp_ref_args_(Ps, As, As1).   % a pointer or a reference to function named by a local, a parameter or a global
 cpp_ref_args(_, As, As).
+cpp_ref_args_of(Name, As, _) :- nb_current('$cpp_uneval', yes), nb_getval('$cpp_in_lib', no), ccl_declared(Name, fn(_, [_|Ps], _)), cpp_args_way_bad(Ps, As), !, cpp_refuse_stmt(base_way).
 cpp_ref_args_of(Name, As, As1) :- ccl_declared(Name, fn(_, [_|Ps], _)), !, cpp_ambig_arg(Name, Ps, As, cpp_ref_args_(Ps, As, As1)).   % a method's or constructor's: the object apart
 cpp_ref_args_of(_, As, As).
+%% ... an argument of a requirement or a decltype whose way to the parameter's class no conversion takes (1.6.294; cpp_way_barred/3): the lowering, which says it of a call that runs, never sees one
+cpp_args_way_bad(Ps, As) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_args_way_bad_(Ps, As, Cx).
+cpp_args_way_bad_([P|Ps], [A|As], Cx) :- ( ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_val_way_bad(PT, A, Cx) -> true ; cpp_args_way_bad_(Ps, As, Cx) ).
+cpp_val_way_bad(PT, A, Cx) :- catch(( cpp_arg_type(A, AT), AT \== unknown, ( cpp_way_classes(AT, PT, D, B) -> true ; cpp_way_object(AT, PT, D, B) ) ), _, fail), cpp_way_barred(D, B, Cx), !.
+cpp_way_object(AT, PT, D, B) :- cpp_class_of_type(PT, B), ccl_unref(AT, AT1), cpp_class_of_type(AT1, D), D \== B, cpp_derives(D, B), \+ cpp_converting(B, AT1).   % ... a parameter's own object, made by its copy or its move
 cpp_ref_args_([], As, As).
 cpp_ref_args_(_, [], []).
 cpp_ref_args_([P|Ps], [A|As], [id(Inst)|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_fn_template_ref(A, F), cpp_fn_target(PT, FnT), cpp_deduce_target(F, FnT, Inst), !, cpp_ref_args_(Ps, As, Bs).   % A TEMPLATE'S NAME TAKES ITS INSTANCE from the parameter's target type, here where the candidate is chosen
@@ -1471,7 +1480,9 @@ cpp_plain_params_seq([], []).
 cpp_plain_params_seq([P|Ps], [param(T, N)|Qs]) :- cpp_param_t(P, T0), !, arg(2, P, N), cpp_type(T0, T), ( atom(N) -> ccl_declare(N, T) ; true ), cpp_plain_params_seq(Ps, Qs).
 cpp_plain_params_seq([P|Ps], [P|Qs]) :- cpp_plain_params_seq(Ps, Qs).
 cpp_this_type(C, Quals, T) :- cpp_this_type(C, Quals, [], T).
-%% a constructor's this is marked fresh, a destructor's dying: the check reads the marks (ck_this_marker/2)
+%% a constructor's this is marked fresh, a destructor's dying: the check reads the marks (ck_this_marker/2), and the walk of the body sees none (1.6.294): a template that a constructor called with `this'
+%% had its argument's `fresh C1', whose `__is_convertible_to(T *, C0 *)' was false for every later call too, and `auto p = this;' was no C1 *
+cpp_declare_params(Ps) :- findall(P1, ( member(P, Ps), ( P = param(ptr(Q, base(Qs, S)), this), is_list(Qs), member(Mk, [fresh, dying]), memberchk(Mk, Qs) -> findall(X, ( member(X, Qs), X \== fresh, X \== dying ), Qs1), P1 = param(ptr(Q, base(Qs1, S)), this) ; P1 = P ) ), Ps1), ccl_declare_params(Ps1).
 cpp_this_type(C, Quals, Marks, ptr([], base(Q, [typedef(C)]))) :- ( memberchk(volatile, Quals), nb_getval('$cpp_in_lib', no) -> Q1 = [volatile|Marks] ; Q1 = Marks ), ( memberchk(const, Quals) -> Q = [const|Q1] ; Q = Q1 ).   % a volatile method's this points to a volatile object ([class.this]/1, 1.6.152): its calls of the class's members choose the volatile overloads
 cpp_refuse(L0, What0) :- cpp_xline_of(L0, What0, L), cpp_xline_both(What0, L0, L, What), ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_line', EL) -> nb_setval('$cpp_err_line', EL) ; true ), ( nb_getval('$cpp_trace', yes) -> ( nb_current('$cpp_wstack', W), W \== off -> true ; nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(refuse(What, in(W))) ; true ), ( cpp_pure_word(What, C) -> cpp_pure_note(C) ; true ), throw(error(not_lowered(What), where(file, line(L)))).   % the breadcrumb STACK (0.87's, eight frames) where it is kept, not the innermost frame alone: `in(class(__base))' named the class being loaded where the constraint that refused was two headers away (0.93)
 %% ... at the line of the part that the walk is in (1.6.270, ccl_sub_note/3), a call's fewer arguments at its closing parenthesis
