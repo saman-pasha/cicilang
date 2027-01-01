@@ -1,0 +1,24 @@
+struct P { operator char() const { return {}; } operator double() const { return {}; } }; struct Z { operator char() const { return {}; } };
+int f(const int &) { return 1; } int g(const bool &) { return 2; } struct S { S(const int &) { } }; struct A { const int &r; int k; };
+int main() { double d = 1; char c = 1; long l = 1; Z p;
+f({d});
+g({c});
+const int &r{d};
+const int &q = {l};
+S s{d};
+S t({l});
+A a{d, 1};
+A b{1, l};
+const int &k{2.5};
+const char &m{300};
+int &&z{d};
+const int i{d};
+f({2.5});
+g({p});
+S u{2.5};
+const bool &v{p};
+bool x{p};
+const bool y{p};
+A e{2.5, 1};
+S *h = new S{d}; delete h;
+return 0; }

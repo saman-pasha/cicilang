@@ -3447,7 +3447,7 @@ dr_diag(F, not_lowered(case_nonconst), where(_, line(L))) :- !, dr_value_text(ca
 dr_diag(F, not_lowered(case_nonconst_cpp), where(_, line(L))) :- !, dr_error(F, L, ['case value is not a constant expression']), dr_refusal_notes('case value is not a constant expression', F, L).   % ... and a case's (1.6.196)   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(narrow_enum(W)), where(_, line(L))) :- !, dr_value_text(W, Ps), dr_error(F, L, Ps).   % an enumeration's, which clang++ gives no note (1.6.196)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- functor(W, N, _), memberchk(N, [narrow_type, narrow_nonconst, narrow_const]), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % a narrowing's note, clang++'s (1.6.122)
-    dr_inst_say(F), dr_place(F, L), write(': note: insert an explicit cast to silence this issue'), nl.   % after the instance's note (1.6.214)
+    dr_inst_say(F), ( arg(2, W, cref(_)) -> true ; dr_place(F, L), write(': note: insert an explicit cast to silence this issue'), nl ).   % after the instance's note (1.6.214); none at a reference's own item (1.6.295)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- W = aligned_unavailable(_, _), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % ... and an over-aligned new's note, clang++'s (1.6.165)
     dr_place(F, L), write(': note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic'), nl.
 dr_diag(F, not_lowered(deleted_use), where(_, line(L))) :- !, dr_value_text(deleted_use, Ps), dr_error(F, L, Ps), dr_deleted_say(F, use, none, L).   % (1.6.214)

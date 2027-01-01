@@ -1056,3 +1056,20 @@ mended|w|iw_w16.cpp|-std=c++20 -ferror-limit=0
 mended|r|iw_r29.cpp|-std=c++20
 mended|r|iw_r28.cpp|-std=c++20
 mended|r|iw_r30.cpp|-std=c++20
+mended|r|ix_r1.cpp|-std=c++20
+mended|r|ix_r2.cpp|-std=c++20
+mended|r|ix_r3.cpp|-std=c++20
+mended|r|ix_r4.cpp|-std=c++20
+mended|r|ix_r5.cpp|-std=c++20
+mended|r|ix_r6.cpp|-std=c++20
+mended|r|ix_r7.cpp|-std=c++20
+mended|r|ix_r8.cpp|-std=c++20
+mended|r|ix_r9.cpp|-std=c++20
+mended|w|ix_w1.cpp|-std=c++20 -ferror-limit=0
+mended|w|ix_w2.cpp|-std=c++20 -ferror-limit=0
+mended|w|ix_w3.cpp|-std=c++20 -ferror-limit=0
+mended|w|ix_w4.cpp|-std=c++20 -ferror-limit=0
+mended|w|ix_w5.cpp|-std=c++20 -ferror-limit=0
+mended|w|ix_w6.cpp|-std=c++20 -ferror-limit=0
+mended|n|ix_w7.cpp|-std=c++20 -ferror-limit=0
+mended|w|ix_w8.c|-ferror-limit=0

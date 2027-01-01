@@ -11,6 +11,7 @@
 # gate's own run. The modes:
 #   w  -fsyntax-only: the exit status and each error, warning and note, the columns and the snippets left out
 #   l  -c: the same, the code generation's words among them
+#   n  -fsyntax-only: the exit status and the errors alone, no note and no warning (1.6.295): an ill-formed program of many calls
 #   r  the program built and run: its build's words, its output and its exit status
 #   k  w twice and then r, over the user's store: the second read is served from it
 #   e  the program built and run, held to NAME.expect: what clang cannot build (ccllib, the language's own forms)
@@ -46,9 +47,10 @@ one() {   # one N AREADIR MODE FILE FLAGS: 0 and no text where cicilang's run is
   case $_m in (k) _me=${_me% --no-kb} ;; esac
   # shellcheck disable=SC2086
   case $_m in
-    (w|l) [ "$_m" = w ] && _how=-fsyntax-only || _how="-c -o /dev/null"
+    (w|l|n) [ "$_m" != l ] && _how=-fsyntax-only || _how="-c -o /dev/null"
       capped 120 $_ref $_fl $_how "$_f" > "$_w.r" 2>&1 < /dev/null; [ $? -eq 0 ] && _s=0 || _s=1; { echo "exit $_s"; words "$_w.r"; } > "$_w.want"
-      mine "$_t" $_me $_fl $_how "$_f" > "$_w.m" 2>&1 < /dev/null; _s=$?; { echo "exit $_s"; words "$_w.m"; } > "$_w.got" ;;
+      mine "$_t" $_me $_fl $_how "$_f" > "$_w.m" 2>&1 < /dev/null; _s=$?; { echo "exit $_s"; words "$_w.m"; } > "$_w.got"
+      if [ "$_m" = n ]; then for _i in want got; do grep -v ': warning: \|: note: ' "$_w.$_i" > "$_w.n"; mv "$_w.n" "$_w.$_i"; done; fi ;;
     (r|k)
       if [ "$_m" = k ]; then for _i in 1 2; do one "$_n" "$_d" w "$_f" "$_fl" K || return 1; done; _me=${_me% --no-kb}; cd "$_d" || return 1; fi
       built "$_ref" "$_rl" > "$_w.want"; built "$_me" "" > "$_w.got" ;;

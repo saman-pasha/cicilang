@@ -273,7 +273,7 @@ cpp_ics_free_ks(F, Cs, Hs, Ks) :- cpp_ics_once_each(Cs, [], Cs9), findall(k(p(Ps
 %% ... a template once, its definition where it is declared before ([temp.over.link]): two heads alike but for their parameters' names, with one result and one constraint
 cpp_ics_tmpl_once(Hs, Ds) :- findall(H, ( nth1(I, Hs, H), \+ ( nth1(J, Hs, H2), J =\= I, cpp_ics_tmpl_body(H, B1), cpp_ics_tmpl_body(H2, B2), ( B1 == no, B2 == yes -> true ; B1 == B2, J < I ), cpp_ics_tmpl_same(H, H2) ) ), Ds).
 cpp_ics_tmpl_body(h(_, _, F, _, _), B) :- functor(F, _, N), arg(N, F, X), ( X == none -> B = no ; B = yes ).
-cpp_ics_tmpl_same(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)) :- F = function(_, _, R, _, _, _, _), G = function(_, _, R2, _, _, _, _), cpp_fn_params_alike(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)), cpp_fn_tparams(TPs, Ns), cpp_fn_tparams(TPs2, Ms), findall(M-base([], [typedef(N)]), ( nth1(I, Ms, M), nth1(I, Ns, N), M \== N ), B),
+cpp_ics_tmpl_same(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)) :- F = function(_, _, R, _, _, V, _), G = function(_, _, R2, _, _, V2, _), V == V2, cpp_fn_params_alike(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)), cpp_fn_tparams(TPs, Ns), cpp_fn_tparams(TPs2, Ms), findall(M-base([], [typedef(N)]), ( nth1(I, Ms, M), nth1(I, Ns, N), M \== N ), B),
     findall(Q, member(requires(Q), TPs), Qs), findall(Q2, member(requires(Q2), TPs2), Qs2), ( B == [] -> R == R2, Qs == Qs2 ; cpp_subst(R2, B, R3), R3 == R, cpp_subst(Qs2, B, Qs3), Qs3 == Qs ).
 %% ... each function once, one that is declared again with more default arguments too
 cpp_ics_once_each([], _, []).

@@ -1129,7 +1129,7 @@ library/ccl_include.pl         #include: the inclusion path, the knowledge base,
 library/ccl_infer.pl           what a macro can ask: type inference, sizes, lookups
 library/ccl_format.pl          format, print, println, clone
 library/ccl_check.pl           the safe part: the ownership check
-library/ccl_cpp.pl             the C++ desugaring to that C, and its sixteen parts ccl_cpp_*.pl: namespaces,
+library/ccl_cpp.pl             the C++ desugaring to that C, and its seventeen parts ccl_cpp_*.pl: namespaces,
                                the mangler, the library's functions, classes and their layout, overloads, RTTI,
                                initialization, statements, expressions, the constant evaluator, templates,
                                deduction, traits, lambdas, concepts

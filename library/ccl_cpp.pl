@@ -68,7 +68,7 @@
 %% specializations, a template's non-type argument deduced, `[this]' in a
 %% lambda, a lambda in a template's body before its instantiation.
 %%
-%% THE PARTS (0.223): the desugaring is this file and sixteen others, each one or two regions of what was this one
+%% THE PARTS (0.223): the desugaring is this file and seventeen others, each one or two regions of what was this one
 %% file, its rules in their order, a predicate whole in one of them: _namespace, the program's namespaces and the
 %% library's keyed names; _mangle, the Itanium mangler; _library, the library's functions and classes; _class, a
 %% class's registration; _layout, its layout and tables; _overload, a call's candidates and their ranking; _virtual,
