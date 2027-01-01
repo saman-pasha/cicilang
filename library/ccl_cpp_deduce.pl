@@ -76,7 +76,7 @@ cpp_fn_params_alike(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)) :- cpp_tparams_rena
     length(Ps, J), length(Qs, J), ( ccl_enif_of(Ps, En1) -> ccl_enif_of(Qs, En2), cpp_enif_alike(En1, En2) ; \+ ccl_enif_of(Qs, _) ), \+ ( nth1(I1, Ps, P), nth1(I1, Qs, Q), cpp_param_type_of(P, T), cpp_param_type_of(Q, U), T \== U, \+ cpp_written_alike(T, U) ).
 cpp_enif_alike(Cs, Ds) :- findall(E, member(c(E, _, _), Cs), Es), findall(D, member(c(D, _, _), Ds), Fs), Es == Fs.
 %% ... one type by two names, `k(T, size_t)' and `k(T, unsigned long)' (1.6.300)
-cpp_written_alike(T, U) :- nb_getval('$cpp_in_lib', no), cpp_ics_type(T, N), cpp_ics_type(U, M), N == M.
+cpp_written_alike(T, U) :- nb_getval('$cpp_in_lib', no), catch(( cpp_ics_type(T, N), cpp_ics_type(U, M) ), _, fail), N == M.
 %% ... a template's parameters by another's names, each by its kind: a type's, a value's and a template's (1.6.300): `template <class T, int N> int cnt(T (&)[N]);' defined as `template <class A, int M> int cnt(A (&)[M]) { ... }' were two templates, and a call of it ambiguous
 cpp_tparams_renamed(TPs2, TPs, B) :- cpp_tparam_forms(TPs2, Ms), cpp_tparam_forms(TPs, Ns), length(Ms, K), length(Ns, K), findall(M-V, ( nth1(I, Ms, k(M, _)), nth1(I, Ns, k(N, Kd)), M \== N, ( Kd == type -> V = base([], [typedef(N)]) ; Kd == template -> V = tname(N) ; V = id(N) ) ), B).
 cpp_tparam_forms(TPs, Ks) :- findall(k(N, Kd), ( member(tparam(K, N, _), TPs), ( memberchk(K, [type, pack]) -> Kd = type ; K == template -> Kd = template ; Kd = value ) ), Ks).

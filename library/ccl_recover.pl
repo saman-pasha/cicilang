@@ -437,10 +437,10 @@ ir_rc_redo(for(L, Init, C, Step, S), _, Sn) :- !, ir_rc_drop(Sn), ir_env_push,
     ( Step == none -> true ; ir_stmt(expr(L, Step)) ), ( S == empty, \+ ( C \== none, ir_rc_undeclared(C, [_|_]) ) -> ir_loop_empty(for, L) ; true ), ir_rc_body(S, le), ir_env_pop.   % (clang's for over a condition of no value is no statement)
 ir_rc_redo(for_each(L, V, R, S), error(X, _), _) :- !, ir_line(L), ir_where(W), ir_rc_head(error(X, W), [R]), ( V = var(N, _, _) -> Ns = [N] ; V = bindings(_, Ns0), is_list(Ns0) -> Ns = Ns0 ; Ns = [] ), ir_env_push, forall(( member(N1, Ns), atom(N1) ), ir_rc_poison(N1, base([], [int]))), ir_rc_body(S, le), ir_env_pop.   % C++'s, over a range that has no type
 ir_rc_redo(switch(L, X, S), _, Sn) :- !, ir_rc_drop(Sn), nb_setval('$ir_rc_sw', L), ( S = block(Is) -> true ; Is = [S] ),
-    nb_setval('$ir_rc_pt', none), ir_rc_part(( ir_line(L), ( ccl_lang(c), ir_inc_value(X, n(XA, _, _)), ir_rc_try(X, XE), \+ ( nonvar(XE), ir_rc_class(XE, clang, _) ) -> ir_fail(switch_operand(XA)) ; true ), ir_expr(X, _, T0, L0), ir_switch_literal(X), ( ir_vec_ll(L0) -> ir_vec_shown(X, T0, TS) ; TS = T0 ), ir_switch_operand(X, TS, L0), ir_switch_type(T0, PT, _), nb_setval('$ir_rc_pt', PT) ), [X]),
-    nb_getval('$ir_rc_pt', PT1),
+    nb_setval('$ir_rc_pt', none), ir_rc_part(( ir_line(L), ( ccl_lang(c), ir_inc_value(X, n(XA, _, _)), ir_rc_try(X, XE), \+ ( nonvar(XE), ir_rc_class(XE, clang, _) ) -> ir_fail(switch_operand(XA)) ; true ), ir_expr(X, _, T0, L0), ir_switch_literal(X), ( ir_vec_ll(L0) -> ir_vec_shown(X, T0, TS) ; TS = T0 ), ir_switch_operand(X, TS, L0), ir_switch_type(T0, PT, _), nb_setval('$ir_rc_pt', PT), nb_setval('$ir_rc_pt0', T0) ), [X]),
+    nb_getval('$ir_rc_pt', PT1), ( PT1 \== none, nb_getval('$ir_rc_pt0', T9) -> ir_switch_starts(L, X, T9) ; true ),
     ir_impl_in(Im), ir_env_push, ir_loop_push(le, none), ir_rc_cases(Is), ir_loop_pop, ir_env_pop, ir_impl_out(Im),   % its labels' duplicates at its end, as clang's ActOnFinishSwitchStmt says them (1.6.214)
-    ( PT1 \== none -> ir_rc_case_dups(Is, PT1), ( ir_rc_cases_fold(Is) -> ir_rc_part(ir_case_ranges(Is, PT1), []) ; true ) ; true ).
+    ( PT1 \== none -> nb_getval('$ir_rc_pt0', T9), ( ir_rc_labels_bad(Is, PT1) -> ir_rc_overflows(Is, T9) ; true ), ir_rc_case_dups(Is, PT1), ( ir_rc_labels_bad(Is, PT1) -> true ; ck_case_flat(Is, Fl9), ( catch(ir_switch_ends(L, X, T9, Fl9), _, fail) -> true ; true ) ), ( ir_rc_cases_fold(Is) -> ir_rc_part(ir_case_ranges(Is, PT1), []) ; true ) ; true ).
 ir_rc_redo(expr(_, X), E, _) :- !, ir_rc_head(E, [X]).
 ir_rc_redo(return(_, X), E0, _) :- !, ( nb_current('$ir_ret', RT), compound(RT) -> ir_rc_inc_site(returning, X, RT, E0, E) ; RT = none, E = E0 ), ir_rc_head(E, [X]),
     ( E == E0, ccl_lang(c), RT \== none, ccl_void_typed(RT), \+ ( nb_current('$ir_ret_inc', RI), RI \== none ), ir_inc_value(X, _), nb_getval('$ir_fn', Fn) -> ir_where(Wh), ir_rc_note(error(not_lowered(ret_value(Fn)), Wh)) ; true ).
@@ -465,8 +465,11 @@ ir_rc_dots_all([], [], Ts, Ts).
 ir_rc_dots_all([A|As], [B|Bs], Ts0, Ts) :- ir_rc_dots(A, B, Ts0, Ts1), ir_rc_dots_all(As, Bs, Ts1, Ts).
 ir_rc_bounds(arr(B, T), init([item([], B)|Bs])) :- !, ir_rc_bounds(T, init(Bs)).
 ir_rc_bounds(_, init([])).
+%% the switch's own warnings at its end, as its plain walk says them: the values that its type does not hold stand before a value twice, and a switch of which a label was refused or stands twice has no other (1.6.300; clang's CaseListIsErroneous)
+ir_rc_overflows(Is0, T0) :- ( ccl_lang(c), ck_case_flat(Is0, Is), ir_case_all(Is, Cs, _), reverse(Cs, RCs) -> forall(member(c(CL, V, V), RCs), ir_switch_overflow(Is, T0, CL, V)) ; true ).
+ir_rc_labels_bad(Is0, PT) :- ck_case_flat(Is0, Is), ir_case_list(Is, Ps), ( member(_-E, Ps), \+ ir_case_wide(E), \+ catch(ir_const_int(E, _), _, fail) -> true ; ir_case_srcs(Ps, Es), catch(ir_case_named(Es, PT, Cs), _, fail), ir_case_dup(Cs, _, _, _) ), !.
 %% each value that two cases have, by its value, as clang sorts them
-ir_rc_case_dups(Is0, PT) :- ck_case_flat(Is0, Is), ir_case_list(Is, Ps0), findall(L-E, ( member(L-E, Ps0), catch(ir_const_int(E, V), _, fail), integer(V) ), Ps), ir_case_srcs(Ps, Es), ir_rc_default_twice(Is0),
+ir_rc_case_dups(Is0, PT) :- ck_case_flat(Is0, Is), ir_case_list(Is, Ps0), findall(L-E, ( member(L-E, Ps0), catch(ir_const_int(E, V), _, fail), ir_switch_num(V) ), Ps), ir_case_srcs(Ps, Es), ir_rc_default_twice(Is0),
     ( catch(ir_case_named(Es, PT, Cs), _, fail) -> true ; Cs = [] ),
     findall(V-L-L0-W, ( append(Pre, [L-C-V|_], Cs), reverse(Pre, Rs), memberchk(L0-P-V, Rs), ir_case_words(P, C, V, W) ), Ds0), keysort(Ds0, Ds1), findall(V-(L-L0-W), member(V-L-L0-W, Ds1), Ds2), keysort(Ds2, Ds),
     forall(member(_-(L-L0-W), Ds), ( ir_line(L), ir_where(Wh), nb_setval('$ir_fail_note', case(L0)), ir_rc_note(error(not_lowered(W), Wh)) )).

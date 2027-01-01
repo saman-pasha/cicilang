@@ -159,7 +159,8 @@ cpp_lk_value(none, N, E, path(Q), scoped(Q, '$lkno'(N, Sg))) :- cpp_lk_sug(N, E,
 cpp_lk_value(fns(Ds), N, e(_, _, _, Tm), K, V) :- cpp_lk_paths(Ds, Ps), ( Ps = [D1] -> ( Tm = targ(_) -> Es = all ; Es = Ds ), cpp_lk_put(v(K, N, D1, Es), V) ; \+ Tm = targ(_), cpp_lk_put(s(N, Ps), V) ).
 cpp_lk_hides(F, As, T, P, Hs) :- ( memberchk(F, [function, method, ctor, ctor_def, dtor, dtor_def, lambda, class, struct, requires_expr]) -> true ; F == var, As = [scoped(_, _)|_] ), !,   % (a static member's initializer out of its class is in the class's scope)
     cpp_lk_own(As, As1), cpp_declared_list(As1, [], Ds), cpp_ns_named_path(P, NP), ( nb_current('$cpp_nsrw_at', At0) -> true ; At0 = none ), nb_setval('$cpp_nsrw_at', at(NP)),
-    ( catch(cpp_rename_class_names(T, [], Cs), _, fail) -> true ; Cs = [] ), nb_setval('$cpp_nsrw_at', At0), append(Ds, Cs, Hs0), ( catch('$cpp_ns_names'(Nn), _, fail) -> true ; Nn = [] ), findall(H, ( member(N, Hs0), atom(N), ( ( '$lk_nm'(N) -> true ; N == '$unknown' ), H = N ; memberchk(N, Nn), H = '$ns'(N) ) ), Hs).   % (a name that a namespace has too, which a path may begin with, 1.6.300)
+    ( catch(cpp_rename_class_names(T, [], Cs), _, fail) -> true ; Cs = [] ), nb_setval('$cpp_nsrw_at', At0), append(Ds, Cs, Hs0), findall(N, ( member(N, Hs0), atom(N), ( '$lk_nm'(N) -> true ; N == '$unknown' ) ), Hs1),
+    findall('$ns'(H), ( ( X = T ; member(X, As), nonvar(X), X = block(_) ), cpp_path_hiders(X, Hs2), member(H, Hs2) ), Hs3), append(Hs1, Hs3, Hs).   % (and a class of a namespace's name, which a path may begin with, 1.6.300; no object of it, [basic.lookup.qual.general]/1)
 %% ... a friend is no member
 cpp_lk_own([], []).
 cpp_lk_own([A|As], [B|Bs]) :- ( is_list(A), \+ \+ ( member(M, A), nonvar(M), cpp_lk_friend_member(M) ) -> findall(M, ( member(M, A), \+ cpp_lk_friend_member(M) ), B) ; B = A ), cpp_lk_own(As, Bs).
@@ -338,7 +339,7 @@ cpp_so_qual(T, Db, Es) :- cpp_so_direct(T, Db, Es0), ( Es0 \== [] -> Es = Es0 ; 
 cpp_so_quals([], _, _, []).
 cpp_so_quals([D|Qu], Db, Seen0, Es) :- Db = db(_, _, NDs, _), cpp_so_direct(D, Db, Es0), ( Es0 \== [] -> Qu1 = Qu, Seen = Seen0 ; findall(T, ( member(g(D, _, Q), NDs), cpp_so_resolve(Q, D, T) ), Ts), cpp_so_new(Ts, [], Seen0, Seen, [], _, Qu, Qu1) ), cpp_so_quals(Qu1, Db, Seen, Es1), append(Es0, Es1, Es).
 %% ... and the candidates of a call and a set's in it
-cpp_so_keyed(Cs, KNs0, KNs) :- findall(I, member(k(4, _, _, I)-_, KNs0), Is), Is = [_, _|_], findall(I-e(K, f(PK, V)), ( member(I, Is), nth1(I, Cs, cand(fn(K, _), _, Ps, V, fn)), catch(cpp_params_key(Ps, PK), _, fail) ), IEs), length(Is, LI), length(IEs, LI), findall(E, member(_-E, IEs), Es), cpp_so_order(Es, Fs), !,
+cpp_so_keyed(Cs, KNs0, KNs) :- findall(I, member(k(4, _, _, I)-_, KNs0), Is), Is = [_, _|_], \+ ( member(I9, Is), \+ integer(I9) ), findall(I-e(K, f(PK, V)), ( member(I, Is), nth1(I, Cs, cand(fn(K, _), _, Ps, V, fn)), catch(cpp_params_key(Ps, PK), _, fail) ), IEs), length(Is, LI), length(IEs, LI), findall(E, member(_-E, IEs), Es), cpp_so_order(Es, Fs), !,
     findall(K1-X, ( member(K0-X, KNs0), ( K0 = k(4, D, S, I) -> memberchk(I-E1, IEs), nth1(J, Fs, E2), E2 == E1, K1 = k(4, D, S, J) ; K1 = K0 ) ), KNs).
 cpp_so_keyed(_, KNs, KNs).
 %% ... of functions and templates, each with its key: those of a count that misfits alike, the functions before the templates

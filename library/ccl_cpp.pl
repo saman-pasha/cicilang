@@ -2504,7 +2504,8 @@ cpp_list_once([X|Xs], Ys) :- ( member(Y, Xs), Y =@= X -> Ys = Ys1 ; Ys = [X|Ys1]
 cpp_written_key(Ps, _, K) :- \+ ccl_enif_of(Ps, _), ck_sub_term(X, Ps), compound(X), X = typedef(N), atom(N), !, cpp_written_out(Ps, Ps1), cpp_params_key(Ps1, K).
 cpp_written_key(_, K, K).
 cpp_written_out(T, T) :- \+ compound(T), !.
-cpp_written_out(base(Q, [typedef(N)]), T) :- atom(N), catch(ccl_typedef_of(N, T0), _, fail), nonvar(T0), T0 \= base(_, [typedef(N)]), \+ ( ck_sub_term(X, T0), compound(X), functor(X, tmpl, _) ), !, cpp_written_out(T0, T1), findall(W, ( member(W, [const, volatile]), is_list(Q), memberchk(W, Q) ), CV), ( CV == [] -> T = T1 ; cpp_cv_top(CV, T1, T) ).
+cpp_written_out(base(Q, [typedef(N)]), T) :- atom(N), catch(ccl_typedef_of(N, T0), _, fail), nonvar(T0), T0 \= base(_, [typedef(N)]), \+ ( T0 = base(_, [S0]), compound(S0), arg(1, S0, anon) ),   % (an unnamed record is its typedef's alone, [dcl.typedef]/5: <stdlib.h>'s div_t and ldiv_t are two)
+    \+ ( ck_sub_term(X, T0), compound(X), functor(X, tmpl, _) ), !, cpp_written_out(T0, T1), findall(W, ( member(W, [const, volatile]), is_list(Q), memberchk(W, Q) ), CV), ( CV == [] -> T = T1 ; cpp_cv_top(CV, T1, T) ).
 cpp_written_out(T, T1) :- T =.. [F|As], findall(B, ( member(A, As), once(cpp_written_out(A, B)) ), Bs), T1 =.. [F|Bs].
 %% THE DEFAULT ARGUMENTS OF A FUNCTION'S DECLARATIONS ARE ONE SET ([dcl.fct.default]/4; 1.6.196): a parameter's default is the one that
 %% any of them gives. `int d(int a, int b = 5); int d(int a, int b) { ... }' called `d(1)' with ONE argument, where a function of one

@@ -11262,7 +11262,7 @@ ir_stmt_(label(LL0, L, S)) :- !, ir_reg_name(L, LR), atom_concat('L.', LR, LL), 
 %% long or an unsigned long long compares at i64, where every switch was an `i32' one: `switch (x)' of `long x = 0x100000001'
 %% took `case 1:', and a case of 18446744073709551615ULL raised a type error
 ir_stmt_(switch(L, E, block(Is))) :- !, ir_line(L),
-    ir_expr(E, V0, T0, L0), ir_switch_literal(E), ( ir_vec_ll(L0) -> ir_vec_shown(E, T0, TS) ; TS = T0 ), ir_switch_operand(E, TS, L0), ir_switch_type(T0, PT, PL), ir_convert(V0, T0, L0, PT, PL, V), ir_unseq_stmt(switch(L, E, block(Is))),
+    ir_expr(E, V0, T0, L0), ir_switch_literal(E), ( ir_vec_ll(L0) -> ir_vec_shown(E, T0, TS) ; TS = T0 ), ir_switch_operand(E, TS, L0), ir_switch_type(T0, PT, PL), ir_convert(V0, T0, L0, PT, PL, V), ir_unseq_stmt(switch(L, E, block(Is))), ir_switch_starts(L, E, T0),
     ck_case_flat(Is, Fl), ir_label(LE), ir_case_dups(Fl, PT), ir_case_ranges(Fl, PT), ir_switch_cases(Fl, Cases, Default),   % a case value twice refused (1.6.76, ir_case_dups/2), and a range's overlap (1.6.79); the labels of the nested statements among them (1.6.196, ck_case_flat/2)
     ( Default = none -> DL = LE ; Default = DL ),
     ir_case_lines(Cases, PT, PL, Lines), ir_join(Lines, ' ', CL),
@@ -11874,13 +11874,15 @@ ir_continue_target(LC, D) :- nb_getval('$ir_loops', L), ( member(loop(_, LC, D),
 %% 'B', 'C'...'. The first and the last stand at the switch's line, a case's at its own. Each was said by no word
 ir_switch_warns(L, E, T0, Is) :- ( catch(ir_switch_warns_(L, E, T0, Is), _, fail) -> true ; true ).
 ir_switch_warns_(L, E, T0, Is) :- ir_wx(wx_switch(L, E, T0, Is)),
-    ( ir_bool_valued(E, T0) -> ir_warn_at(L, switch_bool) ; true ),
-    ir_case_all(Is, Cs, Def), ( ccl_lang(c) -> reverse(Cs, RCs), forall(member(c(CL, V, V), RCs), ir_switch_overflow(Is, T0, CL, V)) ; true ),   % C's: C++ converts a case to the promoted type
-    findall(Lo2-EL, ( member(c(EL, Lo2, Hi2), Cs), Hi2 < Lo2 ), ERs0), keysort(ERs0, ERs), forall(member(_-EL2, ERs), ir_warn_at(EL2, empty_case_range)),   % a range that holds nothing, `case 5 ... 1:', by the ranges' low bounds (1.6.196; clang's warn_case_empty_range, of no flag): it was said by no word
+    ir_switch_ends(L, E, T0, Is).
+%% ... its condition's word stands before those of its body (1.6.300; clang's ActOnStartOfSwitchStmt)
+ir_switch_starts(L, E, T0) :- ( ir_bool_valued(E, T0) -> ir_warn_at(L, switch_bool) ; true ).
+ir_switch_ends(L, E, T0, Is) :- ir_case_all(Is, Cs, Def), ( ccl_lang(c) -> reverse(Cs, RCs), forall(member(c(CL, V, V), RCs), ir_switch_overflow(Is, T0, CL, V)) ; true ),   % C's: C++ converts a case to the promoted type
+    findall(Lo2-EL, ( member(c(EL, Lo2, Hi2), Cs), ccl_w_cmp(Hi2, Lo2, <) ), ERs0), keysort(ERs0, ERs), forall(member(_-EL2, ERs), ir_warn_at(EL2, empty_case_range)),   % a range that holds nothing, `case 5 ... 1:', by the ranges' low bounds (1.6.196; clang's warn_case_empty_range, of no flag): it was said by no word
     (   Def == no, ir_switch_const(E, T0, CV) -> ( member(c(_, Lo, Hi), Cs), ir_switch_conv(T0, Lo, Lo1), ir_switch_conv(T0, Hi, Hi1), ccl_w_cmp(Lo1, CV, O1), O1 \== (>), ccl_w_cmp(CV, Hi1, O2), O2 \== (>) -> true ; ir_switch_bad(L) -> true ; ir_warn_at(L, switch_const(CV)) )   % a constant condition of no default: no enumeration's word (1.6.183, below)
     ;   (   \+ ir_switch_bad(L), ( ir_switch_enum(T0, Text, Pairs) -> true ; catch(ccl_type_of(E, TE), _, fail), TE \== unknown, ir_switch_enum(TE, Text, Pairs) )   % a bit-field of an enumeration's type, promoted where it is read
-    ->  findall(V, member(_-V, Pairs), EVs0), sort(EVs0, EVs), findall(V-CL, member(c(CL, V, V), Cs), CVs0), msort(CVs0, CVs), ir_values_out(CVs, EVs, Ns), forall(member(_-CL, Ns), ir_warn_at(CL, switch_not_enum(Text))),
-        ( Def == no -> ir_switch_missing(L, Cs, Pairs) ; true )
+    ->  findall(V, member(_-V, Pairs), EVs0), sort(EVs0, EVs), findall(V-CL, ( member(c(CL, V, V), Cs), integer(V) ), CVs0), msort(CVs0, CVs), ir_values_out(CVs, EVs, Ns), forall(member(_-CL, Ns), ir_warn_at(CL, switch_not_enum(Text))),
+        ( Def == no -> findall(c(L3, Lo3, Hi3), ( member(c(L3, Lo3, Hi3), Cs), integer(Lo3), integer(Hi3) ), Cs3), ir_switch_missing(L, Cs3, Pairs) ; true )
     ;   true ) ).
 %% ... a switch of which a label was refused or stands twice has no enumeration's word (1.6.214; clang's CaseListIsErroneous): the desugaring notes the switch's line
 ir_switch_bad(L) :- nb_current('$cpp_rc_cases', RLs), memberchk(L, RLs).
@@ -11907,11 +11909,14 @@ ir_case_all([], [], no).
 ir_case_all([case(L, E, S)|Is], Cs, D) :- !, ( ir_case_span(E, Lo, Hi) -> Cs = [c(L, Lo, Hi)|Cs1] ; Cs = Cs1 ), ir_case_all([S|Is], Cs1, D).
 ir_case_all([default(_, S)|Is], Cs, yes) :- !, ir_case_all([S|Is], Cs, _).
 ir_case_all([_|Is], Cs, D) :- ir_case_all(Is, Cs, D).
-ir_case_span(gnu_range(A, B), Lo, Hi) :- !, catch(ir_const_int(A, Lo), _, fail), integer(Lo), catch(ir_const_int(B, Hi), _, fail), integer(Hi).
-ir_case_span(E, V, V) :- catch(ir_const_int(E, V), _, fail), integer(V).
+ir_case_span(gnu_range(A, B), Lo, Hi) :- !, catch(ir_const_int(A, Lo), _, fail), ir_switch_num(Lo), catch(ir_const_int(B, Hi), _, fail), ir_switch_num(Hi).
+ir_case_span(E, V, V) :- catch(ir_const_int(E, V), _, fail), ir_switch_num(V).
 %% ... a value whose type is as wide as the condition's says none, `case 0xffffffff:' of an int (1.6.196; clang's checkCaseValue)
-ir_case_as_wide(Is, CL, V, T0) :- ck_sub_term(X, Is), nonvar(X), X = case(CL, E, _), catch(( ccl_const_eval(E, V1), V1 == V, ccl_type_of(E, T), ccl_size_of(T, S), ccl_size_of(T0, S) ), _, fail), !.
-ir_switch_overflow(Is, T0, CL, V) :- ( catch(( ccl_resolve_type(T0, R), ccl_cast_shape(R, Bits, Signed), ( Signed == bool -> W is V /\ 1 ; ccl_w_wrap(V, Bits, Signed, W) ) ), _, fail), integer(W), W =\= V, \+ ir_case_as_wide(Is, CL, V, T0) -> ir_warn_at(CL, switch_overflow(V, W)) ; true ).   % a _Bool's by its one bit, as clang truncates it
+%% ... cut to the condition's type and widened again to the value's own, as clang's checkCaseValue compares them (1.6.300): `case 0xffffffff:' over a char says none, and `case 0xffffffffffffffff:' over an unsigned the value 4294967295
+ir_case_shape(Is, CL, V, B, S) :- ck_sub_term(X, Is), nonvar(X), X = case(CL, E, _), catch(( ccl_const_eval(E, V1), V1 == V, ccl_type_of(E, T0), ccl_promote(T0, T1), ccl_resolve_type(T1, T), ccl_cast_shape(T, B, S) ), _, fail), !.
+ir_case_digits(V, T) :- ( V = big(T) -> true ; T = V ).
+ir_switch_overflow(Is, T0, CL, V0) :- ( V0 = big(_) -> ccl_w_add(V0, 0, V) ; V = V0 ), ( catch(( ccl_resolve_type(T0, R), ccl_cast_shape(R, Bits, Signed), ( Signed == bool -> W0 is V /\ 1 ; ccl_w_wrap(V, Bits, Signed, W0) ),
+        ( ir_case_shape(Is, CL, V0, B2, S2) -> ( B2 =< Bits -> W = V ; ccl_w_wrap(W0, B2, S2, W1), ccl_w_add(W1, 0, W) ) ; W = W0 ) ), _, fail), \+ ccl_w_cmp(W, V, =) -> ir_case_digits(V, VT), ir_case_digits(W, WT), ir_warn_at(CL, switch_overflow(VT, WT)) ; true ).   % a _Bool's by its one bit, as clang truncates it
 %% the condition's enumeration: its words and its enumerators with their values, in the declaration's order
 ir_switch_enum(T0, Text, Pairs) :- catch(ccl_resolve_type(T0, base(_, [X])), _, fail), compound(X), X = enum(Tag, Ms0), catch(ccl_enum_tag_members(Tag, Ms0, Ms), _, fail), is_list(Ms),
     findall(E0, ( member(E0, Ms), E0 = enumerator(_, _) ), Es), catch(ccl_enum_values(Es, 0, [], Vs), _, fail),   % the values by the list itself (ccl_enum_values/4): a name's value is another enumeration's where two of C++'s scopes hold the name
@@ -12493,7 +12498,7 @@ ir_case_list([case(L, E, St)|Is], [L-E|Ps]) :- !, ir_case_list([St|Is], Ps).
 ir_case_list([default(_, St)|Is], Ps) :- !, ir_case_list([St|Is], Ps).
 ir_case_list([_|Is], Ps) :- ir_case_list(Is, Ps).
 ir_case_named([], _, []).
-ir_case_named([L-R-F|Es], PT, [L-N-V|Cs]) :- catch(ir_const_int(F, V0), _, fail), integer(V0), !, ir_case_wrap(V0, PT, V), ir_case_name(R, N), ir_case_named(Es, PT, Cs).
+ir_case_named([L-R-F|Es], PT, [L-N-V|Cs]) :- catch(ir_const_int(F, V0), _, fail), ir_switch_num(V0), !, ir_case_wrap(V0, PT, V), ir_case_name(R, N), ir_case_named(Es, PT, Cs).
 ir_case_named([_-_-F|Es], PT, Cs) :- ir_case_wide(F), !, ir_case_named(Es, PT, Cs).   % a literal that the fold does not hold is a constant still, left out of the duplicates' test (1.6.77, mended after its chain: `case 18446744073709551615ULL:', littype.c)
 ir_case_named([L-_-F|_], PT, _) :- integer(L), ir_line(L), ir_case_nonconst(F, PT, W), ir_fail(W).
 %% A CASE VALUE OF NO CONSTANT (1.6.77; C17 6.8.4.2/3, [stmt.switch]/2): clang's `expression is not an integer constant
@@ -12512,21 +12517,23 @@ ir_case_wide(cast(T, X)) :- !, \+ ir_case_ptr(cast(T, X)), ir_case_wide(X).
 ir_case_wide(X) :- compound(X), X =.. [K, V], memberchk(K, [int, uint, long, ulong]), ( integer(V) ; V = big(_) ), !.
 ir_case_wide(X) :- catch(ir_const_int(X, V), _, fail), V = big(_), !.   % ... an enumerator's and a folded one's too (1.6.196): `enum class E : unsigned long long { a = 1ULL << 63 }; ... case E::a:' was `case value is not a constant expression'
 ir_case_ptr(cast(T, _)) :- catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.   % `case (char *)0:' is no integer (1.6.214)
-ir_case_wrap(V0, PT, V) :- PT \== none, catch(ccl_cast_shape(PT, Bits, Signed), _, fail), ccl_w_wrap(V0, Bits, Signed, W), integer(W), !, V = W.
-ir_case_wrap(V, _, V).
+ir_case_wrap(V0, PT, V) :- PT \== none, catch(ccl_cast_shape(PT, Bits, Signed), _, fail), ccl_w_wrap(V0, Bits, Signed, W), ir_switch_num(W), !, V = W.
+ir_case_wrap(V0, _, V) :- ( V0 = big(_) -> ccl_w_add(V0, 0, V) ; V = V0 ).
 ir_case_name(cast(_, X), N) :- !, ir_case_name(X, N).
 ir_case_name(id(N), N) :- atom(N), \+ memberchk(N, [true, false, nullptr]), !.
 ir_case_name(scoped(_, N), N) :- atom(N), !.
 ir_case_name(_, '').
 ir_case_dup(Cs, L, V, W) :- findall(V0, member(_-_-V0, Cs), Vs0), msort(Vs0, Vs), ir_case_twice(Vs, V), append(_, [_-P-V|R], Cs), !, memberchk(L-C-V, R), ir_case_words(P, C, V, W).
 ir_case_twice([V, V1|Vs], D) :- ( V == V1 -> D = V ; ir_case_twice([V1|Vs], D) ).   % the lowest value that two cases have
-ir_case_words(P, P, V, dup_case(T)) :- !, ( P == '' -> T = V ; T = P ).
+ir_case_words(P, P, V, dup_case(T)) :- !, ( P == '' -> ( V = big(T) -> true ; T = V ) ; T = P ).
 ir_case_words(P, C, V, dup_case2(PT, CT, V)) :- ( P == '' -> PT = V ; PT = P ), ( C == '' -> CT = V ; CT = C ).
 ir_case_lines([], _, _, []).
 ir_case_lines([case(gnu_range(A, B), L)|Cs], PT, PL, Ls) :- !, ir_case_bounds(A, B, PT, Lo, Hi),   % a range of fewer than 65 values, each its value's line, as clang's code generation lists them
-    ( Hi >= Lo, Hi - Lo < 64 -> numlist(Lo, Hi, Vs), findall(Line, ( member(V, Vs), ir_case_value(V, PT, N), atomic_list_concat([PL, ' ', N, ', label %', L], Line) ), Ls0) ; Ls0 = [] ),
+    ( ir_case_width(Lo, Hi, Sp), integer(Sp), Sp < 64 -> findall(Line, ( between(0, Sp, K), ccl_w_add(Lo, K, V), ir_case_value(V, PT, N), atomic_list_concat([PL, ' ', N, ', label %', L], Line) ), Ls0) ; Ls0 = [] ),
     ir_case_lines(Cs, PT, PL, Ls1), append(Ls0, Ls1, Ls).
 ir_case_lines([case(E, L)|Cs], PT, PL, [Line|Ls]) :- ir_const_int(E, N0), ir_case_value(N0, PT, N), atomic_list_concat([PL, ' ', N, ', label %', L], Line), ir_case_lines(Cs, PT, PL, Ls).
+%% ... the values past the first one of a range that is not empty; a bound past 2^60 is the evaluator's digits (1.6.300): `case 0x7fffffffffffffff ... ~0UL:' was `expression is not an integer constant expression' in every version
+ir_case_width(Lo, Hi, Sp) :- ccl_w_cmp(Hi, Lo, O), O \== (<), ccl_w_sub(Hi, Lo, Sp).
 %% GNU'S CASE RANGE (1.6.79; GCC's manual, Case Ranges; clang's Sema ActOnFinishSwitchStmt): `case 1 ... 3:' was the reader's
 %% `syntax error: could not read this item'. Its bounds are integer constants, converted to the promoted condition's type;
 %% a range whose high bound is below its low one is empty and takes nothing, as clang's warning says. A range that overlaps a
@@ -12535,29 +12542,33 @@ ir_case_lines([case(E, L)|Cs], PT, PL, [Line|Ls]) :- ir_const_int(E, N0), ir_cas
 %% values' own duplicates. A range of fewer than 65 values is its values' lines of the switch, a longer one a compare of
 %% the operand less the low bound with the span, before the switch, as clang's code generation emits them
 ir_case_ranges(Is, PT) :- ir_case_range_list(Is, Rs0), Rs0 \== [], !, ir_case_list(Is, Ps), findall(L-E-E, member(L-E, Ps), Es), ir_case_named(Es, PT, Cs),
-    findall(Lo-(L-Hi), ( member(L-A-B, Rs0), ir_line(L), ir_case_bounds(A, B, PT, Lo, Hi), Hi >= Lo ), Rs1), keysort(Rs1, Rs),
+    findall(Lo-(L-Hi), ( member(L-A-B, Rs0), ir_line(L), ir_case_bounds(A, B, PT, Lo, Hi), ir_case_width(Lo, Hi, _) ), Rs1), ir_case_by_low(Rs1, Rs),
     ir_case_overlaps(Rs, Cs, none, Os), ir_case_say(Os).
 ir_case_ranges(_, _).
+ir_case_by_low([], []).
+ir_case_by_low([R|Rs], Ss) :- ir_case_by_low(Rs, Ss1), ir_case_low_in(Ss1, R, Ss).
+ir_case_low_in([R1|Rs], R, [R1|Ss]) :- R1 = L1-_, R = L-_, ccl_w_cmp(L1, L, <), !, ir_case_low_in(Rs, R, Ss).
+ir_case_low_in(Rs, R, [R|Rs]).
 ir_case_range_list([], []).
 ir_case_range_list([case(L, gnu_range(A, B), St)|Is], [L-A-B|Rs]) :- !, ir_case_range_list([St|Is], Rs).
 ir_case_range_list([case(_, _, St)|Is], Rs) :- !, ir_case_range_list([St|Is], Rs).
 ir_case_range_list([default(_, St)|Is], Rs) :- !, ir_case_range_list([St|Is], Rs).
 ir_case_range_list([_|Is], Rs) :- ir_case_range_list(Is, Rs).
 ir_case_bounds(A, B, PT, Lo, Hi) :- ir_case_bound(A, PT, Lo), ir_case_bound(B, PT, Hi).
-ir_case_bound(F, PT, V) :- catch(ir_const_int(F, V0), _, fail), integer(V0), !, ir_case_wrap(V0, PT, V).
+ir_case_bound(F, PT, V) :- catch(ir_const_int(F, V0), _, fail), ( integer(V0) -> true ; V0 = big(_) ), !, ir_case_wrap(V0, PT, V).
 ir_case_bound(F, PT, _) :- ir_case_nonconst(F, PT, W), ir_fail(W).
 %% ... each range that overlaps, o(Line, V, the other label's line), whose note is `previous case defined here' (1.6.196)
 ir_case_overlaps([], _, _, []).
 ir_case_overlaps([Lo-(L-Hi)|Rs], Cs, PH, Os) :-
-    (   PH = p(V, L0), Lo =< V -> Os = [o(L, V, L0)|Os1]
-    ;   findall(X, ( member(_-_-X, Cs), X >= Lo, X =< Hi ), Vs), Vs \== [] -> max_list(Vs, V), memberchk(L0-_-V, Cs), Os = [o(L, V, L0)|Os1]
+    (   PH = p(V, L0), ccl_w_cmp(Lo, V, O1), O1 \== (>) -> Os = [o(L, V, L0)|Os1]
+    ;   findall(X, ( member(_-_-X, Cs), ir_case_width(Lo, X, _), ir_case_width(X, Hi, _) ), Vs), Vs \== [] -> ( member(V, Vs), \+ ( member(Y, Vs), ccl_w_cmp(Y, V, >) ) -> true ), memberchk(L0-_-V, Cs), Os = [o(L, V, L0)|Os1]
     ;   Os = Os1 ),
     ir_case_overlaps(Rs, Cs, p(Hi, L), Os1).
 ir_case_say([]).
-ir_case_say([o(L, V, L0)|Os]) :- ir_line(L), ( Os \== [], nb_current('$ir_rec', yes) -> ir_where(W), nb_setval('$ir_fail_note', case(L0)), ir_rc_note(error(not_lowered(dup_case(V)), W)), ir_case_say(Os) ; ir_fail_noted(dup_case(V), case(L0)) ).
+ir_case_say([o(L, V0, L0)|Os]) :- ( V0 = big(V) -> true ; V = V0 ), ir_line(L), ( Os \== [], nb_current('$ir_rec', yes) -> ir_where(W), nb_setval('$ir_fail_note', case(L0)), ir_rc_note(error(not_lowered(dup_case(V)), W)), ir_case_say(Os) ; ir_fail_noted(dup_case(V), case(L0)) ).
 ir_case_range_jumps([], _, _, _).
-ir_case_range_jumps([case(gnu_range(A, B), L)|Cs], PT, PL, V) :- ir_case_bounds(A, B, PT, Lo, Hi), Hi - Lo >= 64, !,
-    ir_case_value(Lo, PT, LoT), Span is Hi - Lo, ir_case_value(Span, PT, ST), ir_fresh(D), ir_ins([D, ' = sub ', PL, ' ', V, ', ', LoT]),
+ir_case_range_jumps([case(gnu_range(A, B), L)|Cs], PT, PL, V) :- ir_case_bounds(A, B, PT, Lo, Hi), ir_case_width(Lo, Hi, Span), \+ ( integer(Span), Span < 64 ), !,
+    ir_case_value(Lo, PT, LoT), ir_case_value(Span, PT, ST), ir_fresh(D), ir_ins([D, ' = sub ', PL, ' ', V, ', ', LoT]),
     ir_fresh(C), ir_ins([C, ' = icmp ule ', PL, ' ', D, ', ', ST]), ir_label(N), ir_end(['br i1 ', C, ', label %', L, ', label %', N]), ir_block(N),
     ir_case_range_jumps(Cs, PT, PL, V).
 ir_case_range_jumps([_|Cs], PT, PL, V) :- ir_case_range_jumps(Cs, PT, PL, V).
@@ -12571,7 +12582,7 @@ ir_const_int(ulong(N), N) :- !.
 ir_const_int(wb(N), N) :- !.
 ir_const_int(uwb(N), N) :- !.
 ir_const_int(chr(C), C) :- !.
-ir_const_int(neg(int(N)), M) :- !, M is -N.
+ir_const_int(neg(int(N)), M) :- integer(N), !, M is -N.
 ir_const_int(E, _) :- ir_case_ptr(E), !, ir_fail(case(E)).
 ir_const_int(E, V) :- ccl_const_eval(E, V), !.
 ir_const_int(E, _) :- ir_fail(case(E)).
@@ -13242,8 +13253,8 @@ ir_gconst(long(big(A)), _, V) :- !, ir_big_text(A, V).
 ir_gconst(ulong(big(A)), _, V) :- !, ir_big_text(A, V).
 ir_gconst(uwb(big(A)), _, V) :- !, ir_big_text(A, V).
 ir_gconst(wb(big(A)), _, V) :- !, ir_big_text(A, V).
-ir_gconst(neg(long(big(A))), _, V) :- !, \+ sub_atom(A, 0, 2, _, '0x'), atom_concat('-', A, V).   % LLVM takes a negative decimal, never `-u0x'
-ir_gconst(neg(int(big(A))), _, V) :- !, \+ sub_atom(A, 0, 2, _, '0x'), atom_concat('-', A, V).
+ir_gconst(neg(long(big(A))), _, V) :- \+ sub_atom(A, 0, 2, _, '0x'), !, atom_concat('-', A, V).   % LLVM takes a negative decimal, never `-u0x'
+ir_gconst(neg(int(big(A))), _, V) :- \+ sub_atom(A, 0, 2, _, '0x'), !, atom_concat('-', A, V).   % (a hex one's value is the evaluator's below, 1.6.300: `long a = -0x1000000000000000;' at file scope was `not lowered yet' in every version)
 ir_gconst(E, T, 1) :- E \= init(_), nonvar(T), ccl_resolve_type(T, RT), ir_bool_type(RT), \+ catch(ccl_const_eval(E, _), _, fail), ( E = str(_) ; ( E = addr(index(S9, _)) ; E = bin('+', S9, _) ; E = bin('+', _, S9) ), ccl_string_item(S9) ; ir_gaddr(E, _, _) ; catch(( ccl_type_of(E, FT), ccl_resolve_type(FT, fn(_, _, _)) ), _, fail) ), !.   % an address or a literal as a truth value (1.6.196): `_Bool b = arr;' was `not lowered yet: global_init(id(arr))'
 ir_gconst(id(N), T, C) :- atom(N), \+ ir_lookup(N, _), ccl_func_name(N), !, ( \+ nb_current('$ir_fn', file) -> ir_own_name(N, F) ; N == '__PRETTY_FUNCTION__' -> F = 'top level' ; F = '' ), ccl_atom_bytes(F, Cs), ir_gconst(str(Cs), T, C).   % `static const char *name = __func__;' and a file's (1.6.214, ccl_func_outside/2)
 ir_gconst(int(0), T, -1) :- nonvar(T), ir_data_memptr(T), !.   % the null pointer constant 0 as a pointer to a data member (0.161)
@@ -13254,13 +13265,13 @@ ir_gconst(long(N), _, N) :- !.
 ir_gconst(ulong(N), _, N) :- !.
 ir_gconst(wb(N), _, N) :- !.
 ir_gconst(uwb(N), _, N) :- !.
-ir_gconst(neg(long(N)), _, M) :- !, M is -N.
+ir_gconst(neg(long(N)), _, M) :- integer(N), !, M is -N.
 ir_gconst(bool(true), _, 1) :- !.                                         % C++
 ir_gconst(bool(false), _, 0) :- !.
 ir_gconst(nullptr, T, Z) :- nonvar(T), ( ir_data_memptr(T) -> Z = -1 ; ccl_resolve_type(T, memptr(_, _, _)) -> Z = zeroinitializer ), !.   % a null pointer to member (0.161): -1 for a data member's, `{ ptr null, i64 0 }' for a function's
 ir_gconst(nullptr, T, 0) :- nonvar(T), catch(ccl_resolve_type(T, R), _, fail), ir_bool_type(R), !.   % a bool of nullptr (1.6.214)
 ir_gconst(nullptr, _, null) :- !.
-ir_gconst(neg(int(N)), _, M) :- !, M is -N.
+ir_gconst(neg(int(N)), _, M) :- integer(N), !, M is -N.
 ir_gconst(scoped(_, N), E, C) :- atom(N), !, ir_gconst(id(N), E, C).   % C++'s qualified name is its bare name here too (1.6.214): `static void (*const bye)(int) = std::exit;' was `not lowered yet: global_init(scoped([std],exit))'
 %% THE FUNCTION'S OWN NAME IN A STATIC LOCAL'S INITIALIZER (1.6.218; C17 6.4.2.2): `static const char *s = __func__;' was `not
 %% lowered yet: global_init(id('__func__'))', and `__func__ + 1' and `&__func__[1]' with it. It is a literal of the name's text

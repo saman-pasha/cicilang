@@ -332,7 +332,7 @@ cpp_value_lit_([char16_t], V, u16chr(V)).
 cpp_value_lit_([char32_t], V, u32chr(V)).
 cpp_value_lit_([char8_t], V, cast(base([], [char8_t]), chr(V))).
 cpp_value_lit_(Cs, V, cast(base([], Cs), int(V))) :- memberchk(Cs, [[short], [unsigned, short], [signed, char], [unsigned, char], ['__int128'], [unsigned, '__int128']]).
-cpp_enum_scope(Path) :- append(_, [E], Path), atom(E), ccl_tag(E, Ms), Ms \== none, ccl_is_enum_tag(Ms).   % the enum's name last (the namespaces before it flatten away); its enumerators are global names
+cpp_enum_scope(Path) :- append(_, [E], Path), atom(E), ccl_tag(E, Ms), Ms \== none, ccl_is_enum_tag(Ms), \+ cpp_path_is_ns(Path).   % the enum's name last (the namespaces before it flatten away); its enumerators are global names
 cpp_variable_template(N) :- atom(N), catch(cpp_template(N, _, declaration(_, _, _, [var(_, _, _)|_])), _, fail),
     \+ ( cpp_template(N, _, I), cpp_template_class_def(I) ), !.
 cpp_member_vt_id(scoped(Path, tmpl(N, Args)), MN, Args) :- atom(N), cpp_member_vt(Path, N, MN).

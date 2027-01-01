@@ -784,18 +784,22 @@ cpp_nested_enum_item(L, Name, Spec) :- assertz('$cpp_nested_out'(Name)), cpp_tra
 %% initializer that does not fold is left to the table, which answers as it did. Remembered per enum and name ('$cpp_enumv'). The nested
 %% enums' names are '$cpp_nenum' facts, so that a qualified name which is no enum's costs one failed lookup. `enumscope.cpp'.
 cpp_enumerator(Path, N, V) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_enumerator(Cx, Path, N, V).
-cpp_enumerator(Ctx, Path, N, V) :- atom(N), cpp_enum_path_tag(Ctx, Path, Tag), ( cpp_enum_value(Tag, N, V) -> true ; cpp_enum_key_name(Path, N, NK), cpp_enum_value(Tag, NK, V) ), !.
+cpp_enumerator(Ctx, Path, N, V) :- atom(N), cpp_enum_path_tag(Ctx, Path, Tag), ( cpp_enum_value(Tag, N, V) -> true ; cpp_enum_key_name(Path, N, NK), cpp_enum_value(Tag, NK, V) -> true ; cpp_enum_own_key(Tag, N, NK), cpp_enum_value(Tag, NK, V) ), !.
 cpp_enumerator(_, Path, N, V) :- atom(N), cpp_ns_enum_tag(Path, N, NK, Tag), cpp_enum_value(Tag, NK, V), !.   % `n::y': an unscoped enum's enumerator named through its namespace (0.198, below)
 cpp_enumerator(_, Path, N, V) :- atom(N), cpp_hdr_enum_tag(Path, N, Tag), cpp_enum_value(Tag, N, V), !.   % ... a HEADER's (0.201, below)
 cpp_enumerator(_, Path, N, V) :- atom(N), cpp_enum_scope(Path), ccl_enum_value(N, V), !.   % the table's answer, where the enum's own list does not fold
+%% ... by the key that it has in the enumeration's own list, whatever its namespace's is (1.6.300): `m2::m::k' of n2's m2 beside an n3::q::m2, whose enumerators have longer keys than the enumeration
+cpp_enum_own_key(Tag, N, NK) :- nb_getval('$cpp_in_lib', no), catch(ccl_tag(Tag, Ms), _, fail), is_list(Ms), atom_concat('.', N, DN), ( member(enumerator(NK, _), Ms) ; member(enumerator(NK), Ms) ), atom(NK), atom_concat(_, DN, NK), !.
 cpp_enum_path_tag(Ctx, [E], Tag) :- atom(E), '$cpp_nenum'(E), cpp_enum_class_of(Ctx, C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), !.   % `state::Consonant' in a member of the class that declares `state', or of one derived from it or nested in it
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), ccl_last(Prefix, Q), atom(Q), cpp_class_l(Q, _), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % `S::D::X': the class named before the enum
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), ccl_last(Prefix, Q), compound(Q), ( nb_getval('$cpp_in_lib', no) -> true ; '$cpp_nenum'(E) ), catch(cpp_scope_class(Prefix, C), _, fail), atom(C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), atom(Tag), ccl_tag(Tag, Ms), is_list(Ms), ccl_is_enum_tag(Ms), !.   % ... a template's instance (1.6.214): `T<3>::E::u' of a scoped enumeration of T was another u of the unit, or 0, with no word
 cpp_enum_path_tag(_, Path, Tag) :- nb_getval('$cpp_in_lib', no), append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), catch(cpp_scope_class(Prefix, Q), _, fail), atom(Q), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % ... a nested class's and a template's instance's (1.6.214), `A::B::F::u' and `T<int>::F::u'
 cpp_enum_path_tag(_, Path, K) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), cpp_ns_key(Prefix, E, K), K \== E, ccl_tag(K, Ms), Ms \== none, ccl_is_enum_tag(Ms), !.   % `n2::Mode::Fast': a tag two namespaces declare, by its key (0.127)
 cpp_enum_path_tag(Ctx, Path, Tag) :- cpp_enum_class_alias(Ctx, Path, Tag), !.   % AN ALIAS OF AN ENUMERATION names its enumerators (1.6.196), below: a class's, and one that the path names through its class
-cpp_enum_path_tag(_, Path, E) :- append(_, [E], Path), atom(E), ccl_tag(E, Ms), Ms \== none, ccl_is_enum_tag(Ms), !.   % a file-scope enum, its namespaces flattened away
+cpp_enum_path_tag(_, Path, E) :- append(_, [E], Path), atom(E), ccl_tag(E, Ms), Ms \== none, ccl_is_enum_tag(Ms), \+ cpp_path_is_ns(Path), !.   % a file-scope enum, its namespaces flattened away
 cpp_enum_path_tag(_, Path, Tag) :- cpp_enum_scope_alias(Path, Tag), !.   % ... a block's and a namespace's
+%% ... a path that a namespace has whole names no enumeration of its last name (1.6.300): `c::b::v' of a namespace c::b beside the file's `enum class b { v = 31 };' was 31, with no word, in every version
+cpp_path_is_ns(Path) :- nb_getval('$cpp_in_lib', no), ( Path = [global|P] -> P = [_|_] ; P = Path, P = [_, _|_] ), catch('$cpp_ns_path'(P), _, fail), !.
 %% AN ALIAS OF AN ENUMERATION NAMES ITS ENUMERATORS ([dcl.enum]/11 with [dcl.typedef]/1; 1.6.196): `using E = g::K;' in a class or a block and
 %% `E::ep' is g::K's ep. No clause took the alias, so the name went to the table of all enumerators by its bare name, which answers with
 %% another enumeration's of the name with no word -- `y == Q::none' over `using Q = q::K;' was p::K's none -- and which since 1.6.194 holds

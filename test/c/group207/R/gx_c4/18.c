@@ -1,0 +1,1 @@
+int f(unsigned long c) { switch (c) { case -1: return 1; case -5l: return 2; } return 0; } int g(long c) { switch (c) { case 0xffffffffffffffff: return 1; case 0x8000000000000000: return 2; } return 0; }

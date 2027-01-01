@@ -1,0 +1,1 @@
+int f(void) { switch (0x8000000000000000) { case 0x8000000000000000: return 1; } switch (0x8000000000000001) { case 0x8000000000000000: return 1; } switch (-1ul) { case 0x8000000000000000 ... ~0ul: return 3; } return 0; }
