@@ -1164,7 +1164,8 @@ cpp_elem_or_self_class(MT, MC) :- ( catch(ccl_resolve_type(MT, arr(_, ET)), _, f
 %% std::string was refused, `return_of_a_class_with_destructor'. A closure is one ([expr.prim.lambda.closure]/15): `auto m = l;' and
 %% `f(l)' over `[c] {...}' copied the bytes, and over a std::string were refused, `copy_of_a_class_with_destructor'. One that holds an owner is moved whole, never copied, as the safe part has it. A class that writes its copy or its move constructor has its own
 cpp_deep_copied(C) :- atom(C), '$cpp_deepc'(C, V), !, V == yes.
-cpp_deep_copied(C) :- atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), cpp_class(C, cls(_, Data, _, _, _, _)), ( cpp_deep_copied_(C, Data), \+ catch(cpp_holds_owners(base([], [typedef(C)])), _, fail) -> V = yes ; V = no ), assertz('$cpp_deepc'(C, V)), V == yes.
+cpp_deep_copied(C) :- atom(C), ( \+ cpp_lib_class(C) -> true ; cpp_aggregate_class(C) ), \+ '$cpp_union'(C),   % (a library's aggregate too, 1.6.294: `std::array<C, 2> z = x;' over a class C with a copy constructor and no destructor copied the bytes)
+    cpp_class(C, cls(_, Data, _, _, _, _)), ( cpp_deep_copied_(C, Data), \+ catch(cpp_holds_owners(base([], [typedef(C)])), _, fail) -> V = yes ; V = no ), assertz('$cpp_deepc'(C, V)), V == yes.
 %% ... AND ONE WITH A TABLE ([class.copy.ctor]/11.1, /14; 1.6.214): its copy is an object of the class, whatever the class of the object that it is copied from, and the bits
 %% hold the derived class's table -- `int f(V v) { return v.a(); }' of a U, or of a `V &' to one, called U's a, with no word, and so did a returned, a cast and a thrown copy
 cpp_deep_copied_(C, _) :- \+ ( member(K, [copy_ctor, move_ctor]), catch(cpp_sdecl(C, K, B), _, fail), B \== default ), cpp_polymorphic(C), !.

@@ -149,6 +149,9 @@ cpp_const_nests(K, ET, Vs0, Vs, [V|L]) :- cpp_const_nest(ET, Vs0, Vs1, V), K1 is
 %% an aggregate class of C's data and of members that construct, at any depth: C's own aggregates keep their lists' road
 cpp_class_with_members(C) :- cpp_aggregate_class(C), cpp_class_l(C, cls(none, Data, _, Defs, _)), ( Defs = [_|_] -> true ; member(member(MT, _, _), Data), cpp_const_made(MT) ), !.
 cpp_const_made(T) :- ccl_resolve_type(T, R), ( R = arr(_, ET) -> cpp_const_made(ET) ; cpp_class_of_type(T, C), ( cpp_has_ctors(C) -> true ; cpp_class_with_members(C) ) ).
+%% ... AN AGGREGATE'S TEMPORARY that holds an array of a class that constructs, or an aggregate that does (1.6.294): `f(A{1, 2})' over `struct A { C e[2]; };' and a C(int), and over std::array<C, 2>, was `no viable conversion from 'int' to 'C''
+cpp_temp_elems(C, Data) :- \+ '$cpp_union'(C), member(member(MT, N, _), Data), N \== '$vptr', N \== anon, catch(ccl_resolve_type(MT, R), _, fail), ( R = arr(_, _) -> true ; \+ cpp_has_ctors_of(MT) ), catch(cpp_const_made(MT), _, fail), !.
+cpp_has_ctors_of(T) :- cpp_class_of_type(T, C), cpp_has_ctors(C).
 %% A GLOBAL WHOSE CONSTRUCTOR THE EVALUATOR CANNOT RUN IS INITIALIZED DYNAMICALLY ([basic.start.dynamic]; 0.112; refused
 %% as `dynamic_initialization_of_global' since 0.99): constant initialization where the evaluator constructs it, else
 %% the global is zero bytes and the unit's one initialization function, `$cpp_ginit' -- run before main through
