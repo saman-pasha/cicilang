@@ -119,10 +119,13 @@ cpp_rtti_name(C, N) :- cpp_local_type_name(C, N0), !, N = N0.   % A LOCAL CLASS,
 cpp_rtti_name(C, N) :- \+ sub_atom(C, _, _, _, '.'), \+ cpp_lib_class(C), \+ catch('$cpp_type_ns'(C, _), _, fail), !, cpp_abi_tags(C, Ts), cpp_ita_src(C, Ts, N).   % a class of the program at file scope: `1A', as clang spells it, its ABI tags after its name (0.236: `1SB2v1'); in a namespace of its own the mangler's (0.180: `N2ns1AE', which was `1A')
 cpp_rtti_name(C, N) :- once(catch(cpp_ita_type(base([], [typedef(C)]), [], _, T, _), _, fail)), atom(T), !, N = T.
 cpp_rtti_name(C, N) :- atom_codes(C, Cs), findall(X, ( member(X, Cs), X \== 0'. ), Cs1), atom_codes(A, Cs1), ccl_byte_length(A, K), atomic_list_concat([K, A], N).
+%% A LIBRARY TEMPLATE'S INSTANCE THAT THE LIBRARY DOES NOT INSTANTIATE HAS ITS TYPE INFORMATION IN EACH UNIT (1.6.289; Itanium 2.9.1): `catch (const std::bad_expected_access<int> &)' and its throw named a symbol
+%% that no library defines. An explicit instantiation (`extern template') and an explicit specialization, whose key function the library has, are shipped
+cpp_rtti_shipped(C) :- ( catch('$cpp_inst'(C, inst(N, Args)), _, fail) -> ( '$cpp_of_spec'(C, full) -> true ; '$cpp_extern'(N, EArgs, all), cpp_extern_args(N, EArgs, Args) ), ! ; true ).
 %% the type_info of a TYPE: a class's own, a builtin's the one libc++abi exports (`_ZTIi')
 cpp_rtti_of_type(T0, E) :- ccl_unref(T0, T1), cpp_nullptr_param(T1), !, E = rtti(ext('_ZTIDn')).   % STD::NULLPTR_T, libc++abi's `_ZTIDn' (0.180): resolved, its typedef `decltype(nullptr)' was a `void *', `Pv'
 cpp_rtti_of_type(T0, E) :- ccl_unref(T0, T1), ccl_resolve_type(T1, T2), cpp_strip_top(T2, T),
-    (   cpp_class_of_type(T, C), cpp_lib_class(C), cpp_polymorphic(C), cpp_rtti_name(C, N) -> atom_concat('_ZTI', N, Sym), E = rtti(ext(Sym))   % a LIBRARY class's type_info is the one libc++ exports (`_ZTISt13runtime_error'), a POLYMORPHIC one's, whose key function the library defines; one with no table is emitted where it is used, as clang does (0.179: `_ZTINSt3__17complexIdEE', which no library exports, failed the link)
+    (   cpp_class_of_type(T, C), cpp_lib_class(C), cpp_polymorphic(C), cpp_rtti_shipped(C), cpp_rtti_name(C, N) -> atom_concat('_ZTI', N, Sym), E = rtti(ext(Sym))   % a LIBRARY class's type_info is the one libc++ exports (`_ZTISt13runtime_error'), a POLYMORPHIC one's, whose key function the library defines; one with no table is emitted where it is used, as clang does (0.179: `_ZTINSt3__17complexIdEE', which no library exports, failed the link)
     ;   cpp_class_of_type(T, C) -> cpp_rtti_chain(C, Ch), E = rtti(Ch)
     ;   T = base(_, [Sp]), ( Sp = struct(Tag, _) ; Sp = union(Tag, _) ), atom(Tag) -> ( Tag == anon, cpp_strip_top(T1, TS), ( cpp_rtti_mangled(TS, N0), N0 \== '4anon' -> true ; cpp_rtti_mangled(T, N0) ) -> N = N0 ; cpp_rtti_tag_name(Tag, N) ), E = rtti([N])   % a plain struct or union: a root of its own, named as clang names it (0.180; one of no tag by its typedef, `11max_align_t', 1.6.196; a plain union's tag is a union's since 0.201, `typeid' of it was refused)
     ;   T = base(_, S), memberchk('_Complex', S) -> cpp_complex_code(S, Code), E = rtti(fund(Code))   % A COMPLEX TYPE's (0.179): `_ZTICd', which no library exports, emitted as clang emits it -- it was the real type's, `_ZTId'
@@ -153,7 +156,7 @@ cpp_pointee_cv(T, 0, T).
 cpp_abi_fundamental(C) :- memberchk(C, [v, b, c, a, h, s, t, i, j, l, m, x, y, n, o, f, d, e, g, w, 'Ds', 'Di', 'Du', 'Dn', 'Dh']).
 cpp_complex_code(S, Code) :- ccl_delete_one(S, '_Complex', S0), ( S0 == [] -> S1 = [double] ; S1 = S0 ), cpp_mangle_basic(S1, C0), atom_concat('C', C0, Code).   % `C' and the real type's code, a bare `_Complex' a double's
 %% a class's or a plain struct's type information as a pointer's pointee: its name and its own (0.179)
-cpp_rtti_pointee(PT, CN, I) :- cpp_class_of_type(PT, C), !, cpp_rtti_name(C, CN), ( cpp_lib_class(C), cpp_polymorphic(C) -> atom_concat('_ZTI', CN, Sym), I = ext(Sym) ; cpp_rtti_chain(C, I) ).
+cpp_rtti_pointee(PT, CN, I) :- cpp_class_of_type(PT, C), !, cpp_rtti_name(C, CN), ( cpp_lib_class(C), cpp_polymorphic(C), cpp_rtti_shipped(C) -> atom_concat('_ZTI', CN, Sym), I = ext(Sym) ; cpp_rtti_chain(C, I) ).
 cpp_rtti_pointee(PT, CN, [CN]) :- once(ccl_resolve_type(PT, base(_, [Sp]))), ( Sp = struct(Tag, _) ; Sp = union(Tag, _) ), atom(Tag), cpp_rtti_tag_name(Tag, CN).
 %% a plain struct's (or union's) name: the mangler's in a namespace of the program's own (0.180: `N2ns1PE'), else `1P'
 cpp_rtti_tag_name(Tag, N) :- catch('$cpp_type_ns'(Tag, _), _, fail), cpp_rtti_mangled(base([], [typedef(Tag)]), N0), !, N = N0.

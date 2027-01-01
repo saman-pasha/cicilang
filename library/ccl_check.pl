@@ -1144,7 +1144,7 @@ ck_holds_lib_borrow_(base(_, [struct(N, _)])) :- atom(N), ck_library_class(N), !
 ck_holds_lib_borrow_(T) :- T = base(_, [struct(_, _)]), !, ccl_members_of(T, Ms), member(member(MT, MN, _), Ms), MN \== '$vptr', ck_holds_lib_borrow(MT), !.   % a class of the program's holding such an object by value: `struct S { std::vector<int *> v; }'
 ck_holds_lib_borrow_(arr(_, E)) :- ck_holds_lib_borrow(E).
 ck_lib_borrowing(N) :- atom_concat('$ck_lb:', N, K), ( nb_current(K, V) -> true ; nb_setval(K, no), ( ck_lib_borrowing_(N) -> V = yes ; V = no ), nb_setval(K, V) ), V == yes.   % `no' while it is asked: `struct Node { std::vector<Node> kids; }' asks itself
-ck_lib_borrowing_(N) :- catch('$cpp_inst'(N, inst(T, Args)), _, fail), ( ck_lib_view(T) -> true ; member(A, Args), ck_lib_arg_carries(A) ), !.
+ck_lib_borrowing_(N) :- catch('$cpp_inst'(N, inst(T, Args)), _, fail), ( ck_lib_view(T) -> true ; member(A0, Args), ( memberchk(T, ['__bind', '__bind_r']), compound(A0), ( A0 = ref(_, A) ; A0 = rref(_, A) ) -> true ; A = A0 ), ck_lib_arg_carries(A) ), !.   % (std::bind keeps each argument by value, whatever the instance names, 1.6.288)
 ck_lib_view(T) :- memberchk(T, [basic_string_view, span, reference_wrapper, function, move_only_function, copyable_function, function_ref, ref_view, mdspan]).
 ck_lib_arg_carries(A) :- compound(A), catch(ccl_resolve_type(A, A1), _, fail), ck_lib_arg_carries_(A1).
 ck_lib_arg_carries_(ptr(_, F)) :- !, \+ catch(ccl_resolve_type(F, fn(_, _, _)), _, fail).
@@ -2622,7 +2622,10 @@ ck_retarget_owners([X|T], P, K, [X|T1]) :- ck_retarget_owners(T, P, K, T1).
 %% a borrow of P bound to N: within N's tie when N has one, else a plain borrow
 ck_bind_var(N, P, Form, St0, St) :-
     (   ck_declared_tie(N, R) -> ( ck_within(St0, R, P) -> true ; ck_fail(tie_mismatch, N, Form) ), ck_tied_state(St0, R, S), ck_set(St0, N, S, St)
-    ;   ck_declare_borrow(St0, N, P, St) ).
+    ;   ck_anchor_lent(P, St0, St1), ck_declare_borrow(St1, N, P, St) ).
+%% ... A LOCAL LENT BY A REFERENCE PARAMETER IS ANCHORED AS ONE WHOSE ADDRESS IS TAKEN IS (1.6.288): `{ int k = 7; t = std::bind(f, std::ref(k)); }' and a use of t after the block built, since k had no state that
+%% its block's end could find
+ck_anchor_lent(P, St0, St) :- ( atom(P), ccl_lang(cpp), ck_is_local(P), \+ ck_is_ref(P) -> ck_anchor_local(P, St0, St) ; St = St0 ).
 %% the state of something tied to root R now: dangling when R is gone
 ck_tied_state(St, R, S) :-
     (   ck_state(St, R, RS) -> ( memberchk(RS, [moved, partial]) -> S = dangling(R) ; RS = dangling(R1) -> S = dangling(R1) ; S = borrow(R) )
@@ -2918,8 +2921,18 @@ ck_borrow_of(R, _, R).
 %% = 5; std::vector<int *> v; v.push_back(&x); return v;' and `return std::function<int()>([&x] { return x; })' compiled
 %% and ran, each handing out a dead local
 ck_lib_store(F, [A0|As], St0, St) :- ccl_lang(cpp), atom(F), cpp_library_function(F), ck_lib_member(F), ck_lib_holder(A0, St0, Obj), ck_lib_obj_type(Obj, T),
-    ck_holds_lib_borrow(T), \+ ck_lib_no_store(F), ck_lib_self(Obj, St0, Self), ck_lib_handed(As, Self, St0, P), !, ck_lib_store_into(Obj, P, join, call(id(F), [A0|As]), St0, St).
+    ck_holds_lib_borrow(T), \+ ck_lib_no_store(F), \+ ck_lib_elems_own(T, F), ck_lib_self(Obj, St0, Self), ck_lib_kept(T, As, As1), ck_lib_handed(As1, Self, St0, P), !, ck_lib_store_into(Obj, P, join, call(id(F), [A0|As]), St0, St).
 ck_lib_store(_, _, St, St).
+%% ... A CONTAINER WHOSE ELEMENTS HOLD NO BORROW KEEPS WHAT ITS CONSTRUCTOR WAS GIVEN ALONE (1.6.288; [container.reqmts]): `std::priority_queue<std::string, std::vector<std::string>, decltype(cmp)> q(cmp);' over a
+%% lambda holds the closure, and `q.push(n)' copies the string, whose reference n may end before q does: it was `use of a borrow after its owner was consumed: 'q''
+ck_lib_elems_own(T, F) :- catch(ccl_resolve_type(T, base(_, [struct(N, _)])), _, fail), atom(N), catch('$cpp_inst'(N, inst(C, Args)), _, fail), ck_container_args(C, K), \+ ( atomic_list_concat([N, '.', N, '.'], Pre), sub_atom(F, 0, _, _, Pre) ),
+    \+ ( nth1(I, Args, A), I =< K, ck_lib_arg_carries(A) ), !.
+%% ... and a std::function copies the callable that it is given: one of a class that holds no borrow, `f = std::bind(std::minus<int>{}, _1, 7)', gives it none
+ck_lib_kept(T, As, As1) :- catch(ccl_resolve_type(T, base(_, [struct(N, _)])), _, fail), atom(N), catch('$cpp_inst'(N, inst(C, _)), _, fail), memberchk(C, [function, move_only_function, copyable_function]), !,
+    findall(A, ( member(A, As), \+ ( catch(( ccl_type_of(A, TA0), TA0 \== unknown, ccl_unref(TA0, TA), ccl_resolve_type(TA, base(_, [struct(_, _)])) ), _, fail), \+ ck_borrowing_type(TA) ) ), As1).
+ck_lib_kept(_, As, As).
+ck_container_args(C, 1) :- memberchk(C, [vector, deque, list, forward_list, set, multiset, unordered_set, unordered_multiset, queue, stack, priority_queue, flat_set, flat_multiset]).
+ck_container_args(C, 2) :- memberchk(C, [map, multimap, unordered_map, unordered_multimap, flat_map, flat_multimap]).
 %% A CCLLIB INSTANCE WHOSE ELEMENTS BORROW (1.6.153; the owner's decision of 2026-12-15, CCLLIB.md's decision 2; library(ccllib/
 %% ccllib)'s ccllib_element/3 marks it borrows(N)): its type macro's C text is trusted, and what a call of its functions hands it
 %% is held where the instance lives by the flows of that text (ck_flow_store/4: `push' stores its parameter into the object),
@@ -3075,7 +3088,7 @@ ck_first_of([P1|Ps], P) :- ck_first_of_(Ps, P1, P).
 ck_first_of_([], P, P).
 ck_first_of_([Q|Qs], P0, P) :- ck_first_to_dangle(P0, Q, P1), ck_first_of_(Qs, P1, P).
 ck_lib_store_into(Obj, P, Mode, Form, St0, St) :- ck_where(Obj, St0, W),
-    (   W = local(E1) -> ck_hold_place(E1, P, Mode, St0, St)
+    (   W = local(E1) -> ck_anchor_lent(P, St0, St1), ck_hold_place(E1, P, Mode, St1, St)
     ;   W == out, ck_short_lived(P) -> ( ck_slot_name(Obj, N) -> true ; ck_name(Obj, N) ), ck_fail(borrow_stored, N, Form)
     ;   St = St0 ).
 %% a borrow joined to what an object holds: a dangling one stays, two borrows as a join keeps them (ck_merge_state/3)
@@ -3146,7 +3159,7 @@ ck_lib_dtor(F) :- atom(F), sub_atom(F, _, _, _, '.dtor.'), cpp_library_function(
 %% sv.substr(1)' borrows what sv borrowed), is all the object holds after; nothing handed, it holds nothing. A view
 %% given a new string after the old one died was `use of a borrow after its owner was consumed'
 ck_lib_replacing(F, A0, St, Obj) :- ccl_lang(cpp), atom(F), ck_lib_replace_name(F), cpp_library_function(F), ck_lib_member(F), ck_lib_holder(A0, St, Obj),
-    ck_lib_obj_type(Obj, T), ck_holds_lib_borrow(T).
+    ck_lib_obj_type(Obj, T), ck_holds_lib_borrow(T), \+ ( ( A0 = addr(call(id(G), _)) ; A0 = call(id(G), _) ), atom(G), sub_atom(G, _, _, _, '.op.index.') ).   % ... AN ELEMENT'S OWN ASSIGNMENT REPLACES THE ELEMENT ALONE (1.6.288): `m[1] = w;' of a map of vectors of pointers let go of all that m held, and the use of m after another element's source had ended built
 ck_lib_replace_name(F) :- member(W, ['.assign.', '.clear.', '.reset.']), sub_atom(F, _, _, _, W), !.
 ck_lib_replace(Obj, F, Args, St0, St1, St) :- Args = [_|As], ck_lib_self(Obj, St0, Self),
     (   ck_lib_handed(As, Self, St0, P) -> ck_lib_store_into(Obj, P, replace, call(id(F), Args), St1, St)
@@ -4659,6 +4672,7 @@ ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
     ->  ck_var_tie(N, T, St3, St5), ( Init == none -> St6 = St5 ; ck_fill(N, T, Init, var(N, Init), St5, St6) )
     ;   ck_var_tie(N, T, St3, St5),
         (   Init == none, T \== T0, Init0 \== none, ck_ref_lent(Init0, St5, LP) -> ck_bind_var(N, LP, var(N, Init0), St5, St6)   % C++: A REFERENCE TO WHAT A TIED CALL LENDS (1.6.214): `node &r = at(s, 0); free(s.v); r.k' was read with no word
+        ;   Init == none, T \== T0, Init0 \== none, ck_ref_value(Init0), ck_borrowing_type(T), ck_borrows_from(Init0, St5, BP), BP \== N -> ck_bind_var(N, BP, var(N, Init0), St5, St6)   % ... and one that keeps a closure or a callable holds what it holds (1.6.288): `t[0] = [&k](int x) { ... };', whose right side is made first, gave t nothing, and its call after k's block built
         ;   Init == none, T \== T0, Init0 \== none, ck_ref_temporary(Init0) -> ck_declare(St5, N, borrow(N), St6)   % C++: A REFERENCE THAT KEEPS A TEMPORARY IS ITS OBJECT'S NAME (1.6.214; [class.temporary]/6): `const S *e; { const S &r = one(3); e = &r; } e->v' read the temporary after its block
         ;   Init == none -> St6 = St5
         ;   Init = init(Items), ck_view_type(T) -> ck_view_init(N, Items, var(N, Init), St5, St6)   % A VIEW is the borrow of its source (0.295)
@@ -5921,7 +5935,9 @@ ck_hand_copy(N, X, St0, St) :- ck_set(St0, X, borrow(N), St).
 ck_temporary_part(id(R), St) :- atom(R), ck_is_ref(R), \+ ck_is_param(R), ck_state(St, R, borrow(R)), !.
 ck_temporary_part(member(E, _), St) :- ck_temporary_part(E, St).
 ck_ref_lent(E0, St, P) :- ck_strip_casts(E0, E), E = call(F, _), ck_callee_sig(F, fn(R, _, _)), ( R = ref(_, _) ; R = rref(_, _) ), !, ccl_tie_of(R, _), ck_borrows_from(E, St, P).
-ck_ref_temporary(E0) :- ck_strip_casts(E0, E), E = call(_, _), catch(ccl_type_of(E, T), _, fail), T \== unknown, T \= ref(_, _), T \= rref(_, _), catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail).   % a class's: a pointer's holds what the call gave, new memory or not
+ck_ref_temporary(E0) :- ck_strip_casts(E0, E), E = call(F, _), \+ ( ck_callee_sig(F, fn(R, _, _)), ( R = ref(_, _) ; R = rref(_, _) ) ), catch(ccl_type_of(E, T), _, fail), T \== unknown, T \= ref(_, _), T \= rref(_, _), catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail).   % a class's: a pointer's holds what the call gave, new memory or not; and no call's that gives a reference, `auto &[n, c] = p;' (1.6.288)
+ck_ref_value(E0) :- ck_strip_casts(E0, E), ( E = compound_lit(_, _) ; E = stmt_expr(_) ), !.
+ck_ref_value(E) :- ck_ref_temporary(E).
 ck_shadowed_keys(Os, Frs, Sh) :- findall(K, ( member(K-_, Os), atom(K), member(fr(Os2, _), Frs), memberchk(K-_, Os2) ), Sh0), sort(Sh0, Sh).
 %% THE KEYS WHOSE BORROWS DANGLE AT A FRAME'S END: the frame's own -- but a mask of an outer key (0.297,
 %% ck_shadow_outer/3), and a key of a name that an outer frame holds too, where the frame's state of it is a borrow or
@@ -6202,7 +6218,8 @@ ck_expr(assign('=', call(id(G), [A0|As]), R), St0, St) :- atom(G), cpp_library_f
     ck_lib_obj_type(Obj, T), ck_holds_lib_borrow(T), !,
     ck_expr(R, St0, St1), ck_cont_exprs(G, [A0|As], St1, St2), ck_lib_self(Obj, St2, Self),
     ( ck_lib_no_store(G) -> Hs = [R] ; Hs = [R|As] ),   % through a lookup (`m.at(k) = &x') the key is not stored
-    (   ck_cont_op(G, [A0|As], V, key(N)) -> atomic_list_concat([V, '.[', N, '].$held'], K), ( ck_lib_handed([R], Self, St2, P) -> S = borrow(P) ; S = none ), ck_put_key(V, K, S, St2, St), ck_note_holder(V)   % (1.6.214)
+    (   ck_lib_elems_own(T, G) -> St = St2
+    ;   ck_cont_op(G, [A0|As], V, key(N)) -> atomic_list_concat([V, '.[', N, '].$held'], K), ( ck_lib_handed([R], Self, St2, P) -> S = borrow(P) ; S = none ), ck_put_key(V, K, S, St2, St), ck_note_holder(V)   % (1.6.214)
     ;   ck_lib_handed(Hs, Self, St2, P) -> ck_lib_store_into(Obj, P, join, assign('=', call(id(G), [A0|As]), R), St2, St) ; St = St2 ).
 ck_expr(assign('=', L, R), St0, St) :- !,
     ( ck_path(R, RK), ck_by_value(R), ck_has_array_under(St0, RK) -> ck_fail(own_array_by_value, RK, assign('=', L, R)) ; true ),
@@ -7232,7 +7249,7 @@ ck_plain_assigned_(N, R, St0, St1, St) :-
     (   ck_record_copied(R, id(N), St0, St2, St) -> true   % each member's own borrow (1.6.214)
     ;   ck_ccl_borrowing_obj(N), ck_value_held_(R, N, St0, St2, St) -> true   % a ccllib instance of borrows: what its value held (1.6.153, ck_value_held/5)
     ;   T \== unknown, ck_is_pointer_type(T), ck_mixed_value(R, St1, P) -> ck_rebind(St2, N, mixed(P), St)   % a conditional of new memory and a borrow (1.6.139)
-    ;   T \== unknown, ck_borrowing_type(T), ck_borrows_from(R, St1, P0) -> ck_complit_key(St2, P0, St2c, P), ck_rebind(St2c, N, borrow(P), St)   % read before the parameter was unbound; a library object a trivial assignment copies (`sv = s', 0.216) as a pointer
+    ;   T \== unknown, ck_borrowing_type(T), ck_borrows_from(R, St1, P0) -> ck_complit_key(St2, P0, St2c, P), ck_anchor_lent(P, St2c, St2d), ck_rebind(St2d, N, borrow(P), St)   % read before the parameter was unbound; a library object a trivial assignment copies (`sv = s', 0.216) as a pointer
     ;   T \== unknown, ck_is_pointer_type(T), ck_static_value(R) -> ck_static_name(R, SN), ck_rebind(St2, N, borrow(static(SN)), St)   % static storage (0.294)
     ;   T \== unknown, ck_is_pointer_type(T), ck_plain_value(St1, R, _) -> ( ck_state(St2, N, anchor) -> St = St2 ; ck_rebind(St2, N, null, St) )   % a pointer that holds no memory the check follows (0.299, ck_plain_value/3); an anchored local stays one
     ;   T \== unknown, ck_is_pointer_type(T), ck_fresh_value(R) -> ck_rebind(St2, N, loose, St2r), ck_note_realloc(N, R), ck_ra_plain(N, R, St0, St2r, St)

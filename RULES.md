@@ -14979,6 +14979,18 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   derived object's, and no conversion function of the base is asked. `static_cast<D &>(*this)` in a CRTP base with an
   `operator bool` was a cast of the bool, so that each member of `std::ranges::view_interface` -- `front`, `back`,
   `operator[]`, `size` -- crashed. `ky_r6.cpp`. (1.6.288)
+- A VALUE THAT A CALL GIVES IS MADE IN THE OBJECT THAT IT INITIALIZES WHATEVER THE CALL IS ([class.copy.elision]/1,
+  [dcl.init.general]/16.6.1): through a pointer or a reference to a function, `S a = fp(1);`, `tab[i](k)`, a
+  template's `F &&f`, and through a pointer to a member function, `(o.*pm)(3)`, as by a function's name
+  (`ir_sret_call/2`, `ir_callee_result/2`), and the call at the end of a block of temporaries, `return Op()(get<0>(t),
+  x);` (`ir_value_block/3`). Each was given a slot of its own and copied from it bit by bit, with no word and no copy
+  constructor, in every version: a class that holds its own address -- a std::set, a std::list, a std::function --
+  that std::invoke, std::bind_front or a range adaptor gave pointed into the dead slot. No call in the callee's own
+  expression takes the result's place. `lb_r3.cpp`, `lb_r4.cpp`. (1.6.289)
+- A LIBRARY INSTANCE'S IMPLICIT DEFAULT CONSTRUCTOR OVER A CLASS OF THE PROGRAM WITH NONE WAITS FOR ITS USE
+  ([class.default.ctor]/5; `cpp_impl_waits/5`): `std::vector<int, CA<int>> v(CA<int>{&n});` over an allocator with no
+  default constructor was `member_not_constructed`, since the split buffer's `= default` constructor was made with its
+  class. `lb_r2.cpp`. (1.6.289)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -16855,6 +16867,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`cpp_own_sizeofs/4`). `template <class T> int Q<T *>::z = sizeof(v);` after another specialization of Q, and
   `static const int z = sizeof(A::v);` of a class template, were `use of undeclared identifier 'this'` and `no member
   named 'v'`. `ky_r7.cpp`. (1.6.288)
+- A SCALAR'S CAST OF A PACK WAITS FOR THE PACK (`'$called'(T, Args)`, `cpp_type_called/3`): in a class template over K
+  `template <class... A> int e(A &&... a) { return K(std::forward<A>(a)...); }` bound K before the pack, and the cast
+  of the expansion was `not lowered yet: pack_unexpanded('A')`, in std::flat_set's `emplace` too. A class that is
+  bound as its struct, `range_value_t<C>` of a vector of vectors, is called by its name: `return C(from_range, r);`
+  was `not lowered yet: expr(base(...))` and `C()` the zero of its bytes. `lb_r3.cpp`, `lb_r4.cpp`. (1.6.289)
+- - **A deduction guide is the guide of its own namespace's class template** ([temp.deduct.guide]/3).
+  `cpp_ns_rewrite_items/4` keys a guide's name and its result by the namespace, as it keys the class template
+  (`cpp_ns_guide_name/2`, `cpp_qualify_item/4`), where two namespaces have a class template of the name. And a class
+  that is deduced through a path, `n::W u('a');`, is the class of that path (`cpp_ctad_name/2`). Before, the guides of
+  two namespaces were one set: `W w(1, 2);` in `m` took the guide of `n`, and gave a wrong type with no word.
+  `lb_r3.cpp` and `lb_r9.cpp` gate it. (1.6.289)
 
 ## Concepts and constraints
 
@@ -19513,6 +19536,15 @@ is in `test/cpp/run/`.
   converted arm first it was an S, `std::common_reference_t<const char *const &, const std::string &>` a
   `std::string`, and `std::equality_comparable_with<std::string, const char *>` false. `ky_r7.cpp`, `ky_r8.cpp`.
   (1.6.288)
+- A LIBRARY CLASS'S MEMBER TEMPLATE TAKES NO BRACED LIST THAT ITS PARAMETER'S CLASS DOES NOT ([over.ics.list]/7,
+  [temp.deduct.call]/1; `cpp_lists_taken/4`): `m.insert(m.end(), {7, c})` of a map chose `template <class It> void
+  insert(It, It)`, the iterator bound by the first argument, and the second was `no matching constructor`.
+  `lb_r2.cpp`. (1.6.289)
+- OF THE DEDUCTION GUIDES THAT TAKE THE ARGUMENTS THE BEST IS TAKEN, AS OF FUNCTION TEMPLATES
+  ([over.match.class.deduct]/1, [temp.func.order]; `cpp_ctad_best_guide/4`): by the conversions of its arguments, then
+  by the partial ordering of the parameters that have an argument. The first that deduced was taken:
+  `std::priority_queue q(std::from_range, v)` was a queue whose comparison is the tag. `lb_r3.cpp`, `lb_r4.cpp`.
+  (1.6.289)
 
 ## Lambdas
 
@@ -23466,6 +23498,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   counted in the text, and a walk that comes again finds them in the same order; `w(); w();' gave the first's for
   both. An implicit default constructor is the function of its default member initializers' locations, `Y::Y()'
   (`cpp_implicit_ctor/5'). Gate: `ct_r5.cpp'. (1.6.287)
+- A LIBRARY TEMPLATE'S INSTANCE THAT THE LIBRARY DOES NOT INSTANTIATE HAS ITS TYPE INFORMATION IN EACH UNIT (Itanium
+  2.9.1; `cpp_rtti_shipped/1`): `catch (const std::bad_expected_access<int> &)` and its throw named a symbol that no
+  library defines. An instance that the library names by `extern template`, and an explicit specialization, whose key
+  function the library has, are the library's. `lb_r4.cpp`. (1.6.289)
 
 ## libc++: how the library is compiled
 
@@ -24306,6 +24342,12 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
 - `__builtin_invoke` THROUGH A `std::reference_wrapper` TAKES THE OBJECT THAT IT HOLDS ([func.require]/1.2, /1.5;
   `cpp_builtin_call/4`): `std::invoke(&Btn::click, std::ref(b), 1)` took the wrapper for the object, and the count was
   written over the wrapper's pointer, with no word. `ky_r11.cpp`. (1.6.288)
+- A HEADER'S CONSTANT THAT A CALL GIVES IS FOLDED (`cpp_inline_const/3`): `inline constexpr size_t dynamic_extent =
+  numeric_limits<size_t>::max();` was `not lowered yet: global_init(call(...))` where a program named it, and with it
+  each std::mdspan over a dynamic extent. A lambda in a friend that a library's class defines has the class around it
+  (`cpp_lambda_scope/2`): the difference of two iterators of `std::views::zip` names its class's `difference_type` in
+  a lambda, and std::ranges::sort over a zip view and std::flat_map's constructors were refused. `lb_r4.cpp`,
+  `lb_r5.cpp`. (1.6.289)
 
 ## ccllib: the library of cicilang's C
 
@@ -28508,6 +28550,24 @@ in the first topic (The ccllib gate).
   item of an arithmetic type is asked nothing. The lists' topic `numread`. (1.6.214)
 - A NULL POINTER AFTER A COMMA AND A CALL'S VALUE OF THE NULL POINTER'S TYPE ARE NULL: `ck_null/1`. `int *p = t;` over
   `operator decltype(nullptr)()` was `plain pointer not consumed`. `opr_r4.cpp`, `opr_r5.cpp`. (1.6.284)
+- A CONTAINER WHOSE ELEMENTS HOLD NO BORROW KEEPS WHAT ITS CONSTRUCTOR WAS GIVEN ALONE ([container.reqmts];
+  `ck_lib_elems_own/2`, `ck_container_args/2`): an instance over a comparison's or a hash's closure holds borrows by
+  its type, but its `push`, `insert`, `emplace` and `m[k] = v` copy elements that hold none.
+  `std::priority_queue<std::string, std::vector<std::string>, decltype(cmp)> q(cmp); for (auto &[n, c] : in)
+  q.push(n);` was `use of a borrow after its owner was consumed`. And a std::function copies the callable that it is
+  given (`ck_lib_kept/3`): one of a class that holds no borrow, `t[0] = std::bind(std::minus<int>{}, _1, 7)`, gives it
+  none; std::bind's object holds each argument by value, whatever its instance names (`ck_lib_borrowing_/1`).
+  `test/c/group207/R/lb_r1.cpp`, `lb_r7.cpp`. (1.6.289)
+- AN ELEMENT'S OWN ASSIGNMENT REPLACES THE ELEMENT ALONE (`ck_lib_replacing/4`): `m[1] = w;` of a map of vectors of
+  pointers let go of all that m held, so that the use of m after another element's source had ended built. The borrow
+  is joined to what the container holds. `lb_bad2.cpp`, `lb_bad3.cpp`, and `lb_r7.cpp` for what is kept. (1.6.289)
+- A REFERENCE THAT KEEPS A CLOSURE OR A CALLABLE HOLDS WHAT IT HOLDS (`ck_ref_value/1`): the right side of `t[0] =
+  [&k](int x) { ... };` is made first, in a reference of the walk's own, which gave t nothing: t's call after k's
+  block built. A reference bound to what a call gives by reference is no temporary's name (`ck_ref_temporary/1`):
+  `auto &[n, c] = p;` over `get<0>(p)`. `lb_bad4.cpp`, `lb_r1.cpp`, `lb_r7.cpp`. (1.6.289)
+- A LOCAL LENT BY A REFERENCE PARAMETER IS ANCHORED AS ONE WHOSE ADDRESS IS TAKEN (`ck_anchor_lent/3`): `{ int k = 7;
+  t = std::bind(f, std::ref(k)); }` and `{ int k = 7; r = std::ref(k); }` with a use of t or r after the block built,
+  since k had no state that its block's end could find. `lb_bad5.cpp`, `lb_bad6.cpp`. (1.6.289)
 
 ## The lowering
 - A TARGET THAT HAS NO THREAD'S STORAGE (1.6.196; clang's DarwinTargetInfo; `ir_tls_target/1`): macOS below 10.7, a

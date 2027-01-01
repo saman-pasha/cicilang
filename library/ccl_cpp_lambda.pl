@@ -283,7 +283,7 @@ cpp_closure_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), cpp
 cpp_closure_op(template(_, _, M)) :- !, cpp_closure_op(M).                                % a GENERIC lambda's operator() is a member template
 cpp_closure_op(method(_, Qs, _, operator('()'), _, _, _)) :- memberchk(closure, Qs).   % a lambda's class: its operator() carries the mark
 cpp_lambda_scope(self(C, _), C) :- !.
-cpp_lambda_scope(none, C) :- !, nb_getval('$cpp_in_lib', no), cpp_class_ctx(C), atom(C), C \== none, catch(cpp_class_l(C, _), _, fail).   % made in a friend that the class defines (1.6.214)
+cpp_lambda_scope(none, C) :- !, cpp_class_ctx(C), atom(C), C \== none, catch(cpp_class_l(C, _), _, fail).   % made in a friend that the class defines (1.6.214), the library's too (1.6.289): `i - j' of two iterators of std::views::zip names its class's difference_type in a lambda
 cpp_lambda_scope(Ctx, EC) :- atom(Ctx), Ctx \== none, ( cpp_closure_this(Ctx, EC) -> true ; cpp_closure_class(Ctx), cpp_enclosing(Ctx, EC) -> true ; cpp_class_l(Ctx, _), EC = Ctx ).   % the hop out is for a lambda made in a CLOSURE (0.132): made in a member of a NESTED class, the lambda went to the holder -- join_view's iterator writes `[this]() -> auto&& { if constexpr (__ref_is_glvalue) ... }', its own static was not folded, and the discarded branch was walked
 %% A LAMBDA CAPTURES THIS where `[this]' says so, and under a DEFAULT capture where its body names anything of the
 %% enclosing class -- a data member, a static or a method, or `this' itself. The closure keeps the enclosing object's

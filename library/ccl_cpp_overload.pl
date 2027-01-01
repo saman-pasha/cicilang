@@ -656,13 +656,18 @@ cpp_ctor(C, [], Name) :- cpp_implicit_ctor_needed(C), cpp_dctor_said(C), cpp_man
 %% A PLAIN CLASS'S IMPLICIT DEFAULT CONSTRUCTOR AND DESTRUCTOR OVER AN INSTANCE OF THE PROGRAM'S CLASS TEMPLATE ARE MADE WHERE THEY ARE FIRST USED (1.6.285; [class.default.ctor]/4, [class.dtor]/12): made with the
 %% class, they made the instance's members too, so `struct X : B<int> {};' over a B whose constructor cannot be compiled for an int was refused where nothing makes an X, and a registry's object that only
 %% B<X>'s constructor names was made in a program with no X. A class with a table, whose slots are made with it, and one of a library stay as they were
+%% ... and a library instance's over a class of the program with no default constructor (1.6.288; [class.default.ctor]/5): `std::vector<int, CA<int>> v(CA<int>{&n});' was `member_not_constructed', since the split
+%% buffer's `= default' constructor was made with its class and asked its layout's
+cpp_impl_waits(ctor, L, C, Base, Defaults) :- cpp_lib_class(C), catch('$cpp_inst'(C, inst(_, As)), _, fail), member(A, As), compound(A), catch(cpp_class_of_type(A, AC), _, fail), atom(AC), \+ cpp_lib_class(AC), catch(( cpp_has_ctors(AC), \+ cpp_default_ctor_exists(AC) ), _, fail), !,
+    assertz('$cpp_impl_wait'(C, ctor, L, Base, Defaults)).
 cpp_impl_waits(K, L, C, Base, Defaults) :- nb_getval('$cpp_in_lib', no), \+ '$cpp_inst'(C, _), \+ cpp_lib_class(C), \+ cpp_has_table(C), \+ '$cpp_vb_holder'(C, _), \+ '$cpp_vbase'(C), cpp_impl_part(C), !, assertz('$cpp_impl_wait'(C, K, L, Base, Defaults)).
 cpp_impl_part(C) :- catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_impl_part_(B), !.
 cpp_impl_part(C) :- cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, _, _), Data), cpp_elem_class(T, B), atom(B), cpp_impl_part_(B), !.
 cpp_impl_part_(B) :- ( '$cpp_inst'(B, _) -> \+ cpp_lib_class(B) ; '$cpp_impl_wait'(B, _, _, _, _) ), !.
 cpp_impl_made(C, K) :- '$cpp_impl_wait'(C, K, L, Base, Defaults), !, retractall('$cpp_impl_wait'(C, K, _, _, _)), ( K == ctor -> cpp_mangle(C, C, [], N) ; atomic_list_concat([C, '.dtor.0'], N) ),
     nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [implicit(N), N|M0]),   % (what it asks is asked at the class's line, by nothing: clang's notes)
-    (   catch(\+ \+ cpp_as_lib(no, cpp_at_line(L, ( cpp_isolated(cpp_in_class(C, cpp_impl_fns(K, L, C, Base, Defaults, Fns))), cpp_note_inline_defs(Fns), cpp_own_fns(Fns), cpp_add_instance_items(Fns) ))), E, ( nb_setval('$cpp_making', M0), assertz('$cpp_impl_wait'(C, K, L, Base, Defaults)), throw(E) )) -> nb_setval('$cpp_making', M0)
+    cpp_lazy_lib(C, Lib),
+    (   catch(\+ \+ cpp_as_lib(Lib, cpp_at_line(L, ( cpp_isolated(cpp_in_class(C, cpp_impl_fns(K, L, C, Base, Defaults, Fns))), ( Lib == no -> cpp_note_inline_defs(Fns), cpp_own_fns(Fns) ; true ), cpp_add_instance_items(Fns) ))), E, ( nb_setval('$cpp_making', M0), assertz('$cpp_impl_wait'(C, K, L, Base, Defaults)), throw(E) )) -> nb_setval('$cpp_making', M0)
     ;   nb_setval('$cpp_making', M0), cpp_refuse(0, member_not_emitted(N)) ).
 cpp_impl_made(_, _).
 cpp_impl_fns(ctor, L, C, Base, Defaults, Fns) :- cpp_implicit_ctor(L, C, Base, Defaults, Fns), cpp_mangle(C, C, [], N), cpp_instance_note(N, C), assertz('$cpp_implicit_ctor'(N)).

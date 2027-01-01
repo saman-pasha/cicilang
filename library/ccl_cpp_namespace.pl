@@ -250,6 +250,7 @@ cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- cpp_ns_named
 cpp_ns_rewrite_items([I|Is], P, Qs0, [I3|Is1]) :- cpp_ns_seen_note(I, P), ( I = using(_, U), cpp_ns_named_path(P, UP) -> cpp_ns_using_seen(U, UP, Qs0) ; true ), cpp_ns_not_late(P, Qs0, Qs),
     (   I = typedef(TL0, TVs0), ( cpp_ns_union_name(I, _) -> true ; cpp_ns_enum_name(I, _) ) -> cpp_ns_item_path(P, I, PI), cpp_ns_td_vars(TVs0, Qs, PI, TVs1), I1 = typedef(TL0, TVs1)
     ;   catch(once(cpp_index_name(I, N)), _, fail), cpp_ns_item_path(P, I, PI), cpp_index_key(Qs, PI, N, K), K \== N, cpp_qualify_item(N, K, I, I1) -> true
+    ;   cpp_ns_guide_name(I, N), cpp_index_key(Qs, P, N, K), K \== N, cpp_qualify_item(N, K, I, I1) -> true
     ;   cpp_ns_enum_name(I, _), cpp_ns_item_path(P, I, PI), cpp_qualify_enum(Qs, PI, I, I1) -> true
     ;   cpp_ns_union_name(I, N), cpp_ns_item_path(P, I, PI), cpp_index_key(Qs, PI, N, K), K \== N, cpp_qualify_item(N, K, I, I1) -> true
     ;   I = typedef(TL, [var(TN, TT, TX)]), atom(TN), cpp_index_key(Qs, P, TN, TK), TK \== TN -> I1 = typedef(TL, [var(TK, TT, TX)])
@@ -257,6 +258,10 @@ cpp_ns_rewrite_items([I|Is], P, Qs0, [I3|Is1]) :- cpp_ns_seen_note(I, P), ( I = 
     ( cpp_ns_named_path(P, NP0) -> nb_setval('$cpp_nsrw_at', at(NP0)), cpp_using_blocks(I1, NP0, Qs, I10) ; I10 = I1 ),   % ... and in a block, the statements after it (0.139); before the namespace's own names (1.6.214): `namespace o { int v = 1; int use() { using in::v; return v; } }' was o's v
     cpp_qualify_body(Qs, P, I10, I20), cpp_lib_outer_body(Qs, P, I20, I30), ( nb_getval('$cpp_ns_bared', yes) -> cpp_ns_unbare(I30, I3) ; I3 = I30 ),
     cpp_ns_rewrite_items(Is, P, Qs0, Is1).
+%% ... A DEDUCTION GUIDE IS ITS NAMESPACE'S CLASS TEMPLATE'S (1.6.289; [temp.deduct.guide]/3): `template <class T> W(T, int) -> W<long>;' in one namespace and another W's guide in another were one set,
+%% and the first of them gave each W its type, with no word
+cpp_ns_guide_name(template(_, _, I), N) :- !, cpp_ns_guide_name(I, N).
+cpp_ns_guide_name(deduction_guide(_, N, _, _), N) :- atom(N).
 %% ... the names that such a using brought, bare again once the namespaces' own are written
 cpp_ns_unbare(A, B) :- atom(A), !, ( sub_atom(A, 0, 6, _, '$bare.') -> sub_atom(A, 6, _, 0, B) ; B = A ).
 cpp_ns_unbare(T, T) :- \+ compound(T), !.
@@ -792,6 +797,7 @@ cpp_qualify_item(N, K, declare(L, base(Q, [class(Kd, C0, Bs, Ms)])), declare(L, 
 cpp_qualify_item(N, K, declare(L, base(Q, [struct(N, Ms)])), declare(L, base(Q, [struct(K, Ms)]))) :- !.
 cpp_qualify_item(N, K, declare(L, base(Q, [union(N, Ms)])), declare(L, base(Q, [union(K, Ms)]))) :- !.
 cpp_qualify_item(N, K, ctor_def(L, N, Ps, Is, V, B), ctor_def(L, K, Ps, Is, V, B)) :- !.
+cpp_qualify_item(N, K, deduction_guide(L, N, Ps, base(Q, [typedef(R0)])), deduction_guide(L, K, Ps, base(Q, [typedef(R)]))) :- !, ( cpp_qualify_name(N, K, R0, R) -> true ; R = R0 ).
 cpp_qualify_item(N, K, dtor_def(L, N, V, B), dtor_def(L, K, V, B)) :- !.
 cpp_qualify_item(N, K, function(L, S, R, N, Ps, V, B), function(L, S, R, K, Ps, V, B)) :- B \== none, !.
 cpp_qualify_item(N, K, function(L, S, R, operator(Op), Ps, V, B), function(L, S, R, K, Ps, V, B)) :- B \== none, atom_concat('rel_ops.', N, K), cpp_free_operator(Op, Ps, N), !.   % a REL_OPS operator under its key (0.136); any other collided operator keeps the bare name, where every operator expression looks   % a DEFINED function (0.100); a declared-only one is the shipped library's symbol and keeps its name

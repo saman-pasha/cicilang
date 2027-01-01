@@ -700,11 +700,13 @@ cpp_lazy_inline_var(L, N, T0, Init0) :- \+ cpp_instance_done(N), !, cpp_instance
     ;   T = T1, Init1 = none ),
     (   cpp_class_of_type(T, C), cpp_empty_class(C) -> Init = init([])   % A GLOBAL OF AN EMPTY CLASS IS ITS ZERO BYTES, its constructor not run: a TAG -- `inline constexpr nullopt_t nullopt{nullopt_t::__secret_tag{}, nullopt_t::__secret_tag{}}', `in_place', `piecewise_construct' -- has nothing to construct, and this compiler runs no dynamic initialization
     ;   Init1 \== none -> Init = Init1
-    ;   cpp_init_expr(Init0, Init2), ( Init2 = init(_), cpp_class_of_type(T, C2), cpp_agg_constant(C2, Init2, Init3) -> Init = Init3 ; Init = Init2 ) ),   % an aggregate's list completed by its defaults (cpp_agg_constant)
+    ;   cpp_init_expr(Init0, Init2), ( Init2 = init(_), cpp_class_of_type(T, C2), cpp_agg_constant(C2, Init2, Init3) -> Init = Init3 ; cpp_inline_const(T, Init2, Init) -> true ; Init = Init2 ) ),   % an aggregate's list completed by its defaults (cpp_agg_constant)
     ccl_declare(N, T), nb_getval('$cpp_gvar', G), nb_setval('$cpp_gvar', [N-N|G]),
     ( atom(N), Init \== none, T = base(Qs, _), memberchk(const, Qs), catch(cpp_eval_agg_kind(T, _), _, fail) -> atom_concat('$cpp_gagg:', N, GK), nb_setval(GK, agg(T, Init, global)) ; true ),   % A HEADER'S CONSTANT AGGREGATE is a value for the evaluator (0.164), as the program's own is (cpp_fold_const_inits_): `inline constexpr __fields __fields_integral{...}', which every integer's format spec is parsed against
     cpp_as_lib(yes, cpp_add_instance_items([declaration(L, linkonce, T, [var(N, T, Init)])])).
 cpp_lazy_inline_var(_, _, _, _).
+%% ... a constexpr integer's that a call gives (1.6.289): `inline constexpr size_t dynamic_extent = numeric_limits<size_t>::max();' was `not lowered yet: global_init(call(...))' where a program named it
+cpp_inline_const(T, E, int(V)) :- compound(E), cpp_term_mentions_functor(E, call), catch(( ccl_resolve_type(T, RT), RT = base(Q, Ss), ( memberchk(const, Q) ; memberchk(constexpr, Q) ), \+ ( member(S, Ss), compound(S) ), ccl_is_arith(RT), \+ ir_fp_global(RT, _) ), _, fail), catch(cpp_ce_value(cast(T, E), V), _, fail), ( integer(V) ; V = big(_) ), !.
 cpp_init_expr(init(Items), init(Items1)) :- !, findall(item(D, V1), ( member(item(D, V0), Items), once(cpp_init_expr(V0, V1)) ), Items1).   % ONE walk per item (0.112): a template-id's call has two answers, and the list of a static `array' was doubled
 cpp_init_expr(E0, E) :- cpp_expr(none, E0, E).
 %% A LIBRARY HEADER'S EXTERN GLOBAL is DEFINED IN THE SHIPPED BINARY and reached by the symbol that binary
