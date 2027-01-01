@@ -1,0 +1,33 @@
+enum E { e0 }; enum class F { f0 }; struct C { operator int() const { return 1; } }; struct L { operator long() const { return 1; } operator double() const { return 2; } };
+int f(int (&&)[2]) { return 1; } template <class T> int g(T (&&)[2], int) { return 2; } struct S { static int h(const short (&)[2]) { return 3; } int k(char (&&)[3]) { return 4; } };
+int m1() { E e = e0; F f = F::f0; const C cc; C c; L l; int *p = nullptr; int i = 0;
+  e -= cc;
+  e |= true;
+  e = cc;
+  f -= cc;
+  e += p;
+  e += l;
+  (void)(p + l);
+  (void)(l + p);
+  (void)(l + i);
+  (void)(p[l]);
+  (void)(l[p]);
+  (void)(-l);
+  (void)(!l);
+  (void)(l && c);
+  i += l;
+  p += l;
+  i <<= l;
+  ++e;
+  e++;
+  return 0; }
+int main() { double d = 1.5; int i = 1; long l = 2; S s;
+  f({1, 2});
+  f({d, 2});
+  f({1.5, 2});
+  f({i, l});
+  g<int>({1, l}, 1);
+  S::h({1, 70000});
+  S::h({1, 7});
+  s.k({'a', i, 3});
+  return 0; }

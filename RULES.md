@@ -10864,6 +10864,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - **std is a seen namespace where a library header's kept summary is served** (`ccl_read_unit/3`, `ccl_ns_seen/1`):
   `std::move(n)` in a class before the program's own `namespace std { template <> struct tuple_size<P> ... }` was `use
   of undeclared identifier 'std'` over a warm cache, and right over a cold one. Fixture `iw_r12.cpp`. (1.6.294)
+- THE FILE'S OWN CLASS OF THE NAME OF A TYPEDEF OF std'S IS ITS OWN (`cpp_lib_std_typedef/1`, `cpp_lib_entity/1`):
+  `struct string { int k; };` beside `<string>`, a `string_view`, a `wstring`, was `field has incomplete type
+  'string'`, a valid program refused in every version: the headers' index has no typedefs. Fixture `oq_r5.cpp`.
+  (1.6.296)
 
 ## Classes
 
@@ -15255,6 +15259,34 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   'unsigned long'`, a valid program refused. Fixture `ix_r5.cpp`. (1.6.295)
 - BRACES FOR A POINTER TO MEMBER ARE ITS NULL OR THEIR ONE ITEM (`cpp_ref_args_/3`; [dcl.init.list]/3.9): `f({})` over
   `f(int S::*)` was `not lowered yet: expr(init([]))`. Fixture `ix_r4.cpp`. (1.6.295)
+- THE ADDRESS OF A CLASS'S VALUE AND OF AN XVALUE IS REFUSED BY THE OPERAND'S CATEGORY (`cpp_addr_of_value/4`;
+  [expr.unary.op]/3, clang's CheckAddressOfOperand): `&mk()`, `&A()`, `&(c ? a : mk())` are `taking the address of a
+  temporary object of type 'A' [-Waddress-of-temporary]`, `&std::move(a)` and `&static_cast<A &&>(a)` `cannot take the
+  address of an rvalue`. Each was built, a pointer to an object that is gone, and a requirement of one held. Fixtures
+  `oq_w3.cpp`, `oq_w4.cpp`. (1.6.296)
+- A CAST TO A SCALAR TYPE AND A SCALAR'S XVALUE ARE NO PLACE (`cpp_cast_unplaced/2`; [expr.assign]/1,
+  [expr.pre.incr]/1): `static_cast<int &&>(i) += 1`, `std::move(i) = 2` and `g() = 1` of `int &&g()` are `expression
+  is not assignable`, `static_cast<int>(i) = 3` `assignment to cast is illegal, lvalue casts are not supported`. Each
+  was built. Fixture `oq_w3.cpp`. (1.6.296)
+- THE TYPE IN A CONVERSION FUNCTION'S NAME IS THE ONE OF ITS PLACE WHERE THE FUNCTION IS DEFINED OUT OF ITS CLASS
+  (`cpp_rename_names/3`): `C::operator A() const { ... }` in a second namespace with an A defined another function, an
+  undefined reference at the link, in every version. Fixture `oq_r1.cpp`. (1.6.296)
+- THE OPERANDS OF `<=>` THAT THE BUILT-IN OPERATOR DOES NOT TAKE (`cpp_spaceship_operands/2`; [expr.spaceship]/2 to
+  /5): an enumeration beside a floating value, two functions' pointers, whose word is an error, and an enumeration
+  over an unsigned int beside an int, `argument to 'operator<=>' cannot be narrowed from type 'E' to 'int'`. In a
+  requirement a null pointer, an enumeration and a subscript's two operands are asked too (`cpp_uneval_bad/5`,
+  `cpp_uneval_index/2`): `requires { p[1.5]; }` held. Fixtures `oq_w3.cpp`, `oq_w4.cpp`. (1.6.296)
+- THE PARAMETERS OF A MEMBER THAT A requires-clause GUARDS ARE OF ITS CLASS'S SCOPE (`cpp_member_req_holds/4`):
+  `S(S<!C> s) requires C` of a member class template was `template_without_body('S')` where another conversion asked
+  the constructors. (1.6.296)
+- A CONVERTED VALUE IS ASSIGNED BY THE CLASS'S OWN MEMBERWISE ASSIGNMENT (`cpp_assign_made_value/4`;
+  [class.copy.assign]/12): `b = 6;` over `B(int)`, and `d = v;` through a conversion function, of a class whose member
+  or base writes an operator= copied the temporary's bytes, A WRONG VALUE WITH NO WORD in every version. Fixture
+  `oq_r10.cpp`. (1.6.296)
+- A TYPE THAT A PATH NAMES IS WRITTEN IN A MESSAGE AS THE PROGRAM WRITES IT (`ir_path_names/2` of `ir_type_text/2`):
+  the text of `const ::G &` was no text, the words of a conversion were not made, and `int (*pf)(long) = f;` over `int
+  f(const ::G &)` was built, a call of another function type, in every version; the notes of an overload set over
+  `const c::U &` stopped the build (`cpp_set_note_ps/2`). Fixture `oq_w6.cpp`. (1.6.296)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -20115,6 +20147,82 @@ is in `test/cpp/run/`.
 - A CLASS'S VALUE FOR A PARAMETER OF AN EMPTY BASE THAT STANDS TWO LEVELS BELOW IT IS THE EMPTY BASE'S VALUE
   (`cpp_copies_/3`; [class.copy.ctor]): `f(t)` over `f(P)` of `struct Q : P { int d; }; struct T : Q { int e; };` was
   `no conversion from 'Q' to 'P'`, a valid program refused in every version. Fixture `ix_r9.cpp`. (1.6.295)
+- AN OPERATOR OVER A CLASS OR AN ENUMERATION OF THE PROGRAM IS CHOSEN FROM ONE SET (`cpp_ics_op/5`;
+  [over.match.oper]): the class's members and its bases', `mem(Object, Class, Id)`, the free functions and templates
+  that the place sees, `free(Id)`, and the built-in ones, `bi(Types)`, each a row of sequences that
+  `cpp_ics_best_row/2` ranks; what it chose is made by `cpp_ics_op_made/7`, the first clause of `cpp_operator/5`, and
+  a user's function is asked before the built-in operator's own words (`cpp_bin_expr/4`, `cpp_compound_expr/6`,
+  `cpp_logic_expr/4`): `F::f0 - nullptr`, `e && f` and `'a' += B{}` over operators that take them were refused. None
+  is clang++'s `invalid operands`, several its `use of overloaded operator '+' is ambiguous` with each candidate's
+  note (`cpp_ics_op_tied/4`). An operand of a library's class, a closure and a library's body keep the older roads.
+  Fixtures `oq_r1.cpp` to `oq_r4.cpp`, `oq_w1.cpp`, `oq_w2.cpp`. (1.6.296)
+- A COMPARISON HAS THE REWRITTEN CANDIDATES AND THOSE OF THE REVERSED ORDER FROM C++20 ON (`cpp_ics_cmp_set/7`;
+  [over.match.oper]/3.4, [over.match.best.general]/2.8 to /2.10): a row `rw(R, Operator, Free, Id)`, R 1 for another
+  operator in the operands' order and 2 for the reversed one, its sequences in the operands' order; one of two
+  parameters of one type is not reversed, and a matching `operator!=` takes an `operator==`'s reversed order away
+  (`cpp_ics_reversible/2`). After the conversions, the plain function before the template and the partial ordering,
+  the one that is not rewritten is better, then the one that is not reversed (`cpp_ics_rw_rank/2`). `!=` is the
+  function's negation, a relation compares its value with zero, and a value that no zero compares with is refused
+  (`cpp_ics_rw_made/4`). Fixture `oq_r1.cpp`. (1.6.296)
+- ONE FUNCTION IN BOTH ORDERS, OR TWO OF THE SAME PARAMETERS' TYPES, EACH BETTER AT AN ARGUMENT, IS NO AMBIGUITY BUT
+  FOR A WORD (`cpp_ics_rev_same/2`, `cpp_ics_rev_warn/6`; clang's allowAmbiguity): `a == b` over `bool
+  operator==(const A &)` of no const is `ISO C++20 considers use of overloaded operator '==' ... to be ambiguous
+  despite there being a unique best viable function`, with its notes. In a substitution, a requirement of a template's
+  instance, a concept's and a candidate's signature, that word is a failure (`cpp_softly/1`; clang's SFINAEFailure):
+  `requires { a == a; }` held. Fixtures `oq_w1.cpp`, `oq_w4.cpp`, `oq_r4.cpp`. (1.6.296)
+- AN OPERATOR FUNCTION IS A CANDIDATE WHERE THE PLACE OR AN OPERAND SEES IT (`cpp_op_ns_found/3`, `cpp_place_ns/1`;
+  [over.match.oper]/3.2, [basic.lookup.unqual], [basic.lookup.argdep]): in the nearest namespace around the place that
+  declares the operator, of either count, in one that a using-directive names, in an operand's class's or
+  enumeration's, and through a using-declaration of a block, which ends the lookup there (`cpp_op_using/2`, `op(Op,
+  Path)` in `'$cpp_usings'`); a template's body sees its own namespaces wherever its instance is asked. A hidden
+  friend is one where an operand has its class (`cpp_op_friend_hidden/3`, `cpp_friend_same/3`), and a name of no
+  namespace around or of an operand is none (`cpp_op_hidden/3`, for the older roads too). `(s, l)` in a namespace b
+  called `a::operator,(const T &, a::S)`, and `a * 2` of a class with `operator int()` the friend `operator*(U, int)`
+  of another class, WRONG VALUES WITH NO WORD in every version. Fixture `oq_r3.cpp`. (1.6.296)
+- WHERE NO OPERAND IS OF A CLASS, ONLY A FREE FUNCTION WITH A PARAMETER OF AN OPERAND'S ENUMERATION, or of a reference
+  to it, in that operand's place is a candidate (`cpp_ics_op_enumed/3`; [over.match.oper]/3.2): `e & nullptr` over
+  `operator&(A, const T &)` with `A(int)` is ill-formed, and was built. Fixture `oq_r4.cpp`. (1.6.296)
+- THE BUILT-IN CANDIDATES (`cpp_ics_op_builtin/4`; [over.built]): the promoted arithmetic types of each operand, its
+  own or those of its conversion functions, a pointer and a `ptrdiff_t`, two pointers, two of one pointer's or
+  enumeration's type for a comparison, `bool` for a logical operator, whose operand converts by its context, by an
+  explicit conversion function and from a null pointer too (`cpp_ics_ctxbool/4`), and for a compound assignment and a
+  step the places that the left operand is or converts to (`cpp_ics_bi_places/2`, `cpp_ics_bi_assigns/4`). One that a
+  free function of the same parameters has is none (`cpp_ics_bi_shadowed/2`). A class that converts to two arithmetic
+  types brings one more candidate, of a third type, whose conversion is ambiguous (`cpp_ics_bi_amb/2`): `c | 1` over
+  `operator long()` and `operator double()`. The chosen types make the operands (`cpp_ics_bi_conv/5`): `p + l` of such
+  a class is right. Fixtures `oq_r1.cpp`, `oq_r8.cpp`. (1.6.296)
+- THE ASSIGNMENT OF A CLASS THAT WRITES AN operator= IS ONE SET WITH THE IMPLICIT ONES (`cpp_ics_assign/4`;
+  [over.match.oper]/3.1, [class.copy.assign]/2, /4): the written ones of the class itself, which hide its bases', the
+  implicit and the defaulted copy and move (`cpp_ics_defaulted/2`), `imp(copy)` and `imp(move)`, which are the
+  memberwise assignment, and a deleted implicit copy, `imp(gone)`, whose choice has clang++'s words. `requires { b = c }` of a B that only its base's
+  `operator=(const C &)` takes held, a template `operator=(T &&)` was not called for an lvalue of the class, and `a =
+  b` of a derived b with a deleted copy was `no viable overloaded '='`. Fixtures `oq_r1.cpp`, `oq_w2.cpp`,
+  `oq_w4.cpp`. (1.6.296)
+- A CONVERSION FUNCTION TO A CLASS DERIVED FROM THE ONE THAT IS WANTED MAKES IT (`cpp_via_derived/3`;
+  [over.match.copy]/1.2, [over.match.ref]/1): `P s = R();`, `P t(r);`, `f(r)`, `return r;`, an item, an assignment and
+  a reference over `operator D() const` of `struct D : P`; the value is converted first, and the P is made or bound of
+  the D as of any. Each was refused, valid C++. Fixture `oq_r4.cpp`. (1.6.296)
+- THE OBJECT THAT A CAST OR A MOVE NAMES IS CALLED WITH ITS OWN CONST AND CATEGORY (`cpp_call/4`, `cpp_addressable/1`;
+  [over.call.object], [expr.static.cast]): `static_cast<const A &>(a)()` called `operator()()` beside `operator()()
+  const`, and `std::move(b)()` and `std::forward<F>(f)(x)` the `&` overload beside the `&&` one, WRONG CALLS WITH NO
+  WORD in every version: the call went to the operand. `static_cast<decltype(u)>(u)(w)` was refused. Fixtures
+  `oq_r5.cpp`, `oq_r6.cpp`. (1.6.296)
+- A POINTER TO A MEMBER FUNCTION CONVERTS BY TAKING ITS noexcept AWAY, AND ITS FUNCTION'S QUALIFIERS ARE PART OF ITS
+  TYPE (`cpp_ics_std/6`, `cpp_ics_norm/2`; [conv.fctptr]): `pm(&Q::f, q)` of a noexcept f over `template <class R,
+  class C> int pm(R (C::*)(), C &)` was refused since 1.6.295. Fixture `oq_r3.cpp`. (1.6.296)
+- WHERE A TYPE'S CONVERSIONS ARE NOT TOLD THE SEQUENCES ANSWER NOTHING, AND THE OLDER ROADS DO (`cpp_ics_of/5`): an
+  argument of a library's class, a `std::reference_wrapper` for a `Counter &`; and a function of a macro file's C
+  text, whose arguments keep C's conversions (`cpp_ctext_name/1`), and an allocation function that the desugaring
+  calls by its symbol are not asked (`cpp_ics_free/3`). Each was refused since 1.6.295, which the pool found.
+  (1.6.296)
+- A LIST FOR A REFERENCE TO AN ARRAY WHOSE ITEM NARROWS DOES NOT TAKE THE CANDIDATE AWAY, IT MAKES THE CALL ILL-FORMED
+  (`cpp_ics_array_lists/2`; [over.ics.list]/6, [dcl.init.list]/7): `test<int>({1.5})` of `test(D (&&)[1])`, which is
+  how a variant keeps an alternative out of its converting constructor; the detection held since 1.6.295. (1.6.296)
+- A NAME'S TYPE IS THE FIRST OF THE TABLE'S, WHATEVER FORM THE QUESTION GIVES (`ccl_gdeclared/2`): `fn(rref(_, _), _,
+  _)` asked of a `get` of the file beside `<tuple>` found the library's overload further down, and the cache of the
+  names' types kept it as the name's: `mk(get(1))` over `template <class... A> std::tuple<std::decay_t<A>...> *mk(A
+  &&...)` was `not lowered yet: pack_unexpanded_argument(tuple)` from 1.6.295 on, when the sequences began to ask
+  whether a call is an xvalue before its type. Fixture `castclass.cpp`. (1.6.296)
 
 ## Lambdas
 
@@ -35808,6 +35916,11 @@ in the first topic (The ccllib gate).
 - A `_Bool`'S STEP IS A TRUTH VALUE (1.6.254; C17 6.5.2.4/2, 6.3.1.2; `ir_step_op/3`): `b++` makes it 1 and `b--` the other
   one, in an object, a bit-field and an `_Atomic` one, where each stepped the byte: `b++; b++;` left 2 in the object, and
   `b--` of a zero 255. mm_ea3.c. (1.6.254)
+- A CAST TO A REFERENCE TO A NULL POINTER'S TYPE IS READ AS A VALUE (`ir_scalar_referent/1`): `static_cast<N &&>(n) ?
+  1 : 0` of a `decltype(nullptr)` was 1, the address's truth, in every version. Fixture `oq_r4.cpp`. (1.6.296)
+- A SUBSCRIPT WHOSE POINTER STANDS IN THE BRACKETS HAS THE ELEMENT'S TYPE (`ccl_type_of/2`; C17 6.5.2.1,
+  [expr.sub]/1): `__auto_type x = 1[d];` and `auto x = 1[d];` were `not lowered yet: auto`. Fixture `oq_r7.c`.
+  (1.6.296)
 
 ## Time and memory
 
@@ -38985,18 +39098,20 @@ gate's do.
 - WHAT 1.6.295 LEAVES. Wrong, with no word: a name that several nested, inline and sibling namespaces declare, with
   using-directives and using-declarations at namespace and at block scope, and hidden friends of a nested namespace's
   class: a call may take another function than clang++'s, and a path may find a hidden friend (the generator `genu` of
-  the step's work; of its 18 programs none is right whole); the operators, whose candidates the older roads rank. A
-  reference result bound to a temporary, `const int &u() { return 1; }`, is taken with no word, where a reference to a
-  local is refused. The words: a type in a note by its namespace, `'n1::Q *'` for `'Q *'` as the declaration writes
+  the step's work; of its 18 programs none is right whole). A reference result bound to a temporary, `const int &u() {
+  return 1; }`, is taken with no word, where a reference to a local is refused. The words: a type in a note by its namespace, `'n1::Q *'` for `'Q *'` as the declaration writes
   it; a call of a name that nothing declares and that clang++ corrects, which it checks with the one function that it
   found, and which here hides the faults of the calls of that function in its own namespace; the note `cannot convert
   initializer list argument to 'G'` of a class whose constructors are templates alone; `-Wliteral-conversion` of an
   aggregate's list that is a constructor's argument, and `address of array 'a' will always evaluate to 'true'`, beside
   a narrowing error. And C's item for GNU's struct of no members in an array or in a struct whose own braces are
   elided too, `struct S ga[2] = { 1, 2 };`, is built.
-- A VALID PROGRAM THAT STAYS REFUSED (1.6.294): a conversion function to a class derived from the one that is wanted,
-  `struct R { operator D() const; }; P s = R();` over `struct D : P { }`, and the same for a parameter and a result of
-  type P ([over.match.copy]/1); `P s = P(D(R()));` is right; and an inline namespace whose unnamed namespace has a
-  function or a class of the enclosing unnamed one's name, LLVM's `invalid redefinition`. A reference that `this` is
-  bound to names the function's own parameter: `C *&&q = this; q = nullptr;` changes it.
+- WHAT 1.6.296 LEAVES. The notes of an ambiguous operator whose candidates are built-in ones (`built-in candidate
+  operator+(float, int)`, `because of ambiguity in conversion of 'L' to 'float'`); the order of the words where one line
+  has several warnings and errors; clang++'s `-Wdangling` of a pointer given a temporary's array member, `int *p =
+  A().v;`, and its `-Wconstant-conversion` beside a narrowing error; and the address of a braced array prvalue and of
+  its element, `&(I3{1, 2, 3})` and `&I3{1, 2}[1]`, which are taken.
+- A VALID PROGRAM THAT STAYS REFUSED (1.6.294): an inline namespace whose unnamed namespace has a function or a class of
+  the enclosing unnamed one's name, LLVM's `invalid redefinition`. A reference that `this` is bound to names the
+  function's own parameter: `C *&&q = this; q = nullptr;` changes it.
 

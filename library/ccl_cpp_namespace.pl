@@ -163,10 +163,13 @@ cpp_glob_named(declaration(_, _, B, Vs), N) :- ( member(var(N0, _, _), Vs), N0 =
 cpp_glob_named(typedef(_, Vs), N) :- member(var(N0, _, _), Vs), N0 == N.
 cpp_glob_named(declare(_, B), N) :- cpp_glob_tag(B, N).
 cpp_glob_tag(base(_, [S]), N) :- compound(S), ( S = class(_, N0, _, _) -> true ; S =.. [K, N0|_], memberchk(K, [struct, union, enum, enum_class]) ), ( N0 == N -> true ; N0 = tmpl(N1, _), N1 == N ).
+cpp_lib_entity(N) :- cpp_lib_std_typedef(N), !.
 cpp_lib_entity(N) :- catch('$cpp_hdr_ast_ns'(N, P), _, fail), P \== c, cpp_ns_named_path(P, [_|_]), catch('$cpp_hdr_ast'(N, I0), _, fail), ( I0 = template(_, _, I) -> true ; I = I0 ), ( I = declaration(_, _, _, [var(_, T, _)|_]), \+ T = fn(_, _, _) ; I = declare(_, _) ; I = typedef(_, _) ), !.
 cpp_lib_paths(N, LPs) :- findall(NP, ( catch('$cpp_hdr_ast_ns'(N, P), _, fail), ( P == c -> NP = [] ; cpp_ns_named_path(P, NP) ) ), L0),
     findall(NP, catch('$cpp_ns_libname'(N, NP), _, fail), L1), append(L0, L1, L2), sort(L2, LPs).
-cpp_lib_declares(N) :- ( catch('$cpp_hdr_ast_ns'(N, _), _, fail) ; catch('$cpp_ns_libname'(N, _), _, fail) ), !.
+cpp_lib_declares(N) :- ( catch('$cpp_hdr_ast_ns'(N, _), _, fail) ; catch('$cpp_ns_libname'(N, _), _, fail) ; cpp_lib_std_typedef(N) ), !.
+%% ... A TYPEDEF OF std'S FOR AN INSTANCE OF A TEMPLATE OF ITS OWN, `string', `string_view', `ostream' (1.6.296): the index has no typedefs, and the file's own `struct string { int k; };' beside <string> was `field has incomplete type 'string''
+cpp_lib_std_typedef(N) :- atom(N), catch(ccl_typedef_of(N, T), _, fail), nonvar(T), T = base(_, [typedef(X)]), cpp_template_id(X, M, _), atom(M), catch('$cpp_hdr_ast_ns'(M, _), _, fail), !.
 %% the names the units' library headers declare: a served or a summarized header's AST loaded, a header flattened in the process
 %% and not summarized read for its names ('$cpp_ns_libname')
 cpp_lib_names_load(Units) :- cpp_reset('$cpp_ns_libname'/2), forall(member(unit(Is), Units), cpp_lib_names_items(Is)).
@@ -784,6 +787,7 @@ cpp_anon_in(P, N, Qs, Cand) :- cpp_named_segs(P, Nm), member(q(_, N, Cand), Qs),
 cpp_named_segs(P, Nm) :- findall(S, ( member(S, P), \+ cpp_anon_seg(S) ), Nm).
 cpp_rename_names(T, _, T) :- \+ compound(T), !.
 cpp_rename_names(tparam(template, P, D), Map, tparam(template, P, K)) :- atom(D), memberchk(D-K, Map), !.   % a template parameter's default template (1.6.214)
+cpp_rename_names(scoped(P, operator(conv(T))), Map, scoped(P1, operator(conv(T1)))) :- !, cpp_rename_names(T, Map, T1), cpp_rename_names(scoped(P, '$conv'), Map, scoped(P1, _)).   % the type of a conversion function's name (1.6.296): `C::operator A() const { ... }' out of its class beside another namespace's A was an undefined reference
 cpp_rename_names(scoped([S0|P], X), Map, scoped([S|P], X)) :- cpp_rename_qualifier(S0, Map, S), !.   % THE FIRST SEGMENT of a qualified name is looked up in the item's own scope ([basic.lookup.qual]/1): `__base::__visit_alt(...)' inside `namespace visitation' is visitation's class
 cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- memberchk('$deep'-yes, Map), !, cpp_rename_path(P, Map, P1), cpp_rename_last(X, Map, X1).   % a LOCAL CLASS's name (0.121) is renamed in the template arguments of a qualified name too: `std::vector<P>' (cpp_stmts)
 cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- is_list(P), cpp_anon_map(Map, AMap), AMap \== [], !, cpp_rename_path(P, AMap, P1), cpp_rename_last(X, AMap, X1).   % ... and an UNNAMED NAMESPACE's name (1.6.165): it is keyed by its path with no bare entry (cpp_anon_quals/3), so no later read finds it -- `T<X>::get()' and `T<&an>::get()' over an unnamed namespace's class and object made an instance over the bare name, `variable has incomplete type 'X'' and `use of undeclared identifier 'an''

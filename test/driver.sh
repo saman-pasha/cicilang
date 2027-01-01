@@ -2079,19 +2079,19 @@ int main() { return s(&(p){ 1, 2 }); }' 'union u { int i; float f; };
 int main() { u *q = &(u){ 3 }; return q->i; }' 'enum E { A, B };
 int main() { E *e = &(E){ B }; return *e; }' 'struct p { int x, y; };
 int main() { const struct p *q = &(const struct p){ 3, 4 }; return q->x; }' 'union u { int i; float f; };
-int main() { union u *q = &(union u){ 3 }; return q->i; }'; do n=$((n + 1)); printf "$src\n" > caddr$n.cpp; "$ROOT/bin/cicilang++" -c caddr$n.cpp -o caddr$n.o 2>&1 | head -1; done)" "caddr2.cpp:2: error: taking the address of a temporary object of type 'p'
+int main() { union u *q = &(union u){ 3 }; return q->i; }'; do n=$((n + 1)); printf "$src\n" > caddr$n.cpp; "$ROOT/bin/cicilang++" -c caddr$n.cpp -o caddr$n.o 2>&1 | head -1; done)" "caddr2.cpp:2: error: taking the address of a temporary object of type 'p' [-Waddress-of-temporary]
 caddr3.cpp:1: error: cannot take the address of an rvalue of type 'int'
-caddr4.cpp:1: error: taking the address of a temporary object of type 'int[2]'
-caddr5.cpp:2: error: taking the address of a temporary object of type 'const p'
-caddr6.cpp:3: error: taking the address of a temporary object of type 'P' (aka 'struct p')
-caddr7.cpp:3: error: taking the address of a temporary object of type 'U' (aka 'p')
-caddr8.cpp:2: error: taking the address of a temporary object of type 'struct p'
+caddr4.cpp:1: error: taking the address of a temporary object of type 'int[2]' [-Waddress-of-temporary]
+caddr5.cpp:2: error: taking the address of a temporary object of type 'const p' [-Waddress-of-temporary]
+caddr6.cpp:3: error: taking the address of a temporary object of type 'P' (aka 'struct p') [-Waddress-of-temporary]
+caddr7.cpp:3: error: taking the address of a temporary object of type 'U' (aka 'p') [-Waddress-of-temporary]
+caddr8.cpp:2: error: taking the address of a temporary object of type 'struct p' [-Waddress-of-temporary]
 caddr9.cpp:1: error: cannot take the address of an rvalue of type 'long'
-caddr10.cpp:3: error: taking the address of a temporary object of type 'p'
-caddr11.cpp:2: error: taking the address of a temporary object of type 'u'
+caddr10.cpp:3: error: taking the address of a temporary object of type 'p' [-Waddress-of-temporary]
+caddr11.cpp:2: error: taking the address of a temporary object of type 'u' [-Waddress-of-temporary]
 caddr12.cpp:2: error: cannot take the address of an rvalue of type 'E'
-caddr13.cpp:2: error: taking the address of a temporary object of type 'const struct p'
-caddr14.cpp:2: error: taking the address of a temporary object of type 'union u'"
+caddr13.cpp:2: error: taking the address of a temporary object of type 'const struct p' [-Waddress-of-temporary]
+caddr14.cpp:2: error: taking the address of a temporary object of type 'union u' [-Waddress-of-temporary]"
 check "C++: an unevaluated operand of a lambda that captured no this names a member, and this in a static member function's lambda stays refused (1.6.31): sizeof(this->a) there, an evaluated member, a decltype beside an evaluated one -- after sizeof(a) in a static member function's lambda, first" "$(n=0; for src in 'struct S { long a; static int f() { auto g = [] { return (int) sizeof(a); }; return g(); } };
 int main() { return S::f() - 8; }' 'struct S { long a; static int f() { auto g = [] { return (int) sizeof(this->a); }; return g(); } };
 int main() { return S::f() - 8; }' 'struct S { long a; int f() { auto g = [] { return (int) a; }; return g(); } };
