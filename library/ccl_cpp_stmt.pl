@@ -522,7 +522,7 @@ cpp_stmt_(Ctx, igoto(L, E), igoto(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % GNU's 
 cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_assert(Ctx, L, E, M).
 cpp_stmt_(_, S, S).
 %% THE BRANCH OF A CONSTANT if THAT IS NOT TAKEN IS CHECKED OUTSIDE A TEMPLATE ([stmt.if]/2; 1.6.294), by its names at least: `if constexpr (false) { int x = zz; }' was taken with no word
-cpp_ifc_dropped(L, B) :- ( compound(B), nb_getval('$cpp_in_lib', no), nb_current('$ccl_ifc_plain', Ls), memberchk(L, Ls) -> findall(N, ( ck_sub_term(V, B), compound(V), ( V = var(N, _, _) ; V = param(_, N) ; V = param(_, N, _) ), atom(N) ), Ds), findall(u(L1, N), cpp_ifc_name(B, L, Ds, L1, N), Us), cpp_ifc_say(Us) ; true ).
+cpp_ifc_dropped(L, B) :- ( compound(B), nb_getval('$cpp_in_lib', no), nb_current('$ccl_ifc_plain', Ls), memberchk(L, Ls) -> findall(N, ( ck_sub_term(V, B), compound(V), ( V = var(N, _, _) ; V = param(_, N) ; V = param(_, N, _) ), atom(N) ), Ds), findall(u(L1, N), cpp_ifc_name(B, L, Ds, L1, N), Us), nb_getval('$cpp_ifc_said', Sd), ( memberchk(L-Us, Sd) -> true ; nb_setval('$cpp_ifc_said', [L-Us|Sd]), cpp_ifc_say(Us) ) ; true ).   % (said once, where the body is walked again)
 cpp_ifc_name(id(N), L, Ds, L, N) :- !, atom(N), \+ memberchk(N, Ds), \+ cpp_rc_known(N), catch(dr_tok_undeclared(N), _, fail).
 cpp_ifc_name(X, L0, Ds, L, N) :- compound(X), functor(X, F, _), \+ sub_atom(F, 0, _, _, lambda), \+ memberchk(F, [stmt_expr, scoped, tmpl, base, requires, requires_expr, sizeof_type, try, label, goto]),
     ( X = [_|_] -> member(Y, X), L1 = L0 ; X =.. [_|As], ( As = [L9|_], integer(L9), L9 >= L0 -> L1 = L9 ; L1 = L0 ), member(Y, As) ), cpp_ifc_name(Y, L1, Ds, L, N).

@@ -209,7 +209,7 @@ cpp_tmpl_unknown(P, T, L0, Q, L) :- \+ ( ck_sub_term(class(_, _, Bs, _), T), mem
 %% ... a static data member's definition stands in its class's scope ([basic.scope.class]/1), whose names are its own, and a base's may be: `template <class T> T Q<T>::o = n;'
 %% of a `static const int n' of Q was `use of undeclared identifier 'n''
 cpp_tmpl_class_own(template(_, _, declaration(_, _, _, [var(scoped(P, _), _, _)])), N) :- is_list(P), last(P, S), ( S = tmpl(C, _) -> true ; C = S ), atom(C), catch(cpp_template(C, _, I), _, fail),
-    ck_sub_term(class(_, C1, Bs, Ms), I), C1 == C, ( Bs \== [] -> true ; cpp_tmpl_own(Ms, N) ), !.
+    ck_sub_term(K, I), compound(K), ( K = class(_, C1, Bs, Ms) -> true ; K = struct(C1, Ms) -> Bs = [] ; K = union(C1, Ms), Bs = [] ), C1 == C, ( Bs \== [] -> true ; cpp_tmpl_own(Ms, N) ), !.   % (a plain struct's too, 1.6.294: `template <class T> T G<T>::t = c;' over one of data members alone was refused)
 %% ... the names that stand as values, each with its statement's line
 cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0, T \= int(_) -> L1 = A1 ; L1 = L0 ),
     (   T = id(N0) -> atom(N0), N = N0, L = L0, \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, 0, _, _, '$'), \+ sub_atom(N, _, _, _, '.')
@@ -2853,6 +2853,7 @@ cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(scoped(Path, _), _, _),
     findall(V1, ( member(V, Vs0), ( V = var(scoped(P, N), T, I), cpp_member_path_class(P, C) -> V1 = var(scoped([C], N), T, I) ; V1 = V ) ), Vs), cpp_item(declaration(L, Sto, B, Vs), Out).
 cpp_item(declaration(L, Sto, B, Vs), Out) :- Vs = [_, _|_], member(var(scoped([C], _), _, _), Vs), cpp_class_l(C, _), !,
     findall(declaration(L, Sto, B, [V]), member(V, Vs), Ds), cpp_items(Ds, Out).
+cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T, ctor([X]))]), Out) :- nb_getval('$cpp_in_lib', no), nonvar(X), X \= init(_), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !, cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T, X)]), Out).   % `int *G::p(&c);' (1.6.294)
 cpp_item(declaration(L, _, _, [var(scoped([C], N), T, I0)]), _) :- nb_getval('$cpp_in_lib', no), atom(N), I0 \== none, ( T = ref(_, _) ; T = rref(_, _) ), cpp_class_l(C, _), cpp_at_line(L, cpp_in_class(C, cpp_ref_init_check(T, I0))), fail.   % what its reference binds (1.6.214, as a namespace's object's)
 cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T00, I0)]), Out) :- cpp_class_l(C, _), I0 \== none, catch(cpp_in_class(C, cpp_ref_written(T00, T0)), _, fail),   % A STATIC DATA MEMBER THAT IS A REFERENCE THE RUN TIME BINDS (1.6.196, cpp_static_ref/5)
     atomic_list_concat([C, '.', N], Name), cpp_in_class(C, cpp_global_ref_decls(L, C, Sto, B, Name, T0, I0, Out)), !.

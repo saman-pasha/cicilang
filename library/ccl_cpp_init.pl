@@ -1164,7 +1164,7 @@ cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_ty
     ;   cpp_static_const(C, N, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
     ;   cpp_static_scalar_const(C, N, T, V) -> D = declaration(L, linkonce, T, [var(Name, T, V)])
     ;   cpp_static_elem_items(C, N, T, I0), cpp_static_elems(L, linkonce, T, C, Name, T, I0, Out), append(_, [D], Out) -> true   % an array of a class with constructors, of an instance or inline (1.6.214)
-    ;   \+ cpp_ctor_class_type(T), cpp_static_aggregate(C, N, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), ( catch(cpp_class_of_type(T, TC0), _, fail), \+ cpp_lib_class(TC0) -> cpp_static_dtor_reg(Name, T) ; true )   % the program's class with a destructor is destroyed at exit, once (1.6.172): `static inline Dt si = {21};'; never a class with constructors (0.112): `static constexpr basic_string_view<_CharT> __true{"true"}' is the constructor's, and as an aggregate its pointer took the literal and its size 0 -- std::format printed `true' as nothing
+    ;   \+ cpp_ctor_class_type(T), \+ ( \+ cpp_lib_class(C), cpp_sinit_one(C, N, _), cpp_static_scalar_type(T) ), cpp_static_aggregate(C, N, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), ( catch(cpp_class_of_type(T, TC0), _, fail), \+ cpp_lib_class(TC0) -> cpp_static_dtor_reg(Name, T) ; true )   % the program's class with a destructor is destroyed at exit, once (1.6.172): `static inline Dt si = {21};'; never a class with constructors (0.112): `static constexpr basic_string_view<_CharT> __true{"true"}' is the constructor's, and as an aggregate its pointer took the literal and its size 0 -- std::format printed `true' as nothing
     ;   \+ cpp_ctor_class_type(T), cpp_static_temp_items(C, N, T, EA), once(catch(cpp_in_class(C, ( cpp_init_expr(EA, IA), cpp_fold_items(IA, I) )), error(not_lowered(_), _), fail)), \+ cpp_has_call(I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), ( catch(cpp_class_of_type(T, TC0), _, fail), \+ cpp_lib_class(TC0) -> cpp_static_dtor_reg(Name, T) ; true )
     ;   \+ cpp_ctor_class_type(T), cpp_static_agg_call(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])   % an aggregate from a call of its class's own constexpr function (0.201, below)
     ;   \+ cpp_ctor_class_type(T), cpp_static_copied(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)]), cpp_static_dtor_reg(Name, T)
@@ -1172,8 +1172,8 @@ cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_ty
     ;   cpp_sinit(C, N, _), cpp_class_of_type(T, TC), cpp_empty_class(TC), ( cpp_lib_class(C) -> true ; cpp_lib_class(TC) -> true ; \+ cpp_has_ctors(TC) ) -> D = declaration(L, linkonce, T, [var(Name, T, init([]))])   % (never the program's class with a constructor, which runs: 1.6.285)
       % a static of an EMPTY class initialized in its class -- a customization point object copied, `static constexpr auto __iter_move = ranges::iter_move;' -- is its zero bytes, as a header's inline global of one is (0.82)   % a static of CLASS type constructed at compile time by its constexpr constructor (0.99's rule for a global; 0.101 for a member): `strong_ordering::less(_OrdResult::__less)'
     ;   cpp_static_floating(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])
-    ;   cpp_static_floating_late(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, E)
-    ;   cpp_static_scalar_late(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_at_line(L, cpp_in_class_if(C, cpp_dyn_init_fits(T, E))), cpp_dynamic_assign(L, C, linkonce, Name, E)
+    ;   cpp_static_floating_late(C, N, T, EF) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, EF)
+    ;   cpp_static_scalar_late(C, N, T, ES) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_at_line(L, cpp_in_class_if(C, cpp_dyn_init_fits(T, ES))), cpp_dynamic_assign(L, C, linkonce, Name, ES)
     ;   cpp_static_dynamic(C, N, T, ED, TC) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_init(C, linkonce, Name, T, TC, ED)   % its own initializer's form, not the written one's (1.6.214): `static inline const D f = D(two());' was defined nowhere
     ;   \+ cpp_ctor_class_type(T), cpp_static_rt_value(C, N, T, ER) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, ER), cpp_static_dtor_reg(Name, T)
     ;   \+ cpp_sinit(C, N, _), catch('$cpp_sinline'(C, N), _, fail) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_static_default_init(C, Name, T)   % an inline one with no initializer (0.218, below)
@@ -1216,7 +1216,7 @@ cpp_static_inst_warn(Name, ML, T0, E) :- ( nb_current('$cpp_tdef_now', P0) -> tr
 %% AN INTEGRAL STATIC DATA MEMBER THAT IS NOT CONST HAS ITS CONSTANT IN THE OBJECT TOO ([basic.start.static]/2, constant initialization; 1.6.196):
 %% `static inline int in = 5;' and `template <class T> int A<T>::o = 6;' were zero bytes and a store of the unit's initializer, so what
 %% ran before it read 0, and the definition was not the one that clang++'s units hold; a floating constant is converted, a const one's too
-cpp_static_scalar_const(C, N, T, int(V)) :- cpp_sinit(C, N, E0), ( E0 = init([item([], E)]) -> true ; E0 \= init(_), E = E0 ), catch(( ccl_resolve_type(T, RT), RT = base(_, Ss), \+ ( member(S, Ss), compound(S) ), ccl_is_arith(RT), \+ ir_fp_global(RT, _) ), _, fail),
+cpp_static_scalar_const(C, N, T, int(V)) :- cpp_sinit(C, N, E0), ( E0 = init([item([], E)]) -> true ; E0 = ctor([E]) -> true ; E0 \= init(_), E = E0 ), catch(( ccl_resolve_type(T, RT), RT = base(_, Ss), \+ ( member(S, Ss), compound(S) ), ccl_is_arith(RT), \+ ir_fp_global(RT, _) ), _, fail),
     ( \+ cpp_shadowing_static(C, E), catch(cpp_ce_value(cast(T, E), V), _, fail) -> true ; catch(cpp_fold_static(C, N, E, V1), _, fail), ( V1 = bool(B) -> V = B ; cpp_const_value(cast(T, V1), V) ) ), integer(V), !.
 %% ... AND ITS BRACED INITIALIZER NARROWS NOTHING ([dcl.init.list]/7; 1.6.196): `static inline signed char a[2] = {300, 1};', `static
 %% inline int i{2.5};' and `int S::k[2] = {1, 3.5};' were taken, where a global's list is refused (cpp_init_convs/3)
@@ -1304,18 +1304,21 @@ cpp_ctor_class_type(T) :- cpp_class_of_type(T, TC), cpp_has_ctors(TC), !.
 %% ir_fp_value/2: a literal, an integer constant, a cast, a sign, the four operations). `static constexpr double half =
 %% 0.5;', `static inline double c = 3.5;' and `static constexpr T v = T(0.25);' were declared `extern' and defined
 %% nowhere, so every use named them at the link; an initializer the lowering cannot fold keeps that road
-cpp_static_floating(C, N, T, I) :- catch(ir_fp_global(T, _), _, fail), cpp_sinit(C, N, E), E \= init(_),
+%% ... a scalar member's one value, in parentheses or in braces too (1.6.294): `template <class T> T G<T>::t(c);' was `not lowered yet: expr(ctor(..))'
+cpp_sinit_one(C, N, E) :- cpp_sinit(C, N, E0), ( \+ cpp_lib_class(C), ( E0 = ctor([E1]) ; E0 = init([item([], E1)]) ), nonvar(E1), E1 \= init(_) -> E = E1 ; E0 \= init(_), E = E0 ).
+cpp_static_floating(C, N, T, I) :- catch(ir_fp_global(T, _), _, fail), cpp_sinit_one(C, N, E),
     once(catch(cpp_in_class(C, cpp_init_expr(E, I)), error(not_lowered(_), _), fail)),
     catch(ir_fp_value(I, _), _, fail), !.
 %% ... and one whose initializer does not fold -- another floating static (`static constexpr double tau = 2 * pi;'), a
 %% call of a constexpr function -- is its zero, assigned before main by the unit's `$cpp_ginit' in the class's words, as
 %% a namespace-scope scalar is (0.117): the constexpr evaluator holds no floating value
-cpp_static_floating_late(C, N, T, E) :- catch(ir_fp_global(T, _), _, fail), cpp_sinit(C, N, E), E \= init(_), !.
+cpp_static_floating_late(C, N, T, E) :- catch(ir_fp_global(T, _), _, fail), cpp_sinit_one(C, N, E), !.
 %% ... AND AN INTEGRAL, ENUMERATION OR POINTER STATIC WHOSE INITIALIZER THIS COMPILER DOES NOT FOLD (0.160) -- one over a template
 %% value argument kept as written (`targ_raw': `S<half(4.0)>' with `constexpr int half(double)', which the evaluator does not run,
 %% since it holds no floating value) -- is its zero, assigned before main in the class's words, as a floating one is: it was
 %% declared `extern', defined nowhere, and its first use failed at the link. An aggregate's initializer keeps the old road.
-cpp_static_scalar_late(C, N, T, E) :- cpp_sinit(C, N, E), E \= init(_), catch(ccl_resolve_type(T, RT), _, fail),
+cpp_static_scalar_late(C, N, T, E) :- cpp_sinit_one(C, N, E), cpp_static_scalar_type(T).
+cpp_static_scalar_type(T) :- catch(ccl_resolve_type(T, RT), _, fail),
     ( RT = base(_, [K|_]), atom(K), ccl_basic_type(K) ; RT = base(_, [X|_]), compound(X), ( X = enum(_, _) ; X = enum_class(_, _) ) ; RT = ptr(_, _) ), !.
 cpp_static_aggregate(C, N, I) :- cpp_sinit(C, N, E), E = init(_),
     once(catch(cpp_in_class(C, ( cpp_init_expr(E, I0), cpp_fold_items(I0, I) )), error(not_lowered(_), _), fail)),

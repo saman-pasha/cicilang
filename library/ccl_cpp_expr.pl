@@ -342,7 +342,7 @@ cpp_expr(Ctx, arrow(X, N), E) :- !, cpp_expr(Ctx, X, X0), cpp_arrow_object(X0, X
     ;   cpp_pointee_class_of(X1, C), \+ cpp_data_member(C, N, _), cpp_static_through_object(C, N, E0) -> cpp_static_object_kept(X, X1, E0, E)
     ;   atom(N), nb_getval('$cpp_in_lib', no), cpp_scalar_arrow(X1, XT) -> cpp_no_arrow(N, XT)   % ... nor has a scalar's pointer (1.6.283): `decltype(p->zz, 1)' over an int * was no substitution failure
     ;   E = arrow(X1, N) ).
-cpp_expr(Ctx, X, E) :- X = bin(Op, _, _), nb_current('$cpp_fold_cmps', Rs), Rs = [_|_], nb_getval('$cpp_in_lib', no), select(R0, Rs, Rs1), R0 == X, !, nb_setval('$cpp_fold_cmps', Rs1), cpp_expr(Ctx, X, E),
+cpp_expr(Ctx, X, E) :- X = bin(Op, _, _), nb_current('$cpp_fold_cmps', Rs), Rs = [_|_], nb_getval('$cpp_in_lib', no), select(R0, Rs, Rs1), R0 == X, !, nb_setval('$cpp_fold_cmps', Rs1), cpp_expr(Ctx, X, E), nb_setval('$cpp_fold_cmps', Rs),   % (held for the body's next walk, an `auto' function's)
     ( E = bin(Op, A1, _), \+ ( catch(ccl_type_of(A1, T1), _, fail), catch(cpp_class_of_type(T1, _), _, fail) ) -> cpp_refuse_prog(fault(['comparison in fold expression would evaluate to \'(X ', Op, ' Y) ', Op, ' Z\' which does not behave the same as a mathematical expression [-Wparentheses]'])) ; true ).   % (1.6.294, cpp_fold_cmp_note/2)
 cpp_expr(Ctx, bin('<=>', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1),         % C++20: the three-way comparison, an int for scalars (-1, 0, 1); a class's operator<=> when it has one
     (   nb_getval('$cpp_in_lib', no), ( cpp_op_operand(A1) -> true ; cpp_op_operand(B1) ) -> ( cpp_operator('<=>', A1, [B1], none, E0), E0 \== none -> E = E0 ; cpp_rev_ordering(A1, B1, E) -> true ; cpp_no_ordering(A1, B1) )   % ... of the program's code as each operator is (1.6.280)
@@ -1160,7 +1160,7 @@ cpp_ptr_sum_guess(bin(Op, X, Y)) :- memberchk(Op, [+, -]), catch(ccl_type_of(X, 
 cpp_this_rooted(id(this)) :- !.
 cpp_this_rooted(E) :- ( E = member(X, _) ; E = arrow(X, _) ; E = index(X, _) ; E = deref(X) ; E = addr(X) ), !, cpp_this_rooted(X).
 %% ... a static data member by its bare or its class's name is its object
-cpp_operand_named(Ctx, X, X1) :- ( X = scoped(_, _) -> true ; X = id(N), atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail) ), !, cpp_unevaluated(cpp_expr(Ctx, X, X1)).
+cpp_operand_named(Ctx, X, X1) :- ( X = scoped(_, _) -> true ; X = id(N), atom(N), \+ cpp_local(N), ( atom(Ctx), Ctx \== none, catch(cpp_static_member(Ctx, N, _), _, fail) -> true ; \+ catch(ccl_declared(N, _), _, fail) ) ), !, cpp_unevaluated(cpp_expr(Ctx, X, X1)).   % (a class's own static hides the file's object of the name, 1.6.294)
 cpp_operand_named(_, X, X).
 cpp_scalar_prvalue_call(compound_lit(T0, _), T) :- nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T0, T), _, fail), ( T = ptr(_, _) ; ccl_is_arith(T) ), !.   % a compound literal's (1.6.214): `++(int){ 3 }' built
 cpp_scalar_prvalue_call(call(id(F), _), T) :- atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), \+ R = ref(_, _), \+ R = rref(_, _),
@@ -3868,7 +3868,7 @@ cpp_path_gone(Path, N, W) :- nb_getval('$cpp_in_lib', no), is_list(Path), Path =
 cpp_path_gone_(no, Pre, S, W) :- cpp_path_class_of(Pre, C), cpp_path_gone_in(C, S, W).
 cpp_path_gone_(yes, Pre, S, fault(['no member named \'', S, '\' in \'', A, '\''])) :- append(P0, [E], Pre), P0 = [_|_], atom(E), cpp_path_class_of(P0, C), catch(cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), _, fail), atom(Tag), catch(ccl_tag(Tag, Ms), _, fail), is_list(Ms), Ms = [_|_], memberchk(enumerator(_, _), Ms), \+ memberchk(enumerator(S, _), Ms), cpp_class_named(Tag, A).
 cpp_path_class_of(Pre, C) :- last(Pre, B), \+ memberchk(std, Pre), catch(cpp_scope_class(Pre, C), _, fail), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_inst'(C, _), _, fail), catch(cpp_class_l(C, _), _, fail), ( C == B -> true ; atomic_list_concat(Ps, '.', C), last(Ps, B) -> true ; cpp_class_bare(C, B) ).
-cpp_path_gone_in(C, S, W) :- \+ cpp_class_bare(C, S), \+ cpp_lib_based(C),
+cpp_path_gone_in(C, S, W) :- \+ cpp_class_bare(C, S), \+ cpp_lib_based(C), \+ cpp_injected_up([C], [], S, [_|_]),
     (   catch(cpp_class_typedef(C, S, T, _), _, fail) -> catch(cpp_in_class(C, ccl_resolve_type(T, R)), _, fail), ( ccl_is_arith(R), \+ ( R = base(_, [Re]), compound(Re) ) -> true ; R = ptr(_, _) ), cpp_class_named(C, CA), ir_type_aka(R, RA), W = fault(['\'', CA, '::', S, '\' (aka \'', RA, '\') is not a class, namespace, or enumeration'])
     ;   ( catch(cpp_data_member(C, S, _), _, fail) ; catch(cpp_static_member(C, S, _), _, fail) ; catch(cpp_has_member(C, S), _, fail) ) -> W = with_notes(fault(['\'', S, '\' is not a class, namespace, or enumeration']), [n(member(C, S), ['\'', S, '\' declared here'])])
     ;   \+ catch(cpp_in_class(C, cpp_class_l(S, _)), _, fail), \+ catch('$cpp_tmplh'(S, _, _, _), _, fail), cpp_class_named(C, CA), W = fault(['no member named \'', S, '\' in \'', CA, '\'']) ).

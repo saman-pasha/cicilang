@@ -587,8 +587,10 @@ cpp_scope_class_(Path, C) :- Path = [_, _|_], cpp_scope_walk(Path, none, C), !. 
 cpp_scope_class_(Path, C) :- ccl_last(Path, P), cpp_path_class(P, C), !.
 cpp_scope_class_(Path, C) :- cpp_scope_walk(Path, none, C).      % a path of two or more CLASS segments, each named inside the one before: allocator_traits<A>::propagate_on_container_swap::value
 cpp_scope_walk([], C, C) :- C \== none.
+cpp_scope_walk([global, S|Ss], none, C) :- atom(S), nb_getval('$cpp_in_lib', no), cpp_class_ctx(_), cpp_in_class(none, cpp_path_class(S, C1)), !, cpp_scope_walk(Ss, C1, C).   % the file's, whatever the class whose body it stands in declares ([basic.lookup.qual.general]/3; 1.6.294): `::S::z' in a class with a nested S was the nested one's, a wrong value
 cpp_scope_walk([S|Ss], none, C) :- !, ( cpp_path_class(S, C1) -> cpp_scope_walk(Ss, C1, C) ; cpp_scope_walk(Ss, none, C) ).   % a namespace's segment names no class: skipped
 cpp_scope_walk([S|Ss], Cx, C) :- atom(S), atom(Cx), nb_getval('$cpp_in_lib', no), ( S == Cx -> true ; atomic_list_concat(Ps, '.', Cx), last(Ps, S) ), !, cpp_scope_walk(Ss, Cx, C).   % the class's own name in it ([class.pre]/2; 1.6.294): `n::G::G::In' beside a file's G was the file's
+cpp_scope_walk([S|Ss], Cx, C) :- atom(S), atom(Cx), nb_getval('$cpp_in_lib', no), cpp_injected_up([Cx], [], S, [C1|_]), C1 \== Cx, C1 \== S, atomic_list_concat([Cx, '.', S], K), \+ catch(cpp_class_l(K, _), _, fail), \+ catch(cpp_class_typedef(Cx, S, _, _), _, fail), !, cpp_scope_walk(Ss, C1, C).   % ... and a base's ([class.pre]/2; 1.6.294): `W::S::T::z' of a `struct W : n::S' beside the file's own S was the file's
 cpp_scope_walk([S|Ss], Cx, C) :- ( cpp_in_class(Cx, cpp_path_class(S, C1)) -> cpp_scope_walk(Ss, C1, C)
     ;   cpp_class_typedef(Cx, S, _, _) -> fail                                          % a TYPE of the class that is no class ENDS the path: `B::strong::two' names a nested enum's enumerator, and skipping the segment made the static member `B.two'
     ;   cpp_scope_walk(Ss, Cx, C) ).
