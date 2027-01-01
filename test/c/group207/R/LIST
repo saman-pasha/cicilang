@@ -1087,3 +1087,6 @@ mended|w|oq_w3.cpp|-std=c++20 -ferror-limit=0
 mended|w|oq_w4.cpp|-std=c++20 -ferror-limit=0
 mended|r|oq_r8.cpp|-std=c++20 -w
 mended|n|oq_w5.cpp|-std=c++20 -ferror-limit=0
+mended|r|oq_r9.cpp|-std=c++20 -w
+mended|r|oq_r10.cpp|-std=c++20 -w
+mended|w|oq_w6.cpp|-std=c++20 -ferror-limit=0

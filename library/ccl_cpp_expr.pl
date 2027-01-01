@@ -430,9 +430,9 @@ cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B,
     ;   cpp_class_of_type_of(A1, C), cpp_assign_method(C, A1, B1, Name, Hops), \+ cpp_op_misfits(C, operator('='), Name, [B1])              % the class's operator=, copy or move by the value category
     ->  cpp_hops(A1, Hops, Base), cpp_object_arg(Name, addr(Base), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_copies(call(id(Name), [Obj, B2]), E00), cpp_op_dispatched(A1, C, operator('='), Hops, E00, E0), cpp_rhs_first(E0, E)   % THROUGH THE CALL'S ARGUMENT PASS (0.132), as any call: `l = {4, 5, 6};' over `operator=(std::initializer_list<int>)' left the braced list raw for the lowering
     ;   cpp_class_of_type_of(A1, C), \+ cpp_dtor(C, _), ccl_type_of(B1, BT), BT \== unknown, \+ cpp_class_of_type_of(B1, C), cpp_converting_ctor(C, B1)   % A VALUE OF ANOTHER TYPE ASSIGNED converts through the class's converting constructor, as a call's argument (0.66) and a return (0.79) do: libc++'s `__f = erase(__f)' stores an `iterator' into a `const_iterator', and taken raw the lowering cast one struct to the other
-    ->  cpp_ambig_assign(C, A1, cpp_as_copy_init(C, cpp_temporary(base([], [typedef(C)]), C, [B1], B2))), cpp_deleted_assign_check(A1, cast(base([], [typedef(C)]), B1)), E = assign('=', A1, B2)   % (the temporary's own assignment, deleted or private, 1.6.214)
+    ->  cpp_ambig_assign(C, A1, cpp_as_copy_init(C, cpp_temporary(base([], [typedef(C)]), C, [B1], B2))), cpp_deleted_assign_check(A1, cast(base([], [typedef(C)]), B1)), cpp_assign_made_value(C, A1, B2, E)   % (the temporary's own assignment, deleted or private, 1.6.214)
     ;   cpp_class_of_type_of(A1, C), \+ cpp_dtor(C, _), cpp_class_of_type_of(B1, D), D \== C, ccl_type_of(A1, AT), AT \== unknown, cpp_conv_to(B1, AT, B2), B2 \== B1   % ... OR THROUGH THE VALUE'S OWN CONVERSION OPERATOR ([over.match.copy]/1.2; 0.216): `sv = s' over a std::string is `sv = s.operator string_view()' -- taken raw, the lowering cast the string's struct to the view's
-    ->  E = assign('=', A1, B2)
+    ->  cpp_assign_made_value(C, A1, B2, E)
     ;   ccl_type_of(A1, AT), AT \== unknown, ccl_resolve_type(AT, arr(_, _)) -> ( ( B1 = move(B0) ; B1 = ccast(static, rref(_, _), B0) ) -> true ; B0 = B1 ), E = call(id(memcpy), [addr(A1), addr(B0), sizeof_type(AT)])   % an array assigned (the memberwise assignment's): its bytes
     ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), cpp_class_of_type_of(B1, C), cpp_implicit_assign(C, B1, Name)   % THE IMPLICIT MEMBERWISE ASSIGNMENT, where no operator= is written
     ->  cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_assign_called(call(id(Name), [Obj, B2]), B2, E1), cpp_rhs_first(E1, E)
@@ -5330,9 +5330,12 @@ cpp_op_free_fn(O, As, L, Ps, V, F-K) :- cpp_free_operator(O, As, F), cpp_fn_cand
 %% ... ([over.match.oper]/3.2): one of the nearest namespace around that declares the operator, of a namespace that a using-directive names, or of an operand's class's; and a friend that its
 %% class alone declares where an operand is of that class
 cpp_op_found(Op, F, K, L, As) :- ( catch('$cpp_op_ns'(F, K, FP), _, fail) -> cpp_op_ns_found(F, FP, As) ; member(A, As), cpp_adl_arg_class(A, C), catch('$cpp_friend_inst'(C, Fs), _, fail), member(function(L, _, _, operator(Op), _, _, _), Fs) ), !.
-cpp_op_tmpl_found(Op, F, L, Ps, As) :- \+ ( \+ ( nb_current('$cpp_making', Mk), Mk \== [] ), catch('$cpp_op_ns'(tmpl(F), L-Ps, _), _, fail), \+ cpp_decl_seen(d(tmpl(L), _, _, _, _)) ),
-    (   findall(C, ( catch('$cpp_friend_inst'(C, Fs), _, fail), member(template(_, _, I), Fs), cpp_fn_item(I, function(L, _, _, operator(Op), _, _, _)) ), Cs), Cs \== [] -> member(A, As), cpp_adl_arg_class(A, C1), memberchk(C1, Cs)
+cpp_op_tmpl_found(Op, F, L, Ps, As) :- \+ ( \+ ( nb_current('$cpp_making', Mk), Mk \== [] ), catch('$cpp_op_ns'(tmpl(F), L-Ps, _), _, fail), \+ cpp_op_tmpl_seen(F, L, Ps) ),
+    (   findall(C, ( catch('$cpp_friend_inst'(C, Fs), _, fail), member(T9, Fs), ( T9 = template(_, _, I) -> cpp_fn_item(I, function(L, _, _, operator(Op), _, _, _)) ; T9 = function(L, _, _, operator(Op), Ps9, _, _), cpp_auto_params(Ps9, 0, _, [_|_]) ) ), Cs), Cs \== [] -> member(A, As), cpp_adl_arg_class(A, C1), memberchk(C1, Cs)
     ;   catch('$cpp_op_ns'(tmpl(F), L-Ps, FP), _, fail) -> cpp_op_ns_found(F, FP, As) ; true ), !.
+%% ... its own line walked, or one of the same parameters, the prototype of a definition further down (1.6.296)
+cpp_op_tmpl_seen(_, L, _) :- cpp_decl_seen(d(tmpl(L), _, _, _, _)), !.
+cpp_op_tmpl_seen(F, L, Ps) :- catch('$cpp_op_ns'(tmpl(F), L2-Ps2, _), _, fail), L2 \== L, length(Ps, N), length(Ps2, N), \+ ( nth1(I, Ps, P), nth1(I, Ps2, P2), cpp_param_type_of(P, T), cpp_param_type_of(P2, T2), T \== T2 ), cpp_decl_seen(d(tmpl(L2), _, _, _, _)), !.
 cpp_op_ns_found(F, FP, As) :- cpp_place_ns(Cur),
     (   ( Cur == unknown ; nb_current('$ccl_op_using', yes) ) -> true
     ;   nb_current('$cpp_usings', Us0), findall(Sg0, ( member(op(Op0, Sg0), Us0), member(N0, [1, 2]), length(Qs0, N0), cpp_free_operator(Op0, Qs0, F) ), Sgs), Sgs = [_|_] -> ( cpp_op_plain_path(FP, FQ9), member(Sg9, Sgs), ( Sg9 == [] -> FQ9 == [] ; append(_, Sg9, FQ9) ) -> true ; cpp_op_adl_ns(FP, As) )
@@ -5418,6 +5421,9 @@ cpp_op_implicit('=', A, Cs) :- !, ccl_type_of(A, T0), ccl_unref(T0, T1), cpp_rec
     ( member(X, [copy_ctor, move_ctor, copy_assign, move_assign, dtor]), catch(cpp_sdecl(C, X, _), _, fail) -> C2 = [] ; C2 = [cand(Pl, 'candidate function (the implicit move assignment operator)', [param(rref([], T), none)], false, fn)-[]] ), append(C1, C2, Cs).
 cpp_op_implicit(_, _, []).
 %% ... an assignment's words with a note an operator= of the class, the implicit ones where it writes none (1.6.214; [class.copy.assign]/2, /4)
+%% ... a converted value assigned by the class's own memberwise assignment where a part has one (1.6.296; [class.copy.assign]/12): `b = 6;' over `B(int)' of a class whose member writes an operator= copied the temporary's bytes, in every version
+cpp_assign_made_value(C, A, B, E) :- nb_getval('$cpp_in_lib', no), ( cpp_dtor(C, _) ; cpp_dynamic_class(C) ; cpp_assigns_parts(C) ), cpp_implicit_assign(C, B, Name), Name \== none, !, cpp_object_arg(Name, addr(A), Obj), cpp_ref_args_of(Name, [B], [B2]), cpp_assign_called(call(id(Name), [Obj, B2]), B2, E1), cpp_rhs_first(E1, E).
+cpp_assign_made_value(_, A, B, assign('=', A, B)).
 %% THE CLASS'S operator= FOR A VALUE, THE IMPLICIT ONES BESIDE THE WRITTEN ([over.match.oper], [over.ics.rank]/3; 1.6.284): one that converts the value to another class by a constructor, where a constructor of the class
 %% itself takes it too, is ambiguous with the implicit copy and move assignments: `x = "m"' over `U &operator=(S)' and `U(const char *)' called the first with no word
 cpp_assign_method(C, A, B, Name, Hops) :- cpp_ics_assign(C, A, B, V), !, cpp_ics_assign_made(V, C, A, B, Name), Hops = [].   % by the implicit conversion sequences (1.6.296)

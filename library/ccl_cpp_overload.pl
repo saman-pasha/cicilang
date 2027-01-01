@@ -76,6 +76,7 @@ cpp_ics_method(best(m(Qs, Ps)), C, M, As, Name) :- cpp_as_callee(C, cpp_ics_list
 cpp_ics_method(best(t(H)), C, M, As, Name) :- cpp_where(member(C, M), cpp_member_held(H, C, As, Name)).
 cpp_ics_method(ellist, C, M, _, _) :- ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, M, _, _, _), Ms), memberchk(static, Qs) -> K = function ; K = method ), cpp_refuse_prog(fault(['cannot pass initializer list to variadic ', K])).
 cpp_ics_method(amb(_), _, M, _, _) :- cpp_refuse_prog(ambiguous_call(M)).
+cpp_ics_method(none, _, operator(_), _, _) :- !, fail.   % an operator's words are its site's (1.6.296): `no matching function for call to object of type 'V5''
 cpp_ics_method(none, C, M, As, _) :- cpp_class(C, cls(_, _, Ms, _, _, _)), ( member(method(_, Qs, _, M, _, _, _), Ms), memberchk(static, Qs), \+ cpp_obj_expr_now(_) -> Obj = no ; Obj = yes ), ( cpp_obj_expr_now(O), cpp_obj_cat_now(Cat) -> nb_setval('$cpp_rc_obj', o(M, Cat, O)) ; true ), cpp_refuse_nomember(C, M, As, Obj).   % (its notes know the object's category)
 cpp_ics_method(tie(Ws), C, M, As, _) :- ( member(w(m(Qs, _), _, _), Ws) -> true ; member(w(t(H), _, _), Ws), H = h(_, _, method(_, Qs, _, _, _, _, _), _, _) ), cpp_as_callee(C, cpp_ics_tied(member(C, M, Qs), Ws, As)).
 %% ... AND A LIBRARY CLASS'S OPERATOR OVER A NUMBER'S VALUE (1.6.279): `std::cin >> 5' bound the 5 to a `bool &', the first of its count, with no word

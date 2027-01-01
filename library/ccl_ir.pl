@@ -3363,7 +3363,13 @@ ir_type_text(base(Q, [E]), Text) :- ccl_lang(cpp), compound(E), E =.. [K, Tag, E
 ir_type_text(base(Q, [S]), Text) :- compound(S), arg(1, S, anon), functor(S, K, 2), memberchk(K, [struct, union]), ccl_lang(cpp), catch(ccl_tab_list('$ccl_typedefs', L), _, fail), member(N-T0, L), atom(N), nonvar(T0), T0 = base([], [S1]), S1 == S, !, ( is_list(Q), memberchk(const, Q) -> atom_concat('const ', N, Text) ; Text = N ).   % by the typedef that names it (1.6.218)
 ir_type_text(base(_, [struct(anon, _)]), 'struct <unnamed>') :- !.   % a struct with no tag, which a typedef names (0.288: the term was printed)
 ir_type_text(base(_, [union(anon, _)]), 'union <unnamed>') :- !.
-ir_type_text(T, Text) :- ( catch(ck_c_type_text(T, Text0), _, fail) -> Text = Text0 ; Text = T ).
+ir_type_text(T, Text) :- catch(ck_c_type_text(T, Text0), _, fail), !, Text = Text0.
+ir_type_text(T, Text) :- ccl_lang(cpp), compound(T), ir_path_names(T, T1), T1 \== T, !, ir_type_text(T1, Text).   % a type named by a path, as it is written (1.6.296): the words of `const ::G &' were none, and `int (*p)(long) = f;' over `int f(const ::G &)' was built
+ir_type_text(T, T).
+ir_path_names(T, T) :- \+ compound(T), !.
+ir_path_names(scoped(P, N), K) :- is_list(P), atom(N), \+ ( member(S, P), \+ atom(S) ), !, findall(X, ( member(S1, P), ( S1 == global -> X = '' ; X = S1 ) ), Xs), append(Xs, [N], Ys), atomic_list_concat(Ys, '::', K).
+ir_path_names([X|Xs], [Y|Ys]) :- !, ir_path_names(X, Y), ir_path_names(Xs, Ys).
+ir_path_names(T, T1) :- T =.. [F|As], ir_path_names(As, Bs), T1 =.. [F|Bs].
 ir_local_off(T, Text) :- sub_atom(T, B, _, A, '.local_'), !, sub_atom(T, 0, B, _, H), sub_atom(T, _, A, 0, R), atom_codes(R, Cs), ir_local_tail(Cs, Ds), atom_codes(R1, Ds), ir_local_off(R1, R2), atom_concat(H, R2, Text).
 ir_local_off(T, T).
 ir_local_tail([C|Cs], Ds) :- ( C >= 0'0, C =< 0'9 ; C >= 0'a, C =< 0'z ; C =:= 0'_ ), !, ir_local_tail(Cs, Ds).

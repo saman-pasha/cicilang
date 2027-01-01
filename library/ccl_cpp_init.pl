@@ -1114,12 +1114,14 @@ cpp_set_notes(F, X, Ns) :- findall(n(fn(K0, L), [N]), ( cpp_set_cand(F, K0, L, P
         nth1(I, Qs, Q), cpp_param_type_of(Q, base([], [typedef(P)])), nth1(I, Ts, T), cpp_param_type_of(T, TT), \+ cpp_same_type(R, TT), ir_type_aka(R, RS), ir_type_aka(TT, TS), atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter ''', P, ''' (''', RS, ''' vs. ''', TS, ''')'], N2) ), Ns2),
     findall(n(fn(F, L3), [N3]), ( catch('$cpp_tmpl'(F, TPs3, I3), _, fail), cpp_fn_item(I3, function(L3, _, R3, _, Ps3, _, _)), cpp_tmpl_target_note(TPs3, R3, Ps3, X, N3) ), Ns4), append([Ns1, Ns2, Ns4], Ns).
 cpp_set_clib_note(n(fn(F, L), _)) :- catch(cpp_c_decl(F, Ps, _), _, fail), cpp_fn_cand(F, L, Ps, _), !.
-cpp_set_note(F, fn(R, Ts, V), Ps, V1, N) :- !, length(Ts, K), length(Ps, K1),
+cpp_set_note(F, fn(R, Ts0, V), Ps0, V1, N) :- !, cpp_set_note_ps(Ts0, Ts), cpp_set_note_ps(Ps0, Ps), length(Ts, K), length(Ps, K1),
     (   K1 =\= K -> atomic_list_concat(['candidate function has different number of parameters (expected ', K, ' but has ', K1, ')'], N)
     ;   nth1(I, Ts, P1), nth1(I, Ps, P2), cpp_param_type_of(P1, A), cpp_param_type_of(P2, B), \+ cpp_same_type(A, B) -> cpp_ordinal(I, O), ir_type_aka(A, AS), ir_type_aka(B, BS), atomic_list_concat(['candidate function has type mismatch at ', O, ' parameter (expected ''', AS, ''' but has ''', BS, ''')'], N)
     ;   catch(ccl_tab_member('$ccl_gscope', F, fn(R1, Ps, V1)), _, fail), \+ cpp_same_type(R, R1) -> ir_type_aka(R, RS), ir_type_aka(R1, RS1), atomic_list_concat(['candidate function has different return type (''', RS, ''' expected but has ''', RS1, ''')'], N)
     ;   V1 \== V -> N = 'candidate function has different exception specification' ; N = 'candidate function' ).
 cpp_set_note(_, _, _, _, 'candidate function').
+%% ... a parameter's type that a path names, as it is resolved (1.6.296): the words of `const c::U &' stopped the build, `type_error(text, ref(...))'
+cpp_set_note_ps(Ps0, Ps) :- findall(P, ( member(P0, Ps0), ( cpp_param_type_of(P0, T0), catch(cpp_type(T0, T), _, fail) -> P = param(T, anon) ; P = P0 ) ), Ps).
 cpp_class_set_note(C, N, K, X, L, S) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, Qs, R0, N, Ps0, V, _), Ms), integer(L), L > 0, ( memberchk(static, Qs) -> K == static ; K == member ), catch(cpp_in_class(C, ( cpp_plain_params(Ps0, Ps), cpp_type_or_self(R0, R1) )), _, fail),
     cpp_set_note('$none', X, Ps, V, S0), ( memberchk(S0, ['candidate function', 'candidate function has different exception specification']), K == member, X = fn(_, _, XV), cpp_fn_q(XV, _, XQs), cpp_note_cv(XQs, W1), cpp_note_cv(Qs, W2), W1 \== W2 -> atomic_list_concat(['candidate function has different qualifiers (expected ', W1, ' but found ', W2, ')'], S)   % (1.6.223)
     ; S0 == 'candidate function', X = fn(R, _, _), \+ cpp_same_type(R, R1) -> ir_type_aka(R, RS), ir_type_aka(R1, RS1), atomic_list_concat(['candidate function has different return type (''', RS, ''' expected but has ''', RS1, ''')'], S) ; S = S0 ).
