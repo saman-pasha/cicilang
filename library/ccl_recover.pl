@@ -2036,7 +2036,12 @@ cpp_rc_mentions(S, _) :- nb_current('$cpp_rc_badmem', Bs), Bs \== [], ck_sub_ter
 %% ... or a name that the read said undeclared on the statement's lines (1.6.214): `return t;' over `enum class E { t };' was `cannot initialize return object ...' beside it,
 %% since the name has the enumerator's type
 cpp_rc_mentions(S, _) :- nb_current('$ccl_soft', Es), Es \== [], nb_current('$cpp_line', L), integer(L), member(error(refusal(M, here(_, L1)), _), Es), integer(L1), L1 >= L, atom_concat('use of undeclared identifier \'', M1, M), atom_concat(N, '\'', M1),
-    ck_sub_term(X, S), ( X == id(N) -> true ; compound(X), X = scoped([N0|_], _), N0 == N ), \+ cpp_local(N), !.
+    ck_sub_term(X, S), ( X == id(N) -> true ; compound(X), X = scoped([N0|_], _), N0 == N ), \+ cpp_local(N), cpp_rc_reaches(L, L1, S), !.
+%% ... the statement that begins at line L reaches line L1: no line before L1 ends a statement (1.6.299). A later function's undeclared use silenced each fault of a statement before it that named another thing of the name, a member
+cpp_rc_reaches(L, L, _) :- !.
+cpp_rc_reaches(_, _, S) :- ck_sub_term(X, S), compound(X), functor(X, lambda, _), !.
+cpp_rc_reaches(L, L1, _) :- nb_current('$ccl_src_file', F), catch(dr_file_lines(F, Ss), _, fail), \+ ( between(L, L1, K), K < L1, nth1(K, Ss, T), string_codes(T, Cs), reverse(Cs, Rs), cpp_rc_ends_stmt(Rs) ).
+cpp_rc_ends_stmt([C|Cs]) :- ( memberchk(C, [32, 9, 13]) -> cpp_rc_ends_stmt(Cs) ; memberchk(C, [59, 123, 125]) ).   % a `;', a `{' or a `}', past the white space
 %% ... a use of a name, and no name that the text declares or that a scope qualifies (1.6.214)
 cpp_rc_use_of(id(N), N).
 cpp_rc_use_of(typedef(N), N).

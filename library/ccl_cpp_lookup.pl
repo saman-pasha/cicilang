@@ -37,7 +37,7 @@ cpp_lk_member_friend(template(_, _, M), N) :- !, nonvar(M), cpp_lk_member_friend
 cpp_lk_member_friend(class(K, C, Bs, Ms), N) :- !, cpp_lk_class_friend(class(K, C, Bs, Ms), N).
 cpp_lk_member_friend(member(base(_, [S]), _, _), N) :- nonvar(S), S = class(_, _, _, _), !, cpp_lk_class_friend(S, N).
 %% ... A FRIEND'S NAME IS ONE OF ITS CLASS'S NAMESPACE where another namespace has the name: its pair beside those of the namespaces' items (cpp_ns_resolve/2)
-cpp_lk_friend_pairs(Flat, Ps0, Ps) :- findall(N-NP, ( member(in(P, I), Flat), P \== c, cpp_lk_friend_name(I, N), cpp_ns_named_path(P, NP) ), Fr0), sort(Fr0, Fr),
+cpp_lk_friend_pairs(Flat, Ps0, Ps) :- findall(N-NP, ( member(in(P, I), Flat), P \== c, cpp_lk_friend_name(I, N), cpp_ns_named_path(P, NP) ), Fr0), sort(Fr0, Fr), cpp_reset('$cpp_lk_fr'/2), forall(( member(N-NP, Fr), NP \== [] ), assertz('$cpp_lk_fr'(N, NP))),   % (a name that only a friend has keeps its bare name, cpp_ics_arg_key/4)
     ( Fr == [] -> Ps = Ps0 ; cpp_reset('$lk_nm'/1), forall(( member(N, Fr0), N = M-_, \+ '$lk_nm'(M) ), assertz('$lk_nm'(M))), findall(N-NP, ( member(N-NP, Ps0), '$lk_nm'(N) ), Fs), cpp_reset('$lk_nm'/1),
       findall(N-NP, ( member(N-NP, Fr), \+ memberchk(N-NP, Fs), once(( ( member(N-NP2, Fs) ; member(N-NP2, Fr) ), NP2 \== NP )) ), New), append(Ps0, New, Ps) ).
 %% THE ITEMS OF A SCOPE, in their order
