@@ -769,11 +769,13 @@ cpp_bad_take(T, S, [item(D, V)|Is0], Is, Ps) :- ( cpp_past_type(V, VT) -> true ;
     (   \+ cpp_bad_kind(T, _) -> Is = Is0, Ps = []
     ;   cpp_bad_kind(T, scalar) -> Is = Is0, ( cpp_item_bad(T, V) -> Ps = [p(S, T, V)] ; Ps = [] )
     ;   ( VT == unknown ; cpp_list_copies(VT, T) ; cpp_string_literal(V, _) ) -> Is = Is0, Ps = []
-    ;   cpp_bad_kind(T, class(_)) -> Is = Is0, ( catch(cpp_convertible(VT, T), _, true) -> Ps = [] ; Ps = [p(S, T, V)] )
-    ;   ccl_unref(VT, VT1), cpp_class_of_type(VT1, _), \+ \+ catch(cpp_convertible(VT, T), _, fail) -> Is = Is0, Ps = []
+    ;   cpp_bad_kind(T, class(_)) -> Is = Is0, ( ( catch(cpp_convertible(VT, T), _, true) -> true ; ccl_unref(VT, VT2), cpp_item_conv_tmpl(VT2, V, T) ) -> Ps = [] ; Ps = [p(S, T, V)] )
+    ;   ccl_unref(VT, VT1), cpp_class_of_type(VT1, _), ( \+ \+ catch(cpp_convertible(VT, T), _, fail) -> true ; cpp_item_conv_tmpl(VT1, V, T) ) -> Is = Is0, Ps = []
     ;   cpp_bad_kind(T, parts(S1, Ts)), cpp_bad_walk(Ts, S1, [item(D, V)|Is0], Is, Ps) ).
 cpp_item_bad(T, V0) :- ( cpp_past_type(V0, VT0) -> true ; VT0 = unknown ), ( ( VT0 == unknown ; catch(ccl_type_of(V0, X0), _, fail), X0 \== unknown ) -> V = V0 ; ccl_unref(VT0, VX), V = deref(cast(ptr([], VX), int(0))) ),   % (a call that no walk has met, by its type)
-    ( catch(cpp_int_ptr_words(value, T, V, _), _, fail) -> true ; catch(cpp_narrow_words(T, V, _), _, fail) -> true ; VT0 \== unknown, ccl_unref(VT0, VT), ( cpp_plain_record(VT) -> true ; cpp_class_of_type(VT, _) ), \+ catch(cpp_convertible(VT0, T), _, true) ), !.
+    ( catch(cpp_int_ptr_words(value, T, V, _), _, fail) -> true ; catch(cpp_narrow_words(T, V, _), _, fail) -> true ; VT0 \== unknown, ccl_unref(VT0, VT), ( cpp_plain_record(VT) -> true ; cpp_class_of_type(VT, _) ), \+ catch(cpp_convertible(VT0, T), _, true), \+ cpp_item_conv_tmpl(VT, V, T) ), !.
+%% ... nor by a conversion function template, `struct Any { template <class T> operator T() const; };', which counts an aggregate's members
+cpp_item_conv_tmpl(VT, V, T) :- cpp_class_of_type(VT, C), once(catch('$cpp_mt'(C, operator(conv(_)), _, _), _, fail)), catch(cpp_unevaluated(cpp_conv_to(V, T, _)), _, fail), !.
 %% ... an anonymous struct's own braces hold its members' items (1.6.196, cpp_grp_values/3): `s = { 1, { 2 }, 4 }' over `struct S { int a; struct {
 %% int b, c; }; int d; };', in an assignment and an argument, was `no viable overloaded '='', the inner list held to b and the 4 to c
 cpp_list_grouped(T, Vs0, Vs) :- cpp_list_holed(T, Vs0, Vs1), ( Vs1 == Vs0 -> Vs = Vs0 ; findall(V, ( member(V1, Vs1), ( V1 == '$no_item' -> V = init([]) ; V = V1 ) ), Vs) ).

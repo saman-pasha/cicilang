@@ -669,7 +669,8 @@ cpp_value_gone(E) :- ( E = bin(_, A, B), ( X = A ; X = B ) ; E =.. [F, X], membe
       ; ( E = cast(T0, X) ; E = ccast(_, T0, X) ), catch(ccl_resolve_type(T0, T1), _, fail), T1 \= base(_, [void]) ), nonvar(X), catch(ccl_type_of(X, T), _, fail), ccl_void_typed(T), !.
 cpp_value_gone(arrow(X, N)) :- atom(N), cpp_operand_rec(X, _).
 cpp_value_gone(scoped(P, N)) :- atom(N), is_list(P), P \== [], ( P = [nonclass(_)] -> true ; catch(cpp_scope_class(P, C), _, fail), atom(C), catch(cpp_class_l(C, _), _, fail), \+ catch(cpp_has_member(C, N), _, true) ), \+ ( catch(ccl_type_of(scoped(P, N), T), _, fail), T \== unknown ).
-cpp_value_gone(id(K)) :- atom(K), sub_atom(K, B, _, _, '.'), !, \+ ( catch(ccl_type_of(id(K), T), _, fail), T \== unknown ), sub_atom(K, 0, B, _, C), catch(cpp_class_l(C, _), _, fail).   % a class's name that it has not, as the walk leaves it, `B.k'
+cpp_value_gone(id(K)) :- atom(K), sub_atom(K, _, _, _, '.'), !, \+ ( catch(ccl_type_of(id(K), T), _, fail), T \== unknown ), atomic_list_concat(Ss, '.', K), append(Cs, [_], Ss), atomic_list_concat(Cs, '.', C), catch(cpp_class_l(C, _), _, fail).   % (a constructor's name, `It.It.0', is none, 1.6.294: a constraint over `T{}' of a class with a default member initializer was unmet where a member function's type asked it)
+ %   % a class's name that it has not, as the walk leaves it, `B.k'
 cpp_operand_typed(X, T) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T).
 cpp_operand_rec(X, C) :- cpp_operand_typed(X, T), T = base(_, _), cpp_rec_tag(T, C), atom(C).
 cpp_member_gone(X) :- ( X = member(O, N) -> true ; X = arrow(O, N) ), atom(N), catch(( ccl_type_of(O, T0), T0 \== unknown, ccl_unref(T0, T1), ( X = member(_, _) -> T = T1 ; ccl_resolve_type(T1, ptr(_, T)) ), cpp_rec_tag(T, C) ), _, fail), atom(C),
