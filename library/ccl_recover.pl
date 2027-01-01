@@ -2477,6 +2477,9 @@ cpp_rc_targs_why(X, F, TPs, T) :- findall(Es, ( ck_sub_term(Y, X), nonvar(Y), Y 
 cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 1), T) :- append(Ps1, [param(pack(PT), PN)], Ps), Ps1 = [_|_], length(Ps1, K), length(As1, K), append(As1, As2, As), catch(( cpp_deduce_args_checked(Ps1, As1, TPs, [], B1), cpp_deduce_args([param(pack(PT), PN)], As2, TPs, [], B2) ), _, fail),
     member(P-pack(Es2), B2), memberchk(P-pack(Es1), B1), \+ cpp_packs_agree(Es1, Es2), !, cpp_rc_pack_text(Es1, S1), cpp_rc_pack_text(Es2, S2), ( length(Es1, N), length(Es2, N) -> W = 'conflicting types' ; W = 'packs of different lengths' ),
     atomic_list_concat(['candidate template ignored: deduced ', W, ' for parameter \'', P, '\' (', S1, ' vs. ', S2, ')'], T).
+cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 2), T) :- catch(cpp_deduce_args(Ps, As, TPs, ['$explicit'-[]], B1), _, fail), selectchk('$explicit'-_, B1, B), cpp_ded_vtype(Ps, TPs, [], B, T2, T1), !, ir_type_text(T2, S2), ir_type_text(T1, S1),   % (1.6.294, cpp_ded_vtype/6)
+    findall(X, ( member(tparam(type, P, _), TPs), memberchk(P-BT, B), ir_type_text(BT, BS), atomic_list_concat([P, ' = ', BS], X) ), Xs), ( Xs == [] -> Wh = '' ; atomic_list_concat(Xs, ', ', XS), atomic_list_concat([' [with ', XS, ']'], Wh) ),
+    atomic_list_concat(['candidate template ignored: substitution failure', Wh, ': deduced non-type template argument does not have the same type as the corresponding template parameter (\'', S2, '\' vs \'', S1, '\')'], T).
 cpp_rc_tmpl_why(TPs, Ps, V, As, N, S, T) :- \+ cpp_rc_pack_takes(Ps, As, _), cpp_rc_why_count(Ps, V, As, N, S, T0), !, TPs = TPs, atom_concat('candidate function template not viable: ', T0, T).
 cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, Rk), T) :- cpp_rc_deduced(TPs, Ps, As, [], R), cpp_rc_rank(R, Rk),
     (   R = conflict(P, A, B) -> atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter \'', P, '\' (\'', A, '\' vs. \'', B, '\')'], T)

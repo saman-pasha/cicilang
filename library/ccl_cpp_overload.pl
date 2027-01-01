@@ -354,7 +354,7 @@ cpp_refuse_ctor_del_conv(C, As) :- nb_getval('$cpp_in_lib', no), atom(C), catch(
 cpp_refuse_ctor_del_conv(_, _).
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), catch(cpp_del_ctor_takes(C, Args), _, fail), !, fail.   % ... a deleted one that takes them has its own words (1.6.214)
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), length(Args, N), member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), \+ cpp_arity_fits(Ps, N), \+ cpp_cand_misfits(Args, Ps), !, fail.   % ... one whose ellipsis takes the rest (1.6.249)
-cpp_plain_ctors_misfit(C, [A]) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), A \= init(_), catch(cpp_class_of_type_of(A, D), _, fail), D \== C, cpp_converts_out(D), catch(cpp_conv_op(explicit, A, D, base([], [typedef(C)]), _, _), _, fail), !, fail.   % ... a value whose class converts to this one is the implicit copy's or move's argument ([over.match.copy], [dcl.init.general]/16.6.1; 1.6.294): `S u{C()}' over a class whose copy is defaulted was `no matching constructor'
+cpp_plain_ctors_misfit(C, [A]) :- cpp_conv_to_class(A, C), !, fail.   % ... a value whose class converts to this one is the implicit copy's or move's argument ([over.match.copy], [dcl.init.general]/16.6.1; 1.6.294): `S u{C()}' over a class whose copy is defaulted was `no matching constructor'
 cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.
 %% ... AND EACH MISFIT OF A FUNCTION'S ARGUMENT (1.6.214; cpp_int_ptr_misfit/2), a reference that its argument does not bind among them: `K k(cs);' of `K(S &)'
 %% over a `const S cs' and `K g(3);' of `K(int &)' built, the reference bound to the const object or to a temporary. The class's own object, a derived one
@@ -362,6 +362,7 @@ cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), length(Args, N), \+ cpp_own_value_args(Args, C),
     catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(Ps, ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any ; N =< Max ) ), PsL), PsL \== [],
     forall(member(Ps, PsL), ( cpp_plain_class_misfit(Ps, Args, _, _) -> true ; \+ cpp_ctor_arg_own(C, Args), catch(cpp_in_class(C, cpp_int_ptr_misfit(Ps, Args)), _, fail) )).
+cpp_conv_to_class(A0, C) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), A0 \= init(_), ( catch(cpp_class_of_type_of(A0, D), _, fail) -> A = A0 ; ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_quiet_type(Cx, A0, A, T), cpp_class_of_type(T, D) ), D \== C, cpp_converts_out(D), catch(cpp_conv_op(explicit, A, D, base([], [typedef(C)]), _, _), _, fail), !.
 cpp_ctor_arg_own(C, [A]) :- cpp_arg_type(A, AT0), ccl_unref(AT0, AT), cpp_static_class(AT, D), ( D == C -> true ; cpp_derives(D, C) -> true ; cpp_converts_out(D) ), !.
 %% ... an object of the class itself is its implicit copy's or move's (1.6.196): `Hd r = q;' over `struct Hd { Ag a; Hd(const Ag &); };' of a plain `Ag' was
 %% `no matching constructor for initialization of 'Hd''

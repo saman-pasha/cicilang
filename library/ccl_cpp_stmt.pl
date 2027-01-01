@@ -293,7 +293,7 @@ cpp_stmt_(Ctx, defer(L, Vs, Body), defer(L, Vs, Body1)) :- !, cpp_stmt(Ctx, Body
 cpp_stmt_(Ctx, eh_cleanup(L, Body), eh_cleanup(L, Body1)) :- !, cpp_stmt(Ctx, Body, Body1).   % a constructor's cleanup of a base or a member it built (cpp_member_cleanup/4, 0.201)
 cpp_stmt_(Ctx, if_constexpr(L, C, T, E), Out) :- !, cpp_ice_said(L, C),                                          % C++17: decided here when the condition is a constant, else a plain if
     cpp_expr(Ctx, C, C1),
-    (   cpp_ce_bool(C1, V) -> ( V == true -> cpp_stmt(Ctx, T, Out) ; E == none -> Out = empty ; cpp_stmt(Ctx, E, Out) )
+    (   cpp_ce_bool(C1, V) -> ( V == true -> cpp_ifc_dropped(L, E), cpp_stmt(Ctx, T, Out) ; cpp_ifc_dropped(L, T), ( E == none -> Out = empty ; cpp_stmt(Ctx, E, Out) ) )
     ;   cpp_ifc_unknown(Ctx, L, C), cpp_stmt(Ctx, T, T1), ( E == none -> E1 = none ; cpp_stmt(Ctx, E, E1) ), Out = if(L, C1, T1, E1) ).
 %% C++23's `if consteval': BOTH branches are kept, `ifce(L, CompileTime, RunTime)' -- the lowering and the check take
 %% the run-time one, the constexpr evaluator the compile-time one (0.108: the evaluator had only the run-time
@@ -302,7 +302,7 @@ cpp_stmt_(Ctx, if_constexpr(L, C, T, E), Out) :- !, cpp_ice_said(L, C),         
 %% where it takes the branch (cpp_immediate_context/0) -- libc++ 22's `std::is_within_lifetime(&b)' inside a constexpr
 %% member's `if consteval' was refused `consteval_call_not_constant'
 cpp_stmt_(Ctx, if_consteval(L, Neg, T, E), ifce(L, CT1, RT1)) :- !,
-    ( Neg == yes -> RT = T, CT = E ; RT = E, CT = T ),
+    ( Neg == yes -> RT = T, CT = E ; RT = E, CT = T ), cpp_ifc_dropped(L, CT),
     ( CT == none -> CT1 = empty ; ( nb_current('$cpp_in_ifce', I0) -> true ; I0 = no ), nb_setval('$cpp_in_ifce', yes),
       ( catch(cpp_stmt(Ctx, CT, CT1), X, ( nb_setval('$cpp_in_ifce', I0), throw(X) )) -> nb_setval('$cpp_in_ifce', I0) ; nb_setval('$cpp_in_ifce', I0), fail ) ),
     ( RT == none -> RT1 = empty ; cpp_stmt(Ctx, RT, RT1) ).
@@ -521,6 +521,13 @@ cpp_stmt_(Ctx, default(L, S), default(L, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, igoto(L, E), igoto(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % GNU's computed goto (1.6.79)
 cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_assert(Ctx, L, E, M).
 cpp_stmt_(_, S, S).
+%% THE BRANCH OF A CONSTANT if THAT IS NOT TAKEN IS CHECKED OUTSIDE A TEMPLATE ([stmt.if]/2; 1.6.294), by its names at least: `if constexpr (false) { int x = zz; }' was taken with no word
+cpp_ifc_dropped(L, B) :- ( compound(B), nb_getval('$cpp_in_lib', no), nb_current('$ccl_ifc_plain', Ls), memberchk(L, Ls) -> findall(N, ( ck_sub_term(V, B), compound(V), ( V = var(N, _, _) ; V = param(_, N) ; V = param(_, N, _) ), atom(N) ), Ds), findall(u(L1, N), cpp_ifc_name(B, L, Ds, L1, N), Us), cpp_ifc_say(Us) ; true ).
+cpp_ifc_name(id(N), L, Ds, L, N) :- !, atom(N), \+ memberchk(N, Ds), \+ cpp_rc_known(N), catch(dr_tok_undeclared(N), _, fail).
+cpp_ifc_name(X, L0, Ds, L, N) :- compound(X), functor(X, F, _), \+ sub_atom(F, 0, _, _, lambda), \+ memberchk(F, [stmt_expr, scoped, tmpl, base, requires, requires_expr, sizeof_type, try, label, goto]),
+    ( X = [_|_] -> member(Y, X), L1 = L0 ; X =.. [_|As], ( As = [L9|_], integer(L9), L9 >= L0 -> L1 = L9 ; L1 = L0 ), member(Y, As) ), cpp_ifc_name(Y, L1, Ds, L, N).
+cpp_ifc_say([]).
+cpp_ifc_say([u(L, N)|Us]) :- W = undeclared_use(N), ( cpp_rc_on -> ir_rc_pend(error(not_lowered(W), where(file, line(L))), file) ; cpp_refuse(L, W) ), cpp_ifc_say(Us).
 %% ... A CONDITION THAT READS A PARAMETER, A LOCAL THAT IS NO CONSTANT OR A MEMBER OF `this' IS NO CONSTANT EXPRESSION ([stmt.if]/2, [expr.const]/10; 1.6.291): `template <class T> void f(T t) { if constexpr (t) { } }' was a
 %% plain `if' at the run, with no word. Any other that the evaluator does not fold stands as it did
 cpp_ifc_unknown(Ctx, L, C) :- ( nb_getval('$cpp_in_lib', no), integer(L), L > 0, cpp_ifc_reads(C, N), cpp_ifc_notes(Ctx, N, L, Ns) -> cpp_refuse(L, with_notes(fault(['constexpr if condition is not a constant expression']), Ns)) ; true ).
@@ -2053,7 +2060,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T00, init(Items))|Vs], Pieces) :- Sto \=
     (   How = same(X0) -> cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T00, X0)|Vs], Pieces)
     ;   ccl_gensym('$rt', X), cpp_decl_pieces(Ctx, L, none, XT, [var(X, XT, init(Items))], P0), cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T00, id(X))|Vs], P1), append(P0, P1, Pieces) ).
 cpp_decl_pieces(Ctx, L, Sto, B, [V0|Vs], Pieces) :- Sto \== extern, cpp_set_vars([V0], [V]), !, cpp_decl_pieces(Ctx, L, Sto, B, [V|Vs], Pieces).   % an overload set or a function template as the one value (1.6.214)
-cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init([I]))|Vs], Pieces) :- Sto \== extern, cpp_own_brace_vars(Ctx, [var(N, T0, init([I]))], [V]), !, cpp_decl_pieces(Ctx, L, Sto, B, [V|Vs], Pieces).   % `B q{p};' (1.6.196)
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :- Sto \== extern, ( I = init([_]) -> true ; I = ctor([_]) ), cpp_own_brace_vars(Ctx, [var(N, T0, I)], [V]), !, cpp_decl_pieces(Ctx, L, Sto, B, [V|Vs], Pieces).   % `B q{p};' (1.6.196)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor([init(Items)]))|Vs], Pieces) :- cpp_paren_list_agg(T0, Items), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces).   % `N q({S{9}, 1});' over an aggregate class: its move constructor's parameter is the object (1.6.196; [dcl.init.general]/16.6.1)
 cpp_decl_pieces(_, L, _, _, [var(_, T0, I)|_], _) :- compound(I), I = init(_), cpp_braces_barred(L, T0, I), !.
 cpp_decl_pieces(_, L, _, _, [var(_, T0, ctor(As))|_], _) :- cpp_paren_agg_early(L, T0, As), !.   % ... BELOW C++20 none, `no matching constructor' (1.6.89, cpp_paren_agg_early/3)

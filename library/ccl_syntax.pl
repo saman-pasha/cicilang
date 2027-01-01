@@ -2193,6 +2193,14 @@ ccl_c_const_note(L, E, Ws) :- ccl_lang(c), compound(E), integer(L), ccl_nc_not(E
 ccl_c_const_note(_, _, _).
 %% ... and a static const member's initializer in its class (1.6.196; [class.static.data]/4): the read goes on
 %% ... the condition of `if constexpr' (1.6.238; [stmt.if]/2), taken as what the lowering made of it: `if constexpr (n)' over an `int n' and an element of a const array
+%% A DEDUCTION GUIDE'S TYPE IS A SPECIALIZATION OF ITS TEMPLATE ([temp.deduct.guide]/3; 1.6.294): `S(int) -> int;' was taken. A typedef's name is left
+ccl_guide_type(L, N, T) :- ( ccl_prog_text, compound(T), \+ ( T = base(_, [typedef(X)]), ( cpp_template_id(X, N, _) ; atom(X), \+ ccl_dep_base(X) ; X = scoped(_, Y), atom(Y) ) ), \+ ( ck_sub_term(Z, T), compound(Z), functor(Z, decltype, _) ), ccl_guide_text(T, S)
+    ->  ( T = base(_, [typedef(X)]), atom(X) -> W = 'not written as a' ; W = 'not a' ), ccl_here(F, _), ccl_refuse_on(F, L, ['deduced type \'', S, '\' of deduction guide is ', W, ' specialization of template \'', N, '\''])
+    ;   true ).
+ccl_guide_text(base([], [typedef(tmpl(M, As))]), S) :- !, atom(M), is_list(As), findall(A, ( member(A0, As), cpp_src_targ(A0, A) ), Ts), length(As, K), length(Ts, K), atomic_list_concat(Ts, ', ', AS), atomic_list_concat([M, '<', AS, '>'], S).
+ccl_guide_text(T, S) :- catch(ir_type_text(T, S), _, fail), atom(S).
+%% `if constexpr' and `if consteval' that stand outside a template, by their lines: the branch that is not taken is checked there ([stmt.if]/2; 1.6.294, cpp_ifc_dropped/2)
+ccl_ifc_plain(L) :- ( ccl_prog_text, \+ ccl_use_in_tmpl -> ( nb_current('$ccl_ifc_plain', Ls) -> true ; Ls = [] ), nb_setval('$ccl_ifc_plain', [L|Ls]) ; true ).
 ccl_ifc_check(L, C) :- ccl_cpp_static_check(L, C, ['constexpr if condition is not a constant expression']).
 ccl_cpp_static_check(L, E, Ws) :- ccl_cpp_ub(E, U), !, dr_ub_words(U, Nt), ccl_here(F, _), ccl_refuse_noted_on(F, L, Ws, [n(F, L, Nt)]).
 ccl_cpp_static_check(L, E, Ws) :- ccl_cpp_sure(L, E, Ws), !.
@@ -4324,7 +4332,7 @@ ccl_external(Env, Env, D) --> ccl_line(L), ccl_id('__auto_type'), ccl_auto_id(N)
 ccl_external(Env0, Env, D, S0, S) :- ccl_c_auto_ahead(S0, S1), !, ccl_external(Env0, Env, D, S1, S).   % ... beside other specifiers (1.6.214)
 %% C++17: a deduction guide, `Guard(Args...) -> Guard<Ts...>;' (nothing to lower: the reader reads it, the desugaring passes it over)
 ccl_external(Env, Env, deduction_guide(L, N, Ps, T)) --> ccl_cpp, ccl_line(L), ccl_member_prefix(_), ccl_id(N), { ccl_known_template(N) }, ccl_p('('), ccl_params(Env, Ps, _), ccl_p(')'), ccl_p('->'), !,
-    ccl_type_name(Env, T), ccl_p(';').
+    ccl_type_name(Env, T), ccl_p(';'), { ccl_guide_type(L, N, T) }.
 %% a constructor or destructor defined out of its class: C::C(...), X<T>::X(...), X<T>::~X(); and a conversion function
 %% defined out of its class (ccl_qdef//7). THE NAME IS READ ONCE (0.187): the three were three clauses that each read the
 %% words before it and the qualified name again, and so did every declaration the three did not take on its way to the
@@ -8809,6 +8817,9 @@ ccl_brace_designator_ahead(S, S) :- S = [tok(p, '{', _), tok(p, '.', _), tok(id,
 ccl_ifc_jumps(B) :- ( ccl_lang(cpp), ccl_prog_text, ccl_ifc_labeled(B) -> nb_setval('$ccl_ifc_n', 0), findall(X, ccl_ifc_jump(B, [], none, X), Xs), ccl_here(F, _), findall(j(Ln, W, Ns), ccl_ifc_entered(Xs, Ln, W, Ns), Js0), reverse(Js0, Js),
     findall(Lg-Ng, ( member(go(Ng, _, Lg), Xs), member(j(Lg, _, _), Js) ), Gs, Gs0), ( nb_current('$ccl_ifc_gos', Gs0) -> true ; Gs0 = [] ), nb_setval('$ccl_ifc_gos', Gs),   % (a label in the branch that is left out is no undeclared one)
     forall(member(j(Ln, W, Ns), Js), ( findall(n(F, LI, [T]), ( member(i(_, LI, K), Ns), atomic_list_concat(['jump enters controlled statement of ', K, ' if'], T) ), Nts), ccl_refuse_noted_on(F, Ln, [W], Nts) )) ; true ).
+%% `auto{}' and `auto(1, 2)' ([expr.type.conv]/1; 1.6.294)
+ccl_auto_cast([E], _, E) --> !.
+ccl_auto_cast(Es, L, E) --> ccl_comma_here(S0), { ( Es = [E|_] -> W = 'contains multiple expressions' ; E = int(0), W = 'is empty' ), ccl_prog_text, ( ccl_std_at_least(23) -> ccl_here(F, _), length(S0, K), ccl_refuse_on(F, L, ['initializer for functional-style cast to \'auto\' ', W], auto(K)) ; true ) }.
 ccl_ifc_labeled(B) :- ck_sub_term(X, B), compound(X), ( X = if_constexpr(_, _, _, _) ; X = if_consteval(_, _, _, _) ), ck_sub_term(Y, X), compound(Y), ( Y = label(_, _, _) ; Y = case(_, _, _) ; Y = default(_, _) ), !.
 ccl_ifc_entered(Xs, Ln, W, Ns) :- member(X, Xs), ( X = go(N, P, Ln), W = 'cannot jump from this goto statement to its label', memberchk(lab(N, LP), Xs) ; X = cs(Ln, LP, P), W = 'cannot jump from switch statement to this case label' ), findall(I, ( member(I, LP), \+ memberchk(I, P) ), Ns), Ns \== [].
 ccl_ifc_jump(S, P, Sw, X) :- compound(S), ( S = label(_, N, S1) -> ( X = lab(N, P) ; ccl_ifc_jump(S1, P, Sw, X) ) ; S = goto(L, N) -> atom(N), X = go(N, P, L) ; S = switch(_, _, S1) -> ccl_ifc_jump(S1, P, sw(P), X)
@@ -10553,7 +10564,9 @@ ccl_statement_(Env, S) --> ccl_compound(Env, S), !.
 ccl_statement_(_, S) --> ccl_gnu_asm_stmt(S), !.
 ccl_statement_(_, S) --> ccl_asm_stmt_fault(S), !.
 ccl_statement_(_, static_assert(L, E, M)) --> ccl_cpp, ccl_line(L), ccl_word(static_assert), !, ccl_static_assert(L, E, M).
-ccl_statement_(_, assume(L, E)) --> ccl_cpp, ccl_line(L), ccl_p('['), ccl_p('['), ccl_id(assume), !, ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_p(']'), ccl_p(']'), ccl_p(';').   % C++23: [[assume(e)]]; is a statement of its own, told to LLVM
+%% C++23's [[assume(e)]]; is a statement of its own, told to LLVM; on another statement and on a declaration it is an error ([dcl.attr.assume]/1; 1.6.294), where the item was a syntax error
+ccl_statement_(Env, S) --> ccl_cpp, ccl_line(L), ccl_p('['), ccl_p('['), ccl_id(assume), !, ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_p(']'), ccl_p(']'), ( ccl_p(';') -> { S = assume(L, E) } ; { ccl_prog_text }, ccl_block_item(Env, _, S), !,
+    ccl_comma_here(S0), { ccl_here(F, _), length(S0, K), ccl_refuse_on(F, L, ['\'assume\' attribute only applies to empty statements'], auto(K)) } ).
 ccl_statement_(Env, S) --> ccl_gnu_stmt_ahead(NL), { integer(NL) }, !, ccl_gnu_stmt_lists(_), { ccl_say_note(NL, 'expected identifier or \'(\'', error, []) }, ccl_statement(Env, S).   % a declaration of no type: clang's error, and the statement read on
 ccl_statement_(Env, S) --> ccl_gnu_stmt_ahead(_), !, ccl_gnu_stmt_lists(As0), { ccl_stmt_attrs(As0, As) }, ( { As = [assume(L, E)], ccl_lang(c) }, ccl_p(';') -> { S = assume(L, E) } ; { As = [assume(L, E)] }, ccl_p(';') -> { S = assume(L, E) } ; ccl_line(SL), ccl_comma_here(B1), ccl_statement(Env, S1), { ccl_stmt_attr_words(As0, SL, S1), ( member(a(fallthrough, FL, FA), As0) -> ccl_std_stmt_attrs([a('', fallthrough, FL, FA)], B1, S1, S) ; S = S1 ) } ).
 ccl_statement_(Env, S) --> ccl_p('['), ccl_p('['), { b_setval('$ccl_musttail', mt(none)) }, ccl_skip_attr, { nb_current('$ccl_musttail', mt(X)), X \== none, b_setval('$ccl_musttail', mt(none)) }, !, ccl_line(SL), ccl_statement(Env, S), { ccl_musttail_stmt(X, SL, S) }.   % clang's musttail (1.6.196)
@@ -10564,7 +10577,7 @@ ccl_statement_(_, block([])) --> ccl_cpp, [tok(id, co_return, L)], { ccl_prog_te
 ccl_statement_(_, co_return(L, none)) --> ccl_cpp, ccl_line(L), ccl_kw(co_return), ccl_p(';'), !.                            % coroutines: read, refused later
 ccl_statement_(_, co_return(L, E)) --> ccl_cpp, ccl_line(L), ccl_kw(co_return), !, ccl_expr(E), ccl_p(';').
 ccl_statement_(Env, if_consteval(L, Neg, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ( ccl_p('!'), { Neg = yes } ; { Neg = no } ), ccl_kw(consteval), !,   % C++23: if consteval, if ! consteval
-    ccl_compound(Env, T), ( ccl_kw(else), !, ccl_compound(Env, E) ; { E = none } ).
+    { ccl_ifc_plain(L) }, ccl_compound(Env, T), ( ccl_kw(else), !, ccl_compound(Env, E) ; { E = none } ).
 %% C++17's `if constexpr' TAKES AN INIT-STATEMENT too ([stmt.if]: the init-statement is always evaluated,
 %% so it stays outside the branch that may be discarded). 0.42 gave `if constexpr' its own node and 0.43
 %% gave `if' its init-statement, and the two were never joined -- the clause below cuts on `constexpr' and
@@ -10572,8 +10585,8 @@ ccl_statement_(Env, if_consteval(L, Neg, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw
 %% __specialized_algorithm<...>; _SpecialAlg::__has_algorithm)', stopped the read of `<algorithm>' at line
 %% 6136 of 14177. A PARTIAL READ IS SILENT (0.44), so the summary simply held no `sort'.
 ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_kw(constexpr), ccl_p('('), ccl_for_init(Env, Init), !,
-    ccl_line(CL), ccl_expr(C), ccl_p(')'), { ccl_ifc_check(CL, C) }, ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_stmt_items(Init1, [if_constexpr(L, C, T, E)], Items) }.
-ccl_statement_(Env, if_constexpr(L, C, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_kw(constexpr), !, ccl_p('('), ccl_line(CL), ccl_expr(C), ccl_p(')'), { ccl_ifc_check(CL, C) }, ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ).   % C++17: decided at compile time
+    ccl_line(CL), ccl_expr(C), ccl_p(')'), { ccl_ifc_check(CL, C), ccl_ifc_plain(L) }, ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_stmt_items(Init1, [if_constexpr(L, C, T, E)], Items) }.
+ccl_statement_(Env, if_constexpr(L, C, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_kw(constexpr), !, ccl_p('('), ccl_line(CL), ccl_expr(C), ccl_p(')'), { ccl_ifc_check(CL, C), ccl_ifc_plain(L) }, ccl_substmt(Env, T), ( ccl_kw(else), !, ccl_substmt(Env, E) ; { E = none } ).   % C++17: decided at compile time
 ccl_statement_(Env, block(Items)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ccl_p('('), ccl_for_init(Env, Init), !,                       % C++17: if (init; cond), a block of the two
     ccl_init_cond(Env, L, Dc, C), ccl_p(')'), ccl_substmt_apart(Env, T), ( ccl_kw(else), !, ccl_substmt_apart(Env, E) ; { E = none } ), { ccl_init_stmt(L, Init, Init1), ccl_init_redef(Init1, T), ccl_init_redef(Init1, E), ccl_dcond_redef(Dc, C, T), ccl_dcond_redef(Dc, C, E), append(Dc, [if(L, C, T, E)], Is), ccl_init_stmt_items(Init1, Is, Items) }.
 %% C++26's `if (auto [a, b] = e)' ([stmt.pre]/2: a structured binding as the condition, the OBJECT converted to bool):
@@ -11775,7 +11788,7 @@ ccl_primary_(kw, nullptr, nullptr) --> ccl_cpp, !, ccl_kw(nullptr).
 ccl_primary_(kw, KW, ccast(K, T, E)) --> ccl_cpp, { ccl_cast_kw(KW, K) }, !, ccl_kw(KW), ccl_p('<'), { Env = genv }, ccl_cast_type(Env, T), ccl_tclose, ccl_p('('), ccl_expr(E), ccl_p(')').
 ccl_primary_(kw, K, ccast(functional, base([], [K]), E)) --> ccl_cpp, { ccl_basic_type(K) }, !, ccl_kw(K),
     ( ccl_p('('), ccl_p(')'), !, { E = none } ; ccl_line(Lf), ccl_p('('), !, ccl_args(Ea), ccl_p(')'), { Ea = [_, _|_], K \== void, ccl_prog_text -> ccl_here(Ff, _), ccl_refuse_on(Ff, Lf, ['excess elements in scalar initializer']), E = int(0) ; Ea = [E1|Er], foldl(ccl_args_comma, Er, E1, E) } ; ccl_initializer(init(Is)), { Is = [] -> E = none ; Is = [item(_, X)], E = '$narrow_checked'(base([], [K]), X) } ).   % int(x), void(), int{}; `int{x}' a list-initialization, its narrowing asked (1.6.79)
-ccl_primary_(kw, auto, decay_copy(E)) --> ccl_cpp, !, ccl_line(L), ccl_kw(auto), ( ccl_p('('), !, ccl_expr(E), ccl_p(')') ; ccl_p('{'), ccl_expr(E), ccl_p('}') ), ccl_comma_here(S0),   % C++23: auto(x), auto{x}: a decayed copy
+ccl_primary_(kw, auto, decay_copy(E)) --> ccl_cpp, !, ccl_line(L), ccl_kw(auto), ( ccl_p('('), !, ccl_args(Es), ccl_p(')') ; ccl_p('{'), ccl_args(Es), ccl_p('}') ), ccl_auto_cast(Es, L, E), ccl_comma_here(S0),   % C++23: auto(x), auto{x}: a decayed copy
     { ccl_prog_text, \+ ccl_std_at_least(23) -> length(S0, K), ccl_here(F, _), ccl_refuse_on(F, L, ['\'auto\' not allowed here'], auto(K)) ; true }.   % ... refused before it (1.6.214)
 ccl_primary_(kw, decltype, E) --> ccl_cpp, !, { Env = genv }, ccl_qname(Env, expr, Q), { ( Q = decltype(X) -> E = decltype_expr(X) ; E = Q ) }.   % decltype(e)::value, a scoped name
 ccl_primary_(kw, typename, construct(T, As)) --> ccl_cpp, !, { Env = genv }, ccl_conv_type(Env, T),                    % typename X<T>::tag(): a temporary of a dependent type (`()' is the arguments, not a function type)

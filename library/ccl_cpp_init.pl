@@ -185,7 +185,12 @@ cpp_made_by(Cx, I0, C) :- catch(cpp_unevaluated(cpp_expr(Cx, I0, E)), error(not_
 cpp_own_brace_vars(Ctx, Vs0, Vs) :- cpp_own_brace_vars_(Vs0, Ctx, no, F, Vs), F == yes.
 cpp_own_brace_vars_([], _, F, F, []).
 cpp_own_brace_vars_([var(N, T0, init([item(D, E)]))|Vs], Ctx, _, F, [var(N, T0, E)|Ws]) :- ( D == [] ; D == none ), nonvar(E), E \= init(_), E \= int(_), E \= str(_), cpp_own_brace(Ctx, T0, E), !, cpp_own_brace_vars_(Vs, Ctx, yes, F, Ws).
+cpp_own_brace_vars_([var(N, T0, I)|Vs], Ctx, _, F, [var(N, T0, E)|Ws]) :- cpp_conv_one(T0, I, E), !, cpp_own_brace_vars_(Vs, Ctx, yes, F, Ws).
 cpp_own_brace_vars_([V|Vs], Ctx, F0, F, [V|Ws]) :- cpp_own_brace_vars_(Vs, Ctx, F0, F, Ws).
+%% ... AND ONE VALUE WHOSE CLASS CONVERTS TO THE CLASS IS THE ARGUMENT OF ITS IMPLICIT COPY OR MOVE ([over.match.copy]/1, [dcl.init.general]/16.6.1; 1.6.294), `S x(C{});' over any class with no constructor of its
+%% own, `S u{C()};' over one that is no aggregate for a constructor that it declares: it was the item of the first member, `assigning to 'int' from incompatible type 'C''
+cpp_conv_one(T0, I, cast(T, A)) :- nb_getval('$cpp_in_lib', no), ( I = ctor([A]) -> B = no ; I = init([item(D, A)]), ( D == [] ; D == none ), B = yes ), nonvar(A), A \= init(_), A \= int(_), A \= str(_), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_aggregate_class(C),
+    ( B == no -> true ; catch(ccl_resolve_type(T, R), _, fail), cpp_agg_barred(C, R) ), cpp_conv_to_class(A, C), !.
 cpp_own_brace(Ctx, T0, E) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail),
     (   cpp_class_of_type(T, C) -> cpp_aggregate_class(C), cpp_quiet_type(Ctx, E, _, T1), ccl_unref(T1, T2), cpp_class_of_type(T2, D), ( D == C -> true ; cpp_derives(D, C) )
     ;   cpp_plain_aggregate(T), ccl_record_tag(T, A), cpp_quiet_type(Ctx, E, _, T1), ccl_unref(T1, T2), ccl_record_tag(T2, B), A == B ), !.
@@ -2321,7 +2326,7 @@ cpp_paren_agg_early(L, T0, As) :- As = [_|_], \+ As = [init(_)], \+ ccl_std_at_l
 %% ([dcl.init.aggr]/1, [dcl.init.list]/3; 1.6.214): `struct B { int a; private: int b; }; B b{1, 2};' was the list of an aggregate and wrote b, where clang++ says that no
 %% constructor takes it; `B b{}' and a list of one value of the class itself are constructors'
 cpp_braces_barred(L, T0, init(Is)) :- Is = [_|_], nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(ccl_resolve_type(T, R), _, fail), cpp_sl_class(R, C), \+ cpp_lib_class(C), ( cpp_class_of_type(R, C) -> cpp_aggregate_class(C) ; true ), cpp_agg_barred(C, R),
-    findall(A, member(item([], A), Is), As), length(As, N), length(Is, N), \+ ( As = [A1], ( A1 = init(_) ; cpp_derived_value(As, C) ; \+ cpp_aggregate_args(As, T) ) ), !, cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), ( L == prog -> cpp_refuse_prog(W) ; cpp_refuse(L, W) ).
+    findall(A, member(item([], A), Is), As), length(As, N), length(Is, N), \+ ( As = [A1], ( A1 = init(_) ; cpp_derived_value(As, C) ; cpp_conv_to_class(A1, C) ; \+ cpp_aggregate_args(As, T) ) ), !, cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), ( L == prog -> cpp_refuse_prog(W) ; cpp_refuse(L, W) ).
 %% ... at the line of its parentheses, a mem-initializer's on a later line than its constructor's (1.6.196; the reader's note, ccl_einit_note/4)
 cpp_paren_init_line(N, L, PL) :- integer(L), nb_current('$ccl_minits', Es), findall(X, ( member(m(N, X), Es), X >= L ), Xs), Xs \== [], !, min_list(Xs, PL).
 cpp_paren_init_line(_, L, L).

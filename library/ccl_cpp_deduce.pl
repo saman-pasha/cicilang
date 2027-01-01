@@ -1003,7 +1003,13 @@ cpp_targ_fixed_differs(P, A, TPs) :- A \== unknown, cpp_tparam_names(TPs, Ns), \
 cpp_deduce_args_checked(Ps, As, TPs, B0, B) :-
     findall(N, member(N-_, B0), Ex),
     cpp_deduce_args(Ps, As, TPs, ['$explicit'-Ex|B0], B1),
-    selectchk('$explicit'-_, B1, B).
+    selectchk('$explicit'-_, B1, B), \+ cpp_ded_vtype(Ps, TPs, Ex, B, _, _).
+%% A VALUE PARAMETER THAT A TEMPLATE-ID'S PARAMETER OF ANOTHER TYPE GIVES IS DEDUCED BY NO CALL ([temp.deduct.type]/17; 1.6.294): `template <class T, int N> void print(const std::array<T, N> &a)' over a
+%% std::array, whose count is a std::size_t, was built, where clang++ has `no matching function' with the note of the two types; an array's own bound fits every integer type (/18)
+cpp_ded_vtype(Ps, TPs, Ex, B, T2, T1) :- nb_getval('$cpp_in_lib', no), member(tparam(K, N, _), TPs), cpp_value_param_type(K, T10), \+ memberchk(N, Ex), \+ ck_sub_term(auto, T10), ck_sub_term(X, Ps), nonvar(X), cpp_template_id(X, C, As), is_list(As), nth1(I, As, A), A == id(N),
+    catch('$cpp_tmpl'(C, CTPs, Item), _, fail), \+ ck_sub_term(pack, CTPs), \+ Item = typedef(_, _), nth1(I, CTPs, tparam(K2, _, _)), cpp_value_param_type(K2, T20), \+ ck_sub_term(auto, T20),
+    findall(P-V, ( nth1(J, CTPs, tparam(type, P, _)), nth1(J, As, V) ), CB), catch(( cpp_subst(T20, CB, T21), cpp_subst(T21, B, T22), cpp_subst(T10, B, T12), ccl_resolve_type(T22, base(_, S2)), ccl_resolve_type(T12, base(_, S1)) ), _, fail), T2 = base([], S2), T1 = base([], S1),
+    ( ccl_is_integer(T1) -> true ; S1 = [enum(_, _)] ), ( ccl_is_integer(T2) -> true ; S2 = [enum(_, _)] ), \+ cpp_same_type(T2, T1), !.
 cpp_deduced_agree(P, Bound, AT, B0) :-
     (   memberchk('$explicit'-Ex, B0), \+ memberchk(P, Ex), cpp_deduced_differ(Bound, AT) -> cpp_trace(deduce_conflict(P, Bound, AT)), fail
     ;   true ).
