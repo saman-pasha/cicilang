@@ -161,7 +161,7 @@ cpp_constructible(T, Args) :- Args = [_|_], ccl_std_at_least(20), cpp_agg_constr
 cpp_constructible(T, []) :- catch(ccl_resolve_type(T, arr(N, E)), _, fail), !, N \== none, cpp_constructible(E, []).
 cpp_constructible(T, []) :- !, \+ T = ref(_, _), \+ T = rref(_, _), ccl_unref(T, T1),   % no reference is made of nothing (1.6.196)
     \+ cpp_part_default_gone(T1, none, member(_)), \+ ( cpp_part_class(T1, C1), cpp_dtor_fault(C1, _) ),
-    ( cpp_class_of_type(T1, C) -> ( \+ cpp_has_ctors(C) -> true ; cpp_ctor_arity_fits(C, 0), cpp_default_ctor_exists(C) -> true ; cpp_implicit_ctor_needed(C) -> true ; cpp_trivial_default(C) )   % `allocator() = default' is dropped as the implicit one: still default-constructible -- AND SO IS A CLASS WHOSE IMPLICIT DEFAULT CONSTRUCTOR IS MADE (cpp_implicit_ctor_needed): libc++ 18's `allocator<T> : private __non_trivial_if<...>' has `allocator() = default' over a base with a constructor, so the implicit one constructs that base and is no trivial default; answered 0, `is_default_constructible<allocator<...>>' rejected `__compressed_pair''s only default constructor (a template guarded by it), and the tree's `__pair1_' was left to an implicit constructor that did not exist
+    ( cpp_class_of_type(T1, C) -> \+ cpp_closure_bare(C), ( \+ cpp_has_ctors(C) -> true ; cpp_ctor_arity_fits(C, 0), cpp_default_ctor_exists(C) -> true ; cpp_implicit_ctor_needed(C) -> true ; cpp_trivial_default(C) )   % `allocator() = default' is dropped as the implicit one: still default-constructible -- AND SO IS A CLASS WHOSE IMPLICIT DEFAULT CONSTRUCTOR IS MADE (cpp_implicit_ctor_needed): libc++ 18's `allocator<T> : private __non_trivial_if<...>' has `allocator() = default' over a base with a constructor, so the implicit one constructs that base and is no trivial default; answered 0, `is_default_constructible<allocator<...>>' rejected `__compressed_pair''s only default constructor (a template guarded by it), and the tree's `__pair1_' was left to an implicit constructor that did not exist
     ; \+ ccl_resolve_type(T1, base(_, [void])) ).
 %% ... AND FROM VALUES ([dcl.init], [over.match.ctor]; 0.200): a reference binds as [dcl.init.ref] has it (cpp_ref_constructible/3); a
 %% class from its own value, or a derived one's, takes its copy or its move where the one chosen is there and not deleted
@@ -343,6 +343,7 @@ cpp_assign_takes(C, F) :- cpp_value_cat(F, _, X), \+ ( cpp_class_of_type(X, D), 
 %% one where a data member is const or a reference or a part has no copy assignment; the implicit move assignment declared where the
 %% class declares no copy constructor, copy assignment, move constructor and destructor
 cpp_assign_there(C, F) :- cpp_value_cat(F, Cat, X), ( Cat == lvalue -> K = copy ; cpp_const_referent(X) -> K = copy ; K = move ), cpp_assign_special(C, K).
+cpp_assign_special(C, _) :- cpp_closure_bare(C), !, fail.
 cpp_assign_special(C, move) :- !, cpp_move_assign_kind(C, MK), ( MK == ok -> true ; MK == none -> cpp_assign_special(C, copy) ).
 cpp_assign_special(C, copy) :-
     (   cpp_sdecl(C, copy_assign, B) -> B \== delete, ( B == default -> cpp_parts_assignable(C, copy) ; true )
@@ -447,6 +448,7 @@ cpp_special(Op, T0, R) :- cpp_type(T0, T1), ccl_resolve_type(T1, T),
     ;   cpp_class_of_type(T1, C), cpp_class_l(C, _) -> cpp_special_class(Op, C, R)
     ;   ( T = base(_, [struct(_, Ms0)]) ; T = base(_, [union(_, Ms0)]) ), Ms0 \== none, ccl_members_of(T, Ms) -> findall(M, member(member(M, _, _), Ms), Ts), cpp_special_all(Ts, Op, triv, R1), ( R1 == user, T = base(_, [union(_, _)]), \+ nb_current('$cpp_union_raw', yes) -> R = gone ; R = R1 )   % a union's is deleted by a member's that is not trivial (1.6.283; [class.dtor]/7, [class.copy.ctor]/10): `std::is_trivially_destructible_v<U>' over a member with a destructor was 1
     ;   R = triv ).
+cpp_special_class(Op, C, gone) :- memberchk(Op, [default, copy_assign, move_assign]), cpp_closure_bare(C), !.
 cpp_special_class(Op, C, R) :- memberchk(Op-K, [copy-copy_ctor, move-move_ctor, copy_assign-copy_assign, move_assign-move_assign, dtor-dtor, default-default]),
     (   K \== default, cpp_sdecl(C, K, B) -> ( B == delete -> R = gone ; B == default -> cpp_special_parts(Op, C, R) ; R = user )
     ;   Op == default -> ( cpp_class(C, cls(_, _, Ms, _, [], _)), ( '$cpp_default_ctor'(C) -> true ; cpp_declares_no_ctor(Ms), \+ '$cpp_mt'(C, ctor, _, _) ) -> cpp_special_parts(Op, C, R) ; R = user )   % the implicit one and the defaulted by the parts, a default member initializer none (1.6.214)

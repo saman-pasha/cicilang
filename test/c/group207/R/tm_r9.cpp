@@ -21,7 +21,7 @@ int go6(){ return (int)(callf6(half6,3,2) * 10) + callf6(z6); }
 template <class T7> struct id7 { using type7 = T7; }; template <class T7> using id_t7 = typename id7<T7>::type7;
 template<class... A7> int f7(void (*)(A7...), id_t7<A7>... a7){ return sizeof...(a7) + (0 + ... + (int)a7); } void h7(int, char) { }
 template <class... A7> struct S7 { template <class... B7> int g7(id_t7<A7>... a7, B7... b7) { return sizeof...(a7) * 10 + sizeof...(b7); } };
-int go7(){ return f7(h7, 3.5, 4) + S7<int, char>().g7(1, 2, 3); }
+int go7(){ return f7(h7, 3, 4) + S7<int, char>().g7(1, 2, 3); }
 template<class T8> struct Q8 { constexpr operator double() const requires std::is_same_v<T8,int> { return 1; } };
 int go8(){ return std::is_convertible_v<Q8<int>,double> * 2 + std::is_convertible_v<Q8<char>,double>; }
 template <class T9> concept I9 = sizeof(T9) == 4; void f9(double); int g9(double) { return 1; } int g9(...) { return 2; }

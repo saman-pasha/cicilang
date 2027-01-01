@@ -603,6 +603,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.284 | the operators and the classes that the fault search found: an auto over an operator, a free operator before a member that converts, enumerations' rewritten comparisons, deduced conversion functions, an aggregate's deduction with bases, unused default constructors, scoped enumerations of a class, deleted virtual functions, the forms of operators, literal operators and allocation functions, overrides, delegation cycles, -Wclass-conversion and -Wrewrite-not-bool (the Not done list) | PROBES 74 programs of the fault search and 180 variants of them, built and run by clang 23 and by cicilang++ or held to clang's words, are equal; the near lists of its first two parts, 1324 and 708 lines of test/lists.sh over frozen copies, were equal but one line each, both mended after them; the lists over the whole step run now. THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.285 | The templates that the fault net of nine agents had right: the endless ones end in clang's fatal error, and 40 rules more (the Not done list) | PROBES 120 forms of templates, classes and concepts, each against clang 23, and the seven forms that had no end; the near lists over the step's first two thirds said 0 of 1342 not ok, before the depth limit, the contexts of a variable template and the static member templates of a member class were written THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.286 | C's constants of const arrays and records, clang's builtins as constants, tags of a block, _Generic and typeof with an object's qualifiers, GNU's old designators, attributes on a statement, and the preprocessor's rescan, comma and questions (the Not done list) | PROBES ran: 60 C programs of the fault net and forms beside them built and run by clang 23 and by the compiler, each the same; 15 new lines of test/c/group207/R, 0 not ok; hard macro recursion held to clang's tokens in three modes; the near lists were still running at the commit. THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.287 | Coroutines' awaiters and promises, lambdas' specifiers, captures and closures, requires-clauses, a class's private bases in the type information, source locations and C++26's constexpr bindings, as the fault net had them (the Not done list) | PROBES The step's 60 programs of the net's area of control flow are built and run by clang++ 23 and by cicilang++ with equal output, 70 programs of words are equal to clang++ 23's, and the 15 new lines of test/lists.sh are GREEN; the near lists run over the pushed state THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -46305,3 +46306,15 @@ What was seen of it: ran: 60 C programs of the fault net and forms beside them b
 compiler, each the same; 15 new lines of test/c/group207/R, 0 not ok; hard macro recursion held to clang's tokens in
 three modes; the near lists were still running at the commit. No gate and no chain ran over it, so nothing here is
 claimed GREEN; they run once, over the finished list.
+
+## 1.6.287 — Coroutines' awaiters and promises, lambdas' specifiers, captures and closures, requires-clauses, a class's private bases in the type information, source locations and C++26's constexpr bindings, as the fault net had them
+
+**1.6.287: Coroutines' awaiters and promises, lambdas' specifiers, captures and closures, requires-clauses, a class's
+private bases in the type information, source locations and C++26's constexpr bindings, as the fault net had them.** A
+step of the Not done list (the owner's words: "Pull cocolog, rebuild and do not done items one by one to prevent work
+loss"). Each rule stands in RULES.md under this number, with its fixture in `test/c/group207/R` and its reason.
+
+What was seen of it: The step's 60 programs of the net's area of control flow are built and run by clang++ 23 and by
+cicilang++ with equal output, 70 programs of words are equal to clang++ 23's, and the 15 new lines of test/lists.sh
+are GREEN; the near lists run over the pushed state No gate and no chain ran over it, so nothing here is claimed
+GREEN; they run once, over the finished list.

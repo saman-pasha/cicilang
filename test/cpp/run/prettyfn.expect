@@ -43,11 +43,11 @@ tv | tv | void tv(const std::vector<T> &) [T = int]
 tv | tv | void tv(const std::vector<T> &) [T = std::vector<int>]
 tp | tp | T *tp(T *) [T = int]
 tp | tp | T *tp(T *) [T = const char]
-operator() | operator() | auto tl(int)::(anonymous class)::operator()() const
-operator() | operator() | auto tl(double)::(anonymous class)::operator()() const
-operator() | operator() | auto f(int)::(anonymous class)::operator()() const
-operator() | operator() | auto M::m(int)::(anonymous class)::operator()(double) const
-operator() | operator() | auto M::m(int)::(anonymous class)::operator()(double)::(anonymous class)::operator()() const
+operator() | operator() | auto tl(int)::(lambda)::operator()() const
+operator() | operator() | auto tl(double)::(lambda)::operator()() const
+operator() | operator() | auto f(int)::(lambda)::operator()() const
+operator() | operator() | auto M::m(int)::(lambda)::operator()(double) const
+operator() | operator() | auto M::m(int)::(lambda)::operator()(double)::(lambda)::operator()() const
 lf | lf | void L::loc()::Loc::lf()
 tdef | tdef | void tdef(u32, lg, size_t, std::size_t)
 au | au | auto au()
@@ -70,8 +70,8 @@ Cn | Cn | Cn<double>::Cn(T) [T = double]
 g1 | g1 | int g1(int, int, ...)
 f | f | void X<'c', true, 5, 2, -1>::f() [C = 'c', B = true, N = 5, Sh = 2, I = -1]
 arr | arr | void arr(int *, int *, char **, int (*)(int), int (&)[3])
-operator() | operator() | auto main()::(anonymous class)::operator()() const
-operator() | operator() | auto main()::(anonymous class)::operator()(int)
-operator() | operator() | auto main()::(anonymous class)::operator()(auto, int) const [x:auto = int]
-operator() | operator() | auto main()::(anonymous class)::operator()(auto, int) const [x:auto = double]
+operator() | operator() | auto main()::(lambda)::operator()() const
+operator() | operator() | auto main()::(lambda)::operator()(int)
+operator() | operator() | auto main()::(lambda)::operator()(auto, int) const [x:auto = int]
+operator() | operator() | auto main()::(lambda)::operator()(auto, int) const [x:auto = double]
 exit 0

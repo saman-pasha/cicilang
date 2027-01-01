@@ -2330,7 +2330,8 @@ cpp_aggregate_arg_type(E, T) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_e
 cpp_direct_bool(MT, E, E1) :- ( ( E == nullptr -> true ; E = '$narrow_checked'(_, X), X == nullptr ), nb_getval('$cpp_in_lib', no), catch(( cpp_type(MT, T), ccl_resolve_type(T, RT) ), _, fail), ir_bool_type(RT) -> E1 = '$direct_null' ; E1 = E ).
 cpp_scalar_member_type(MT) :- ( cpp_scalar_type(MT) -> true ; catch(( cpp_type(MT, T), ccl_resolve_type(T, RT) ), _, fail), cpp_scalar_type(RT) ).
 %% a class with no constructor of its own but defaults to set, or a base to construct: C.C.0
-cpp_implicit_ctor(L, C, B, Defaults, Fs) :- cpp_implicit_ctor_(L, C, B, Defaults, F), cpp_nv_twin(C, F, cpp_implicit_ctor_(L, C, B, Defaults, F2), F2, Fs, Fs1), cpp_vbv_twin(C, F, cpp_implicit_ctor_(L, C, B, Defaults, F3), F3, Fs1, []).
+cpp_implicit_ctor(L, C, B, Defaults, Fs) :- cpp_with_fsig(fsig(ctor, C, C, none, [], false, [], none), cpp_implicit_ctor_5(L, C, B, Defaults, Fs)).   % (its own name, which a source location in a default member initializer gives, 1.6.287)
+cpp_implicit_ctor_5(L, C, B, Defaults, Fs) :- cpp_implicit_ctor_(L, C, B, Defaults, F), cpp_nv_twin(C, F, cpp_implicit_ctor_(L, C, B, Defaults, F2), F2, Fs, Fs1), cpp_vbv_twin(C, F, cpp_implicit_ctor_(L, C, B, Defaults, F3), F3, Fs1, []).
 cpp_implicit_ctor_(L, C, B, Defaults, function(L, none, base([], [void]), Name, Params, false, Body1)) :-
     cpp_mangle(C, C, [], Name), cpp_this_type(C, [], [fresh], ThisT), cpp_vtt_params(C, [param(ThisT, this)], Params),
     ( cpp_nv_body(C) -> true ; ccl_declare(Name, fn(base([], [void]), Params, false)) ),   % the base variant is declared under its own name (cpp_nv_twin)

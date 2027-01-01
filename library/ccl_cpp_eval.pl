@@ -110,7 +110,7 @@ cpp_const_fold(member(id(Name), F), V) :- nb_getval('$cpp_in_lib', no), atom(Nam
 %% with the names replaced by their values, under a step budget (`'$cpp_eval_steps'`: 200000 statements) so a loop
 %% that does not end is a failure and not a hang. What it does not take -- an aggregate, a pointer, a call to a
 %% function it cannot fold, a form below -- FAILS, and the caller's answer is what it was: the call stays a call.
-cpp_eval_fn(F, Params, Ss) :- ( '$cpp_out'(F, function(_, _, _, F, Params, _, block(Ss))) ; '$cpp_ownfn'(F, function(_, _, _, F, Params, _, block(Ss))) ), !.   % FOUND BY ITS NAME (0.165): the two tables are keyed by it
+cpp_eval_fn(F, Params, Ss) :- ( '$cpp_out'(F, function(_, _, _, F, Params, _, block(Ss))) ; '$cpp_ownfn'(F, function(_, _, _, F, Params, _, block(Ss))) ; '$cpp_kept'(F, function(_, _, _, F, Params, _, block(Ss))) ), !.   % FOUND BY ITS NAME (0.165): the two tables are keyed by it
 cpp_eval_fn(F, Params, Ss) :- atom(F), catch('$cpp_shipped_name'(F, C, K, PK), _, fail), '$cpp_shipped_def'(C, K, PK, M), !, cpp_eval_shipped_fn(F, C, M, Params, Ss).
 cpp_eval_fn(F, Params, Ss) :- '$cpp_early'(F, function(_, _, _, F, Params, _, block(Ss))), !.
 %% A CONSTEXPR FUNCTION OF ARITHMETIC ALONE IS EVALUATED WHILE THE CLASSES ARE REGISTERED (1.6.214; [expr.const]/5): every class is registered before a function is walked, and what the class
@@ -170,7 +170,7 @@ cpp_eval_only(G) :- ( nb_current('$cpp_evonly_mode', W) -> true ; W = no ), nb_s
 %% (`'$retref'' in the environment), its call is that place (cpp_eval_addr) and, as a value, what the place holds. It
 %% answered the referent's value, a copy: `std::get<0>(t).parse()' over a constexpr tuple changed a temporary and the
 %% tuple kept its 0, a silent wrong answer once the base cast of 0.168 let `std::get' through
-cpp_eval_ref_fn(F) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_ownfn'(F, function(_, _, Ret, F, _, _, _)) ), !, cpp_eval_ref_type(Ret).
+cpp_eval_ref_fn(F) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_ownfn'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_kept'(F, function(_, _, Ret, F, _, _, _)) ), !, cpp_eval_ref_type(Ret).
 %% WHAT MAKES AN EVALUATION NO CONSTANT EXPRESSION IS NOTED WHERE IT STOPS (1.6.196; [expr.const]/5): the kind, the line of the statement that
 %% runs and the calls that it runs in ('$cpp_eval_why', the first of an evaluation), for clang++'s words and its notes -- a division by zero,
 %% an overflow of a signed type, a shift by a count that its type has not, an element that an array has not, a value that nothing wrote, a null
@@ -974,7 +974,7 @@ cpp_eval_conv_val(_, _, _, V, V).
 cpp_eval_fint(T, K, X, V) :- ( cpp_eval_flt_past(T, X) -> cpp_eval_fault(flt_range(K, X, T)) ; ccl_w_cast(T, X, V) ).
 cpp_eval_flt_past(T, X) :- nb_current('$cpp_in_lib', no), number(X), cpp_eval_shape_of(T, Bits, Sg), \+ ( catch(ccl_resolve_type(T, RT), _, fail), ir_bool_type(RT) ), ( Sg == true -> H is 2.0 ** (Bits - 1), Lo is -H - 1.0 ; H is 2.0 ** Bits, Lo = -1.0 ), ( X >= H -> true ; Sg == true, Bits >= 53 -> X < -H ; X =< Lo ), !.
 cpp_eval_conv_ret(Env, E, V0, V) :- ( memberchk('$ret'-RT, Env) -> cpp_eval_conv_ptr(RT, E, Env, V0, V) ; V = V0 ).
-cpp_eval_ret_type(F, Ret) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_ownfn'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_early'(F, function(_, _, Ret, F, _, _, _)) ), !.
+cpp_eval_ret_type(F, Ret) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_kept'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_ownfn'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_early'(F, function(_, _, Ret, F, _, _, _)) ), !.
 %% the hops with the first bases' steps that end them dropped
 cpp_eval_trim_base(Hops0, Hops) :- append(Hops, Tail, Hops0), \+ ( member(H, Tail), H \== '$base' ), !.
 %% the class a pointer type or a reference type names, or a class type's own

@@ -397,7 +397,7 @@ cpp_pf(pretty, fsig(free, _, Src, Ret, Ps, V, _, TA), T) :- !,
     atom_concat(Q, PT, D), cpp_pf_with_ret(RT, D, T0), atom_concat(T0, Br, T).
 cpp_pf(pretty, fsig(member, C, _, _, _, V, Qs, TA), T) :- '$cpp_pf_closure'(C, Encl, WPs), !,   % a lambda: `auto', its context, its parameters as written
     cpp_pf_ctx(Encl, X), cpp_pf_params(WPs, V, [], PT), cpp_pf_mquals(Qs, MQ), cpp_pf_brackets(C, WPs, TA, Br),
-    atomic_list_concat(['auto ', X, '::(anonymous class)::operator()', PT, MQ, Br], T).
+    atomic_list_concat(['auto ', X, '::(lambda)::operator()', PT, MQ, Br], T).   % (clang 23's `(lambda)', 1.6.287; `(anonymous class)' before)
 cpp_pf(pretty, fsig(member, C, Src, Ret0, Ps0, V, Qs, TA), T) :- !,
     cpp_pf_pattern(C, Src, Qs, Ret0, Ps0, Ret1, Ps), ( memberchk(trailing(TT), Qs) -> Ret = TT ; Ret = Ret1 ),
     cpp_pf_class(C, CS), cpp_pf_short(Src, MN), cpp_pf_params(Ps, V, [], PT), cpp_pf_mquals(Qs, MQ), cpp_pf_brackets(C, Ps, TA, Br),
@@ -414,7 +414,7 @@ cpp_pf(pretty, fsig(dtor, C, _, _, _, _, _, _), T) :-
 cpp_pf_ctx(none, '') :- !.
 cpp_pf_ctx(fsig(free, _, Src, _, Ps, V, _, TA), S) :- !, cpp_pf_free_name(Src, Q), cpp_pf_binds(TA, B), cpp_pf_params(Ps, V, B, PT), atom_concat(Q, PT, S).
 cpp_pf_ctx(fsig(member, C, _, _, _, V, _, TA), S) :- '$cpp_pf_closure'(C, Encl, WPs), !, cpp_pf_ctx(Encl, X), cpp_pf_binds(TA, B), cpp_pf_params(WPs, V, B, PT),
-    atomic_list_concat([X, '::(anonymous class)::operator()', PT], S).
+    atomic_list_concat([X, '::(lambda)::operator()', PT], S).
 cpp_pf_ctx(fsig(member, C, Src, _, Ps, V, _, TA), S) :- !, cpp_pf_class(C, CS), cpp_pf_short(Src, MN), cpp_pf_binds(TA, B), cpp_pf_params(Ps, V, B, PT), atomic_list_concat([CS, '::', MN, PT], S).
 cpp_pf_ctx(fsig(ctor, C, _, _, Ps, V, _, _), S) :- !, cpp_pf_class(C, CS), cpp_pf_class_short(C, N), cpp_pf_params(Ps, V, [], PT), atomic_list_concat([CS, '::', N, PT], S).
 cpp_pf_ctx(fsig(dtor, C, _, _, _, _, _, _), S) :- cpp_pf_class(C, CS), cpp_pf_class_short(C, N), atomic_list_concat([CS, '::~', N, '()'], S).
@@ -644,7 +644,7 @@ cpp_pf_targ(M, id(X), S) :- !, cpp_pf_tname(M, X, S).
 cpp_pf_targ(_, A, S) :- term_to_atom(A, S).
 %% a class: its namespaces or its holder, its own name, an instance's arguments up to the defaulted ones (`U<int>' of
 %% `template <class T, unsigned N = 3>'); a lambda's and a local class's through the function that holds it
-cpp_pf_class(C, S) :- '$cpp_pf_closure'(C, Encl, _), !, cpp_pf_ctx(Encl, X), atom_concat(X, '::(anonymous class)', S).
+cpp_pf_class(C, S) :- '$cpp_pf_closure'(C, Encl, _), !, cpp_pf_ctx(Encl, X), atom_concat(X, '::(lambda)', S).
 cpp_pf_class(C, S) :- '$cpp_pf_local'(C, Src, Encl), !, cpp_pf_ctx(Encl, X), atomic_list_concat([X, '::', Src], S).
 cpp_pf_class(C, S) :- atom(C), '$cpp_inst'(C, inst(N, Args)), atom(N), is_list(Args), !, cpp_pf_targs_shown(N, Args, AS),
     ( '$cpp_nested_tmpl'(EC, Short, N) -> cpp_pf_class(EC, ES), atomic_list_concat([ES, '::', Short, '<', AS, '>'], S) ; cpp_pf_ns_name(N, tmpl, NN), atomic_list_concat([NN, '<', AS, '>'], S) ).
@@ -711,8 +711,17 @@ cpp_srcloc(addr(id(G))) :-
 %% the place: in a default argument the outermost call's, its callee's spelling found on its line; else the statement's
 %% line and Own, a token to find there (none: the line's first character that is no blank)
 cpp_srcloc_here(Own, File, Line, Col) :-
-    ( nb_current('$cpp_dflt_site', site(L0, SN)) -> cpp_srcloc_token(SN, Tok) ; ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), Tok = Own ),
-    cpp_srcloc_file(L0, File, L), cpp_srcloc_place(File, L, Tok, Line, Col).
+    ( nb_current('$cpp_dflt_site', site(L0, SN)) -> cpp_srcloc_token(SN, Tok) ; SN = none, ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), Tok = Own ),
+    cpp_srcloc_file(L0, File, L), ( SN \== none, cpp_srcloc_nth(File, L, Tok, Line, Col) -> true ; cpp_srcloc_place(File, L, Tok, Line, Col) ).
+%% ... AND OF SEVERAL CALLS ON ONE LINE EACH HAS ITS OWN COLUMN (1.6.287): `w(); w();' gave the first's for both. The fills of a default are numbered (cpp_at_dflt_site/2), the calls of the
+%% name on the statement's lines counted in the text, and a walk that comes again finds them in the same order
+cpp_srcloc_nth(File, L, tok(T, K), Line, Col) :- File \== '', integer(L), L > 0, atom(T), nb_current('$cpp_site_no', SN), atom_codes(T, TCs), cpp_srcloc_all(File, L, TCs, 0, Ps), Ps = [_, _|_],
+    ( '$cpp_site_at'(File, L, T, SN, I) -> true ; findall(x, '$cpp_site_at'(File, L, T, _, _), Xs), length(Xs, I), assertz('$cpp_site_at'(File, L, T, SN, I)) ),
+    length(Ps, N), J is I mod N, nth0(J, Ps, Line-P), cpp_src_line(File, Line, Text), atom_codes(Text, Cs), cpp_srcloc_at(K, Cs, P, TCs, P1), Col is P1 + 1.
+cpp_srcloc_all(File, L, TCs, N, Ps) :- N =< 20, cpp_src_line(File, L, Text), !, atom_codes(Text, Cs), cpp_srcloc_words(Cs, TCs, 0, L, Ps0), ( cpp_srcloc_on(Cs) -> L1 is L + 1, N1 is N + 1, cpp_srcloc_all(File, L1, TCs, N1, Ps1), append(Ps0, Ps1, Ps) ; Ps = Ps0 ).
+cpp_srcloc_all(_, _, _, _, []).
+cpp_srcloc_words(Cs, TCs, P0, L, [L-P|Ps]) :- cpp_srcloc_word(Cs, TCs, P0, P), !, P1 is P + 1, cpp_srcloc_words(Cs, TCs, P1, L, Ps).
+cpp_srcloc_words(_, _, _, _, []).
 %% ... in a header of the program's own the header and its own line (1.6.218): a line of its text carries its file (ccl_line_code/3), and
 %% `__builtin_LINE()', a source location's line() and glibc's `assert' there gave the carried number, 67108870, and the file the compiler was given
 cpp_srcloc_file(L0, File, L) :- ( ccl_line_plain(L0, File, L) -> true ; L = L0, ( nb_current('$ccl_src_file', File), atom(File) -> true ; File = '' ) ).

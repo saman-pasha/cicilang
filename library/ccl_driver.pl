@@ -2142,6 +2142,8 @@ dr_syn_walk([V, tok(p, ';', L)|_], P, St, H, _, L, ['expected '':''']) :- dr_syn
 dr_syn_walk([tok(p, '=', _), tok(p, '{', L)|_], _, [b|_], H, _, L, ['expected expression']) :- \+ ccl_lang(cpp), dr_syn_place_head(H), !.
 dr_syn_walk([tok(p, O, _), tok(p, '{', L)|_], _, St, _, _, L, ['expected expression']) :- memberchk(O, ['(', ',']), \+ ccl_lang(cpp), ( O == '(' -> St = [b|_], dr_syn_after_name ; St = [p(other), b|_] ), !.
 dr_syn_walk([tok(kw, return, _), tok(p, '{', L)|_], _, _, _, _, L, ['expected expression']) :- \+ ccl_lang(cpp), !.
+%% ... a requires-clause after an object's name, `int x requires true = 1;' (1.6.287)
+dr_syn_walk([tok(id, _, _), tok(kw, requires, L)|_], _, _, H, _, L, ['trailing requires clause can only be used when declaring a function']) :- ccl_lang(cpp), H \== [], !.
 %% ... C's member with an initializer, `struct S { int a = 1; };' (1.6.214; clang's ParseStructUnionBody)
 dr_syn_walk([tok(id, _, L), tok(p, '=', _)|_], _, [r(_)|_], [_|_], _, L, ['expected '';'' at end of declaration list']) :- \+ ccl_lang(cpp), !.
 dr_syn_walk([V, tok(p, O, _)|_], P, St, H, _, L, ['expected '';'' at end of declaration list']) :- \+ ccl_lang(cpp), V = tok(p, C, L), H = [_|_], ( C == ']' -> O == '=' ; C == ')', memberchk(O, ['=', '{']) ), dr_syn_stack(V, P, St, H, [r(_)|_], _), !.
@@ -3399,8 +3401,8 @@ dr_diag(F, not_lowered(both(A, B)), Where) :- !, dr_diag(F, not_lowered(A), Wher
 dr_diag(F, not_lowered(with_notes(W, Ns0)), Where) :- select(hint(H), Ns0, Ns), !, dr_hint(H, [HT]), nb_setval('$dr_err_hint', HT), ( Ns == [] -> W1 = W ; W1 = with_notes(W, Ns) ), dr_diag(F, not_lowered(W1), Where), nb_setval('$dr_err_hint', none).   % clang's hint after an error's words (1.6.214)
 dr_diag(F, not_lowered(with_notes(W, Ns)), Where) :- !, ( member(n(P9, ['passing argument to parameter '''|_]), Ns) -> true ; member(n(P9, ['passing argument to parameter here']), Ns) -> true ; P9 = none ), nb_setval('$dr_wr_place', P9), dr_diag(F, not_lowered(W), Where), nb_setval('$dr_wr_place', none), ( Where = where(_, line(L)) -> true ; L = 0 ), ( dr_ref_text(W, M), L \== 0, dr_ref_noted(M, L) -> true ; ( catch(dr_wr_notes(Ns, F, L, Ns1), _, fail) -> true ; Ns1 = Ns ), dr_eval_notes(Ns1, F) ).   % an error's own notes, n(Line, Words) each (1.6.196)
 dr_diag(F, not_lowered(nonliteral_type(A)), where(_, line(L))) :- !, dr_error(F, L, ['constexpr variable cannot have non-literal type ''', A, '''']).   % 1.6.196, cpp_literal_fault/3
-dr_diag(F, not_lowered(constexpr_ub(N, U, [at(SL)|Fs])), where(_, line(L))) :- !, dr_error(F, L, ['constexpr variable ''', N, ''' must be initialized by a constant expression']), dr_eval_notes(U, [at(SL)|Fs], F, L, Ns), forall(member(n(_, NL, Nt), Ns), dr_note_line(F, NL, Nt)).   % (1.6.196, cpp_ub_watched/4)
-dr_diag(F, not_lowered(constexpr_not_constant(N)), where(_, line(L))) :- !, dr_error(F, L, ['constexpr variable ''', N, ''' must be initialized by a constant expression']).   % C++: a constexpr variable whose fold met a call of a function that is not constexpr (1.6.22, cpp_constexpr_folds/4)
+dr_diag(F, not_lowered(constexpr_ub(N0, U, [at(SL)|Fs])), where(_, line(L))) :- !, dr_bound_name(N0, N), dr_error(F, L, ['constexpr variable ''', N, ''' must be initialized by a constant expression']), dr_eval_notes(U, [at(SL)|Fs], F, L, Ns), forall(member(n(_, NL, Nt), Ns), dr_note_line(F, NL, Nt)).   % (1.6.196, cpp_ub_watched/4)
+dr_diag(F, not_lowered(constexpr_not_constant(N0)), where(_, line(L))) :- !, dr_bound_name(N0, N), dr_error(F, L, ['constexpr variable ''', N, ''' must be initialized by a constant expression']).   % C++: a constexpr variable whose fold met a call of a function that is not constexpr (1.6.22, cpp_constexpr_folds/4)
 dr_diag(F, not_lowered(not_assignable), where(_, line(L))) :- !, dr_error(F, L, ['expression is not assignable']).   % C: an assignment to a comma, a conditional, an assignment or a step, and a step of one (1.6.13, ir_c_assignable/1)
 dr_diag(F, not_lowered(address_of_rvalue(A)), where(_, line(L))) :- !, dr_error(F, L, ['cannot take the address of an rvalue of type ''', A, '''']).   % ... and its address, which the check refuses (1.6.13, ck_expr/3)
 dr_diag(F, not_lowered(step_record(Op, A)), where(_, line(L))) :- !, ( Op == add -> W = increment ; W = decrement ), dr_error(F, L, ['cannot ', W, ' value of type ''', A, '''']).   % `++' or `--' over a record (1.6.1)
@@ -3504,6 +3506,8 @@ dr_diag(F, no_embedded_llvm, _) :- !, dr_error(F, 0, ['the embedded LLVM is not 
 dr_diag(F, cocolog_error(Msg), _) :- !, dr_error(F, 0, ['LLVM: ', Msg]).            % the embedded LLVM's refusal
 dr_diag(F, link_failed(Msg), _) :- !, dr_link_lines(Msg, Ls), ( Ls = [L1|Rest] -> true ; L1 = Msg, Rest = [] ), dr_error(F, 0, ['link: ', L1]), dr_link_notes(F, Rest).
 dr_diag(F, E, W) :- dr_error(F, 0, [E, ' ', W]).
+%% the hidden object of a constexpr structured binding by clang++'s name of it, `[x, y]' (1.6.287)
+dr_bound_name(N, S) :- ( nb_current('$ccl_bind_txt', Bs), memberchk(N-S0, Bs) -> S = S0 ; S = N ).
 %% the #include lines down to an own header that the preprocessor's run stopped in (1.6.170, pp_own_stop/1): clang's `In file
 %% included from a.c:1:' before the header's error, where the driver has no unit to read the chains of (dr_note_includes/2)
 dr_own_chain(H) :- ( nb_current('$pp_err_chain', c(H0, Ch)), H0 == H, Ch \== [], \+ ( nb_current('$dr_inc_chains', Cs), memberchk(H-_, Cs) ) -> nb_setval('$dr_inc_chains', [H-Ch]) ; true ).
@@ -6934,7 +6938,10 @@ dr_ar_late(A, Old) :- atom(A), dr_attr_name_norm(g, A, N), \+ ( member(B-_, Old)
 dr_spec_scan([], []) :- !.
 dr_spec_scan([tok(kw, typedef, L)|Ts], Ws) :- dr_typedef_nameless(Ts), \+ dr_typedef_spans_include(L, Ts), !, Ws = [w(tokw('typedef requires a name', ' [-Wmissing-declarations]'), none, L)|Ws1], dr_spec_scan(Ts, Ws1).
 dr_spec_scan([T|Ts], Ws) :- dr_spec_tok(T), !, dr_spec_run([T|Ts], Run, Rest), dr_run_dups(Run, [], Ws, Ws0), dr_run_refq(Run, Ws0, Ws1), dr_spec_scan(Rest, Ws1).
+dr_spec_scan([tok(p, ')', _), tok(kw, K, L)|Ts], Ws) :- memberchk(K, [static, mutable]), !, dr_lam_statics(Ts, Ts1), dr_spec_scan([tok(p, ')', L)|Ts1], Ws).   % a lambda's, whose reader has the word of two (1.6.287)
 dr_spec_scan([_|Ts], Ws) :- dr_spec_scan(Ts, Ws).
+dr_lam_statics([tok(kw, K, _)|Ts], Ts1) :- memberchk(K, [static, mutable, constexpr, consteval]), !, dr_lam_statics(Ts, Ts1).
+dr_lam_statics(Ts, Ts).
 dr_spec_tok(tok(id, _, _)) :- !.
 dr_spec_tok(tok(kw, K, _)) :- dr_spec_word(K).
 dr_spec_word(K) :- memberchk(K, [const, volatile, restrict, '__restrict', '__restrict__', static, extern, inline, '__inline', '__inline__', unsigned, signed, short, long, int, char, float, double, void, '_Bool', bool,

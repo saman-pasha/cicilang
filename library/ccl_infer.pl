@@ -1608,6 +1608,7 @@ ccl_type_of(bin(Op, A, B), T) :- !,
     ;   memberchk(Op, ['<<', '>>']) -> ccl_promoted_or_unknown(AT, T)
     ;   memberchk(Op, ['+', '-']), ccl_is_pointer(AT), ccl_is_pointer(BT) -> T = base([], [long])
     ;   memberchk(Op, ['+', '-']), ( ccl_is_pointer(AT), ( BT = base(_, [auto]) ; ccl_unsettled_type(BT) ) ; ccl_is_pointer(BT), ( AT = base(_, [auto]) ; ccl_unsettled_type(AT) ) ) -> T = unknown   % ... AND AN OPERAND OF A TYPE NOT SETTLED NONE, an `auto' result the table holds still (1.6.107, found by 1.6.109's net): `l - self(f)' was the left pointer's type
+    ;   ccl_lang(cpp), ( ccl_class_operand(AT) ; ccl_class_operand(BT) ; AT == unknown, Op == '+', ccl_is_pointer(BT) ) -> T = unknown   % a class beside a pointer (1.6.287): the operator that the desugaring chooses decides; `B("app: " + m)' in a constructor's initializers took B's constructor of a `const char *', a valid program refused
     ;   memberchk(Op, ['+', '-']), ccl_is_pointer(AT) -> ccl_decay(AT, T)
     ;   Op == '+', ccl_is_pointer(BT) -> ccl_decay(BT, T)
     ;   memberchk(Op, ['+', '-', '*', '/']), ( ccl_is_complex(AT) ; ccl_is_complex(BT) ) -> ccl_complex_usual(AT, BT, T)   % complex arithmetic (0.100)

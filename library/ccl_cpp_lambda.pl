@@ -57,7 +57,7 @@ cpp_srcloc_param(T) :- atom(T), !, memberchk(T, [source_location, '__builtin_sou
 cpp_srcloc_param(T) :- compound(T), T \= str(_), T \= u8str(_), T =.. [_|As], member(A, As), cpp_srcloc_param(A), !.
 cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     nb_getval('$cpp_lambdas', K0), K is K0 + 1, nb_setval('$cpp_lambdas', K), cpp_unit_tag(UT), ( UT == '' -> atomic_list_concat(['lambda.', K], Name) ; atomic_list_concat(['lambda.', K, '_', UT], Name) ),   % THE UNIT'S TAG in the name (0.192, cpp_unit_tag/1)
-    T = base([], [typedef(Name)]),
+    T = base([], [typedef(Name)]), ( ( \+ ccl_std_at_least(20) ; is_list(Caps), member(Cp, Caps), compound(Cp), functor(Cp, cap, _) ) -> assertz('$cpp_clo_bare'(Name)) ; true ),
     cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs),
     ( nb_getval('$cpp_in_lib', no), ( is_list(Caps), member(at(CL, Q), Caps), integer(CL), CL > 0 -> assertz('$cpp_closure_seq'(Name, Q)) ; cpp_closure_line(CL) ), nb_current('$ccl_src_file', CF), atom(CF) -> assertz('$cpp_closure_at'(Name, CF, CL)) ; true ),   % ITS PLACE, for clang++'s spelling of its type (1.6.56, cpp_closure_spelled/2)
     cpp_fsig_now(Encl), assertz('$cpp_pf_closure'(Name, Encl, Ps1)),                                   % the function it is made in, and its parameters as written: its call operator's own name (0.166)
@@ -66,7 +66,8 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     ( memberchk(lvariadic, Caps) -> LV = true ; LV = false ),   % A LAMBDA WITH AN ELLIPSIS (1.6.58; [expr.prim.lambda.closure]/1): its operator() takes the arguments past its named parameters; the reader dropped the mark, and its call was `not lowered yet: call(id(f))'
     OpSig = fsig(member, Name, operator('()'), none, Ps1, LV, OpQs, none),                      % ITS BODY IS ITS CALL OPERATOR'S where its result is deduced too (0.236): a lambda or a local class made there is named in it, `ZZ3ilfvENKUlvE_clEvEUlvE_'
     cpp_lambda_caps_check(Ctx, Caps), nb_setval('$cpp_lam_ret', Ret0), cpp_lambda_caps(Ctx, Caps, SelfPs, Body0, Captures, Ms0, Items, This), cpp_note_cap_refs(Name, Ctx, Captures),
-    cpp_lambda_dep_writes(Caps, Ps1, Captures, Body0, Body), cpp_lambda_const_check(Caps, Captures, Body),
+    ( Ps0 = [param(this(ST0), _)|_], ccl_unref(ST0, ST1), \+ ( ST1 = base(SQ, _), memberchk(const, SQ) ) -> Body = Body0 ; cpp_lambda_dep_writes(Caps, Ps1, Captures, Body0, Body), cpp_lambda_const_check(Caps, Captures, Body) ),   % (an explicit object's own type says it, `[n = 0](this auto &self) { return ++n; }'; 1.6.287)
+   
     ( ( This = yes(EC) ; This = star(EC) ) -> cpp_note_closure_this(Name, EC) ; true ),
     findall(param(PT, N), ( member(cap(_, N, _), Caps), memberchk(N-How, Captures), cpp_cap_member_type(How, PT) ), InitPs), append(SelfPs, InitPs, RetPs),   % an init-capture's name is in scope where the result is deduced
     (   Ret0 \== none, TPs == [], cpp_auto_result(Ret0) -> cpp_with_fsig(OpSig, cpp_lambda_auto_ret(Ctx, Ret0, RetPs, Body, Ret))   % A WRITTEN `-> auto &&' (`-> auto &', `-> auto') IS DEDUCED AS A FUNCTION'S IS (0.132, [dcl.spec.auto]): kept as written, a caller typed the call by its decayed first return -- join_view's `auto&& __inner = [this]() -> auto&& { ... return *__get_outer(); }();' made a bitwise COPY of the inner vector, bound the reference to it and destroyed it at the scope's end, freeing the vector's own buffer (views::join crashed)
@@ -274,6 +275,9 @@ cpp_element_type(T, T).
 cpp_closure_bind_value(addr(X), X) :- !.                                                 % a reference capture's item is the object's address; the bind takes the object
 cpp_closure_bind_value(id(this), deref(id(this))) :- !.                                 % `[this]': the reference member bound to the object
 cpp_closure_bind_value(V, V).
+%% A CLOSURE WITH A LAMBDA-CAPTURE HAS NO DEFAULT CONSTRUCTOR AND NO ASSIGNMENT, AND BELOW C++20 NONE HAS (1.6.287; [expr.prim.lambda.closure]/15): `is_default_constructible_v' and
+%% `is_copy_assignable_v' of its type were 1, and `decltype(l) l2;' over a capture was built with members that nothing makes
+cpp_closure_bare(C) :- atom(C), '$cpp_clo_bare'(C), !.
 cpp_closure_class(C) :- '$cpp_clsn'(C, _, Clo, _), !, Clo == yes.
 cpp_closure_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), cpp_closure_op(M), !.
 cpp_closure_op(template(_, _, M)) :- !, cpp_closure_op(M).                                % a GENERIC lambda's operator() is a member template

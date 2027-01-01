@@ -216,6 +216,7 @@ cpp_stmt_(_, '$in_class'(C, B), B1) :- !, cpp_in_class(C, cpp_stmt(C, B, B1)).  
 %% names as its base after the function that declares the object, and one with a member of a library's class
 cpp_stmt_(_, defer(_, [M], _), '$splice'([])) :- ( M = '$autodrop'(V) ; M = '$autodrops'(V) ), cpp_promoted_object(V), !.
 %% a range-for's list of the program's own is the list again (1.6.214), whose faults and whose const the reader's array lost (cpp_range_list_fault/2): `for (auto &x : {1, 2}) x = 3;' built
+cpp_stmt_(Ctx, declaration(L, Sto, B, [var(N, VT, '$bind_at'(O, I, Ns, Qs))]), S) :- !, cpp_at_line(L, cpp_file_binding(L, O, I, Ns, Qs, _, E, _)), cpp_stmt_(Ctx, declaration(L, Sto, B, [var(N, VT, E)]), S).   % a name of C++26's constexpr binding (1.6.287)
 cpp_stmt_(Ctx, declaration(L, Sto, B, [var(N, HT, '$bind_obj'(E, Qs))]), S) :- !, cpp_file_bind_obj(Ctx, HT, E, Qs, HT1, E1), cpp_stmt_(Ctx, declaration(L, Sto, B, [var(N, HT1, E1)]), S).   % a block's static one (1.6.214)
 cpp_stmt_(Ctx, block([declaration(L, none, _, [var(Rg, _, init(Items))]), for_each(L, D, id(Rg), S)]), Out) :- nb_getval('$cpp_in_lib', no), atom(Rg), sub_atom(Rg, 0, _, _, '$rg'), !, cpp_stmt_(Ctx, for_each(L, D, init(Items), S), Out).
 cpp_stmt_(Ctx, block(Is), block(Js)) :- !, cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
@@ -625,7 +626,7 @@ cpp_ret_arm_now(E) :- nb_current('$cpp_ret_arms', As), member(X, As), X == E, !.
 %% its deduced type alone
 cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(none), nb_current('$cpp_fsig', fsig(free, _, _, base(Q, [auto]), _, _, _, _)), \+ memberchk(decltype_auto, Q),
     nb_current('$cpp_ret', Ret), Ret \== none, !.
-cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(C), C \== none, nb_current('$cpp_fsig', fsig(member, C, M, _, _, _, _, _)), '$cpp_auto_member'(C, M),   % ... and a member's (1.6.78)
+cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(C), C \== none, nb_current('$cpp_fsig', fsig(member, C, M, _, Ps, _, _, _)), '$cpp_auto_member'(C, M-Ps1), Ps1 == Ps,   % ... and a member's (1.6.78), one overload of the name (1.6.287): `auto f(int)' beside `Ev &f(Ev &)' was held to the other's result
     nb_current('$cpp_ret', Ret), Ret \== none, !.
 cpp_lambda_body_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(C), atom(C), nb_current('$cpp_fsig', fsig(member, C, operator('()'), _, _, _, _, _)), '$cpp_lam_auto'(C), nb_current('$cpp_ret', Ret), Ret \== none, !.
 %% (an enumerator of the body's own unnamed enumeration, an int to the body's walk, 1.6.219: `[] { enum { C = 3 }; return C; }' was `return type 'int' must match previous return type 'enum (unnamed ...)'')
@@ -838,10 +839,13 @@ cpp_coro_can(Ss) :- nb_getval('$cpp_in_lib', no), \+ ccl_known_template(coroutin
     findall(L-fault(['std::coroutine_traits type was not found; include <coroutine> before defining a coroutine']), cpp_co_lined(Ss, 0, _, L), Fs), Fs = [L1-W1|R], ( R == [] -> cpp_refuse(L1, W1) ; cpp_refuse(L1, faults(Fs)) ).
 cpp_coro_can(_).
 cpp_co_lined(T, L0, K, L) :- compound(T), ( arg(1, T, L1), integer(L1), L1 > 0, functor(T, TF, _), cpp_line_functor(TF) -> L2 = L1 ; T = co_return(L1, _), integer(L1), L1 > 0 -> L2 = L1 ; L2 = L0 ),
-    ( ( T = co_return(_, _), K = co_return ; T = co_await(_), K = co_await ; T = co_yield(_), K = co_yield ), L = L2 ; \+ T = lambda(_, _, _, _), T =.. [_|As], member(A, As), cpp_co_lined(A, L2, K, L) ).
-cpp_first_co_return(T, L, E) :- compound(T), ( T = co_return(L, E) -> true ; \+ T = lambda(_, _, _, _), T =.. [_|As], member(X, As), cpp_first_co_return(X, L, E) ), !.
+    ( ( T = co_return(_, _), K = co_return ; T = co_await(_), K = co_await ; T = co_yield(_), K = co_yield ), L = L2 ; \+ cpp_coro_apart(T), T =.. [_|As], member(A, As), cpp_co_lined(A, L2, K, L) ).
+%% a lambda's body and a local class's members are no part of the function's own (1.6.287): `int main() { struct M { T operator()() { co_return; } }; }' was main's co_return
+cpp_coro_apart(lambda(_, _, _, _)).
+cpp_coro_apart(class(_, _, _, _)).
+cpp_first_co_return(T, L, E) :- compound(T), ( T = co_return(L, E) -> true ; \+ cpp_coro_apart(T), T =.. [_|As], member(X, As), cpp_first_co_return(X, L, E) ), !.
 %% the body is a coroutine's when it holds one of the three forms outside a lambda
-cpp_has_coro(T) :- compound(T), \+ T = lambda(_, _, _, _), ( ( T = co_return(_, _) ; T = co_await(_) ; T = co_yield(_) ) -> true ; T =.. [_|As], member(A, As), cpp_has_coro(A) ), !.
+cpp_has_coro(T) :- compound(T), \+ cpp_coro_apart(T), ( ( T = co_return(_, _) ; T = co_await(_) ; T = co_yield(_) ) -> true ; T =.. [_|As], member(A, As), cpp_has_coro(A) ), !.
 cpp_coro_skeleton(_, _, Body, Body) :- \+ cpp_has_coro(Body), !.
 cpp_coro_skeleton(Ret, Params, block(Ss), block(Sk)) :- cpp_coro_can(Ss), ( cpp_promise_type(Ret, Params, PT) -> true ; PT = Ret ), cpp_coro_promised(Ret, Params, PT), cpp_coro_members_check(PT, Ss),
     ( Ss = [S1|_], arg(1, S1, L), integer(L) -> true ; L = 0 ), P = id('$promise'), append(Ss, [coro_falloff(L)], Ss2),
@@ -884,6 +888,10 @@ cpp_coro_param_type(param(T, _, _), T).
 %% THE PROMISE IS CONSTRUCTED FROM THE PARAMETERS where it has a constructor taking them all ([dcl.fct.def.coroutine]/5)
 cpp_promise_init(PT, Params, ctor(Args)) :- Params \== [], catch(cpp_type(PT, T), _, fail), cpp_class_of_type(T, C),
     length(Params, N), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, CPs, _, _), Ms), length(CPs, N), !,
+    findall(A, ( member(P, Params), cpp_coro_param_arg(P, A) ), Args).
+%% ... and one that is an aggregate takes them as its members' values in parentheses, as clang has it (1.6.287; P0960, [dcl.init.general]/16.6.2.2), where each fits
+cpp_promise_init(PT, Params, ctor(Args)) :- Params \== [], nb_getval('$cpp_in_lib', no), catch(cpp_type(PT, T), _, fail), cpp_class_of_type(T, C), catch(cpp_aggregate_class(C), _, fail),
+    findall(V, ( member(P, Params), cpp_coro_param_type(P, X0), ccl_unref(X0, X), V = deref(cast(ptr([], X), int(0))) ), Vs), length(Vs, N), length(Params, N), \+ catch(cpp_list_excess(T, Vs), _, fail), \+ catch(cpp_list_misfit(T, Vs), _, true), !,
     findall(A, ( member(P, Params), cpp_coro_param_arg(P, A) ), Args).
 cpp_promise_init(_, _, none).
 cpp_coro_param_arg(param(_, this), deref(this)) :- !.

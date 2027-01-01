@@ -355,12 +355,13 @@ cpp_no_ordering(A, B) :- ( cpp_src_words(cpp_builtin_op_words('<=>', A, [B], W))
 %% A CONCEPT-ID IN AN EXPRESSION is a prvalue of type bool ([temp.names]/8; 0.109): `(int) std::same_as<A, B>'
 cpp_expr(_, X, bool(V)) :- ( X = id(tmpl(C, Args)) ; X = tmpl(C, Args) ; X = scoped(_, tmpl(C, Args)) ; X = id(scoped(_, tmpl(C, Args))) ), atom(C), cpp_concept_known(C), !,
     ( catch(cpp_concept_holds(C, Args), error(not_lowered(_), _), fail) -> V = true ; V = false ).
-cpp_expr(Ctx, requires_expr(Ps, Rs), bool(V)) :- !, cpp_req_hard(Ctx, Ps, Rs), ( catch(cpp_satisfied(requires_expr(Ps, Rs)), error(not_lowered(_), _), fail) -> V = true ; V = false ).   % A REQUIRES-EXPRESSION IS A bool PRVALUE ([expr.prim.req]/1; 0.110): `enable_view = derived_from<T, view_base> || requires { ... }', taken apart as code it folded to nothing
+cpp_expr(Ctx, requires_expr(Ps, Rs), bool(V)) :- !, cpp_req_hard(Ctx, Ps, Rs), ( Ctx == none -> cpp_req_ctx(C) ; C = Ctx ), ( catch(cpp_with_req_ctx(C, cpp_satisfied(requires_expr(Ps, Rs))), error(not_lowered(_), _), fail) -> V = true ; V = false ).   % (in the class whose member function it stands in, 1.6.287: `requires { d + t; }' of a data member was false)
+%% ...   % A REQUIRES-EXPRESSION IS A bool PRVALUE ([expr.prim.req]/1; 0.110): `enable_view = derived_from<T, view_base> || requires { ... }', taken apart as code it folded to nothing
 cpp_expr(Ctx, noexcept_expr(E), bool(V)) :- !, ( cpp_dep_operand(E), catch(cpp_isolated(cpp_expr(Ctx, E, E1)), _, fail) -> cpp_dep_uneval(E1) ; true ), ( cpp_nx_throws(Ctx, E) -> V = false ; V = true ).
 cpp_expr(Ctx, co_await(E), X) :- !, cpp_coro_operand(E, Op0), cpp_coro_awaiter(Ctx, Op0, Op), cpp_expr(Ctx, co_await_raw(Op, normal), X).
 cpp_expr(Ctx, co_yield(E), X) :- !, cpp_expr(Ctx, co_await_raw(call(member(id('$promise'), yield_value), [E]), normal), X).
-cpp_expr(Ctx, co_await_raw(Op, Kind), X) :- !, ( ccl_declared('$promise', PT) -> true ; cpp_refuse(0, co_await_outside_a_coroutine) ),
-    ccl_gensym('$aw', N), ( cpp_coro_lvalue(Op) -> VT = ref([], base([], [auto])) ; VT = base([], [auto]) ),
+cpp_expr(Ctx, co_await_raw(Op00, Kind), X) :- !, ( ccl_declared('$promise', PT) -> true ; cpp_refuse(0, co_await_outside_a_coroutine) ),
+    ccl_gensym('$aw', N), ( cpp_coro_lvalue(Op00) -> VT = ref([], base([], [auto])), Op = Op00 ; Kind == normal, cpp_coro_held(Ctx, Op00, Op, AT) -> VT = ref([], AT) ; VT = base([], [auto]), Op = Op00 ),
     H = call(scoped([std, tmpl(coroutine_handle, [PT])], from_address), [call(id('__builtin_coro_frame'), [])]),
     cpp_expr(Ctx, stmt_expr(block([declaration(0, none, base([], [auto]), [var(N, VT, Op)]),
         if(0, not(call(member(id(N), await_ready), [])), coro_suspend(0, Kind, call(member(id(N), await_suspend), [H])), none),
@@ -1544,11 +1545,12 @@ cpp_static_thunk(C, M, Name, Thunk) :-
     (   cpp_instance_done(Thunk) -> true
     ;   cpp_making(Thunk) -> true
     ;   cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, R0, M, Ps0, V0, Bd), Ms), memberchk(static, Qs), cpp_mangle_q(C, M, Qs, Ps0, Name), V0 == true, cpp_static_va_own(C) -> !,   % WITH AN ELLIPSIS (1.6.57): no thunk passes the arguments past the named ones, so its value is the method's body itself with no `this', which the class's emission makes beside it (cpp_static_va_clone/5); declared here
-        cpp_in_class(C, ( cpp_type_or_self(R0, R), cpp_resolved_params(Ps0, Ps1) )), cpp_thunk_params(Ps1, 1, Ps, _), ccl_declare(Thunk, fn(R, Ps, true)), cpp_instance_note(Thunk, thunk), cpp_use_member(C, Name)   % a lazy class's method made now, its value beside it
+        cpp_in_class(C, ( cpp_type_or_self(R0, R), cpp_resolved_params(Ps0, Ps1) )), cpp_thunk_params(Ps1, 1, Ps, _), ccl_gdeclare([Thunk-fn(R, Ps, true)]), cpp_instance_note(Thunk, thunk), cpp_use_member(C, Name)   % a lazy class's method made now, its value beside it
     ;   cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, R0, M, Ps0, V0, _), Ms), memberchk(static, Qs), cpp_mangle_q(C, M, Qs, Ps0, Name), !,
         ( V0 == true, nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(static_member_ellipsis_value(M)) ; true ),   % a LIBRARY class's, whose body is not the program's: its thunk passes no argument past the named ones (1.6.38; 1.6.57's Not done)
         cpp_in_class(C, ( cpp_type_or_self(R0, R), cpp_resolved_params(Ps0, Ps1) )), cpp_thunk_params(Ps1, 1, Ps, Args),
-        ccl_declare(Thunk, fn(R, Ps, false)), assertz('$cpp_thunk_plain'(Thunk)),   % its address the member's symbol (1.6.150, cpp_member_itas/0)
+        ccl_gdeclare([Thunk-fn(R, Ps, false)]), assertz('$cpp_thunk_plain'(Thunk)),   % at file scope (1.6.287): the frame that asked first was closed where a later use asked its type, `ap(cmp)' in a member template
+          % its address the member's symbol (1.6.150, cpp_member_itas/0)
         nb_getval('$cpp_making', K0), nb_setval('$cpp_making', [Thunk|K0]),
         (   catch(cpp_use_member(C, Name), E, ( nb_setval('$cpp_making', K0), throw(E) ))
         ->  nb_setval('$cpp_making', K0)
@@ -2057,6 +2059,9 @@ cpp_term_mentions_functor(T, F) :- compound(T), ( functor(T, F, _) -> true ; T =
 cpp_coro_awaiter(_, Op0, call(member(Op0, operator(co_await)), [])) :- cpp_coro_class(Op0, C), cpp_has_member(C, operator(co_await)), !.
 cpp_coro_awaiter(Ctx, Op0, Op) :- cpp_free_operator(co_await, [_], FN), ( '$cpp_fn'(FN, _, _, _, _) -> true ; '$cpp_tmplh'(FN, _, _, _) ), catch(cpp_expr(Ctx, Op0, A), _, fail), catch(cpp_free_operator_call(co_await, A, [], Op1), _, fail), !, Op = Op1.
 cpp_coro_awaiter(_, Op, Op).
+%% AN AWAITER THAT IS A VALUE LIVES TO THE END OF ITS FULL EXPRESSION (1.6.287; [expr.await]/3.4, [class.temporary]/4): `printf("[%d]", co_await A{1})' destroyed the A right after the await, before the
+%% call that takes its answer. One of a class with a destructor is a temporary of the statement
+cpp_coro_held(Ctx, Op, deref('$cpp_walked'(addr(O2))), T) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_expr(Ctx, Op, O1), cpp_class_of_type_of(O1, C), cpp_dtor(C, _), !, T = base([], [typedef(C)]), cpp_dropped(O1, O2).
 cpp_coro_class(E, C) :- catch(cpp_arg_type(E, T), _, fail), T \== unknown, ccl_unref(T, T1), cpp_class_of_type(T1, C), !.
 %% `*e' OF AN ARITHMETIC VALUE IS ILL-FORMED, and a detection reads it (0.126): libc++ 18's `__invoke' for a pointer to a data member given an
 %% `int' has the return type `decltype((*std::declval<_A0>()).*std::declval<_Fp>())', a substitution failure for `_A0 = int'; the dereference
@@ -2362,8 +2367,8 @@ cpp_call(_, scoped(_, operator(Op)), As, E) :- cpp_operator_new(Op, As, E), !.
 cpp_call(Ctx, scoped(P, operator(Op)), As, E) :- nb_getval('$cpp_in_lib', no), ( P == [global] -> true ; is_list(P), catch(cpp_ns_only(P), _, fail) ), \+ cpp_alloc_op(Op), cpp_free_operator(Op, As, N), !, cpp_call(Ctx, id(N), As, E).   % `n::operator+(a, b)', `::operator+(a, b)' (1.6.196; [over.match.oper]/2's function form): it was `undeclared(operator(+))'
 cpp_call(_, id(N), As, _) :- cpp_builtin_plain(N, As), fail.
 cpp_call(_, id(N), As, E) :- cpp_builtin_named(N), cpp_builtin_call(N, As, E), !.                                   % the compiler's own builtins libc++ calls, answered as this compiler can
-cpp_call(Ctx, memptr_get(X0, F0), As, E) :- !, cpp_expr(Ctx, X0, X00), cpp_prvalue_temp(X00, X, Init, E1, E), ( var(Init) -> E1 = E ; true ), cpp_expr(Ctx, F0, F), cpp_pm_check('.*', X, F), cpp_pm_call_check(X, F, As),      % `(x.*pm)(args)' ([expr.mptr.oper]), written out by a program
-    ( cpp_memptr_call(F, X, As, E1) -> true ; cpp_refuse(0, pointer_to_member_call) ).
+cpp_call(Ctx, memptr_get(X0, F0), As, E) :- !, cpp_expr(Ctx, X0, X00), cpp_prvalue_temp(X00, X, Init, E1, E), ( var(Init) -> E1 = E, E10 = E1 ; true ), cpp_expr(Ctx, F0, F), cpp_pm_check('.*', X, F), cpp_pm_call_check(X, F, As),      % `(x.*pm)(args)' ([expr.mptr.oper]), written out by a program
+    ( cpp_memptr_call(F, X, As, E10) -> ( var(Init) -> true ; cpp_copies(E10, E1) ) ; cpp_refuse(0, pointer_to_member_call) ).
 cpp_call(Ctx, memptr_arrow(X0, F0), As, E) :- nb_getval('$cpp_in_lib', no), catch(cpp_unevaluated(cpp_expr(Ctx, X0, X9)), _, fail), catch(cpp_class_of_type_of(X9, _), _, fail),   % A CLASS'S OWN `operator->*' WHOSE VALUE IS CALLED (1.6.214; [over.binary], [over.match.oper]): `(p->*&P::get)(7)' of a smart pointer was `indirection requires pointer operand'
     catch(cpp_expr(Ctx, memptr_arrow(X0, F0), F9), error(not_lowered(_), _), fail), F9 \= memptr_arrow(_, _), !, cpp_expr(Ctx, call('$cpp_walked'(F9), As), E).
 cpp_call(Ctx, memptr_arrow(X0, F0), As, E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F), cpp_pm_check('->*', X, F), cpp_pm_call_check(deref(X), F, As),
@@ -2373,7 +2378,7 @@ cpp_call(Ctx, memptr_arrow(X0, F0), As, E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(
 cpp_call(Ctx, member(X0, M), As, E) :- nb_getval('$cpp_in_lib', no), catch(cpp_cast_own(X0, T, Y), _, fail), !, ccl_gensym('$tmp', N), cpp_call(Ctx, member(stmt_expr(block([declaration(0, none, T, [var(N, T, cast(T, Y))]), expr(0, id(N))])), M), As, E).
 cpp_call(Ctx, member(X0, M), As, E) :- !,
     cpp_expr(Ctx, X0, X00), cpp_inc_use(access, X00, value), cpp_prvalue_temp(X00, X, Init, E1, E2),   % ... and a member called on one (1.6.149)
-    ( var(Init) -> E1 = E2 ; true ), cpp_call_member_(Ctx, X, M, As, E1), E = E2.
+    ( var(Init) -> E1 = E2, cpp_call_member_(Ctx, X, M, As, E1) ; cpp_call_member_(Ctx, X, M, As, E10), cpp_copies(E10, E1) ), E = E2.   % THE ARGUMENTS' PASS UNDER THE TEMPORARY'S COMMA TOO (1.6.287): `mk().w("w")' of a `const S &' over a class with a destructor handed the literal's address for the S, a wrong value with no word
 cpp_call(Ctx, arrow(X0, M), As, E) :- !,
     cpp_expr(Ctx, X0, X00), cpp_arrow_object(X00, X), cpp_inc_use(access, X, pointee),
     (   cpp_pointee_class_of(X, C), length(As, N), cpp_method_on_ptr(X, C, M, As, Name, Hops)
@@ -4303,8 +4308,9 @@ cpp_lib_arg_count(B, As) :- ccl_lib_builtin(B, _, fn(_, Ps, Var)), !, length(Ps,
     ;   cpp_refuse(0, too_few_args(N, M)) ).
 cpp_lib_arg_count(_, _).
 %% a member pointer applied to an object: the object's address first, the pointer called as the function it is
-cpp_memptr_call(F, O, As, E) :-
-    cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, fn(R, Ps, VQ))), cpp_memptr_object(O, C, P00), cpp_memptr_as(P00, C, P01), ( cpp_polymorphic(C), cpp_term_calls(P01) -> cpp_obj_held(P01, C, P, ObD), ObDs = [ObD] ; P = P01, ObDs = [] ), cpp_fn_q(VQ, V, Qs), cpp_memptr_obj_ok(O, C, Qs), ( cpp_params_lref_misfit(Ps, As, WL) -> cpp_refuse_prog(WL) ; true ),
+cpp_memptr_call(F, O, As00, E) :-
+    cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, fn(R, Ps, VQ))), cpp_memptr_object(O, C, P00), cpp_memptr_as(P00, C, P01), ( cpp_polymorphic(C), cpp_term_calls(P01) -> cpp_obj_held(P01, C, P, ObD), ObDs = [ObD] ; P = P01, ObDs = [] ), cpp_fn_q(VQ, V, Qs), cpp_memptr_obj_ok(O, C, Qs), ( cpp_params_lref_misfit(Ps, As00, WL) -> cpp_refuse_prog(WL) ; true ),
+    cpp_ref_args_(Ps, As00, As0), cpp_copies_(Ps, As0, As),   % THE ARGUMENTS TAKE THE PARAMETERS' TYPES HERE AS IN ANY CALL (1.6.287; [expr.call]/7): `(c.*pg)("w")' of an S by value was `no conversion from 'char *' to 'S'', valid C++ refused
     ( nonvar(VQ), VQ = q(_, NQs), is_list(NQs), memberchk(noexcept, NQs) -> V9 = q(V, [noexcept]) ; V9 = V ), FnT = ptr([], fn(R, [param(ptr([], base([], [typedef(C)])), '$this')|Ps], V9)),   % its noexcept kept, for the call (1.6.196)
     MT = memptr(C, [], fn(R, Ps, VQ)),
     ccl_gensym('$pm', M), ccl_gensym('$pf', Fn),

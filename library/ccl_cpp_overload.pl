@@ -233,6 +233,7 @@ cpp_deleted_ctor_check(_, _).
 %% does; `none', a class that declares a constructor and none takes no argument; `implicit(W)', a class that declares none,
 %% or `C() = default', whose default constructor is defined as deleted, W the part that deletes it (cpp_default_gone/2). Asked
 %% of the program's classes alone, never a union or a closure: a library class's part is taken as it was
+cpp_default_fault(C, none) :- cpp_closure_bare(C), !.
 cpp_default_fault(C, F) :- atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), \+ cpp_closure_class(C), catch(cpp_default_fault_(C, F), error(not_lowered(_), _), fail), !.
 cpp_default_fault(C, implicit(variant)) :- atom(C), '$cpp_union'(C), \+ cpp_lib_class(C), ( '$cpp_default_ctor'(C) -> true ; \+ '$cpp_udecl_ctor'(C) ),   % ... AND A UNION'S OF THE PROGRAM (1.6.62), its variant members by their rules
     catch(( cpp_class(C, cls(_, Data, _, _, Defaults, _)), findall(default_init(N, I), member(N-I, Defaults), Ds), append(Data, Ds, Ms), cpp_union_default_gone(Ms) ), error(not_lowered(_), _), fail), !.
@@ -426,6 +427,7 @@ cpp_memberwise_making(G) :- ( nb_current('$cpp_memberwise', W) -> true ; W = no 
 %% `a = b' over `S &operator=(const S &) = delete' assigned as C's struct does
 cpp_deleted_assign_check(A1, B1) :-
     (   nb_current('$cpp_assign_ask', no) -> true   % an initialization the desugaring writes as an assignment: no assignment of the program's (0.258, cpp_assign_ask/2)
+    ;   nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(A1, C), cpp_closure_bare(C), cpp_class_of_type_of(B1, C), cpp_closure_spelled(C, CS) -> ( '$cpp_closure_at'(C, _, CL), integer(CL) -> nb_setval('$ir_fail_note', gnotes([n(line(CL), ['lambda expression begins here'])])) ; true ), cpp_refuse_stmt(fault(['object of type \'', CS, '\' cannot be assigned because its copy assignment operator is implicitly deleted']))
     ;   nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(A1, C), '$cpp_mem_del'(C, operator('='), _, _, _), cpp_class(C, cls(_, _, Ms, _, _, _))
     ->  findall(Qs-Ps, ( member(method(_, Qs, _, operator('='), Ps, _, _), Ms), cpp_arity_fits(Ps, 1), cpp_const_viable(Qs), cpp_method_viable(C, Qs, Ps) ), Cands0),
         cpp_deleted_member_check(C, operator('='), [B1], Cands0)
@@ -1398,7 +1400,7 @@ cpp_dflt_unhide_all([A0|As0], C, [A|As]) :- cpp_dflt_unhide(A0, C, A), cpp_dflt_
 cpp_with_dflt_site(Name, Tail0, Goal) :-
     (   Tail0 == [] -> call(Goal)
     ;   nb_current('$cpp_dflt_site', site(_, _)) -> call(Goal)                                % the OUTERMOST call's: a default's own defaults are filled at it
-    ;   ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( nb_current('$cpp_dflt_site', S0) -> true ; S0 = none ), nb_setval('$cpp_dflt_site', site(L, Name)),
+    ;   ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( nb_current('$cpp_dflt_site', S0) -> true ; S0 = none ), nb_setval('$cpp_dflt_site', site(L, Name)), ( nb_current('$cpp_site_no', SN0) -> true ; SN0 = 0 ), SN1 is SN0 + 1, nb_setval('$cpp_site_no', SN1),   % (its number tells two calls of one line, 1.6.287, cpp_srcloc_nth/4)
         ( catch(Goal, E, ( nb_setval('$cpp_dflt_site', S0), throw(E) )) -> nb_setval('$cpp_dflt_site', S0) ; nb_setval('$cpp_dflt_site', S0), fail ) ).
 %% A BRACED DEFAULT ON A SCALAR PARAMETER is its value where the default is filled in (0.93): the defaults are recorded
 %% by the function's name as bare expressions, and `int __n = {}' (libc++'s ranges at C++20, `adv(I, S, int p = {})'

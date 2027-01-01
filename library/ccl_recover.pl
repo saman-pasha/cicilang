@@ -337,6 +337,7 @@ ir_rc_of_label(pe(_, _, _, _, E, _)) :- ir_rc_label(E).
 ir_rc_label(error(ownership(undeclared_label, _, _), _)).
 ir_rc_label(error(not_lowered(jump_bypass(_)), _)).
 ir_rc_insert([], Ws, Ws).
+ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- E = error(refusal(_, _), At), nonvar(At), At = at(_, K), append(Pre, [X|Post], Ws0), ( X = w(err(error(refusal(_, _), At1), _), _, _), At1 == At -> true ; X = w(say('$lam'(N), _, _), _, _), catch('$cpp_closure_seq'(N, K), _, fail) ), !, ir_rc_pnote(E, Nt), append(Pre, [w(err(E, Nt), P, L), X|Post], Ws1), ir_rc_insert(Ps, Ws1, Ws).   % a word of a lambda's introducer or specifiers, before its body's (1.6.287)
 ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi(E), \+ ir_rc_semi_for(E), \+ ir_rc_file_end(E), member(w(err(E1, _), _, L1), Ws0), L1 == L, E1 = error(not_lowered(X1), _), ir_rc_nameless(X1), \+ ir_rc_semi_other(E, X1), \+ ir_rc_adl_call(X1, L), \+ ir_rc_corrected(X1, L), \+ ( E = error(said(EWs), _), memberchk(args(EAs), EWs), arg(1, X1, EN), memberchk(EN, EAs) ), !, exclude(ir_rc_chained(E), Ps, Ps1), ir_rc_insert(Ps1, Ws0, Ws).   % clang's parser asks no `;' after an expression that has an error, and leaves out what follows up to its `;'
 ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi(E), append(Pre, [X|Post], Ws0), ir_rc_semi_next(E, L, X), !, ir_rc_pnote(E, Nt), append(Pre, [w(err(E, Nt), P, L), X|Post], Ws1), ir_rc_insert(Ps, Ws1, Ws).
 ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi_for(E), E = error(said(Es), _), \+ memberchk(semi(forcmp, _), Es), append(Pre, [X|Post], Ws0), X = w(WX, _, L), ir_rc_unused_cmp(WX), !, ir_rc_pnote(E, Nt), append(Pre, [w(err(E, Nt), P, L), X|Post], Ws1), ir_rc_insert(Ps, Ws1, Ws).   % a for's `;' before what its condition says (1.6.214)
@@ -702,7 +703,7 @@ ccl_rc_parse_(Ts0, G) :- nb_getval('$ccl_soft', Es0), ccl_rc_softs(Es0, N0), nb_
 ccl_rc_softs(Es, N) :- findall(x, ( member(E, Es), \+ ( E = error(refusal(_, _), P), nonvar(P), ( P = eq(_) ; P = unk(_, _) ) ) ), Xs), length(Xs, N).
 %% ... AN ITEM THAT A REFUSAL LEFT INSIDE A TEMPLATE closes the template's head (1.6.214): the names and the depth stood for the rest of the file, and the next template's own `T' was
 %% `declaration of 'T' shadows template parameter'
-ccl_rc_tmpl_back :- nb_setval('$ccl_tmpl_depth', 0), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_tplines', []).
+ccl_rc_tmpl_back :- nb_setval('$ccl_tmpl_depth', 0), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_tmpld', []), nb_setval('$ccl_tplines', []).
 ccl_rc_takes(error(refusal(_, here(_, _)), _)).
 ccl_rc_takes(error(refusal2(_, _, here(_, _)), _)).
 %% ... C++'s item that holds items, whose own fault ends the read as before: clang's parser goes on inside it
@@ -926,6 +927,7 @@ ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), length(Ts0, N), P is N - K, P 
 %% ... A STATEMENT OF A BLOCK THAT NO FORM PUTS RIGHT IS LEFT OUT ALONE (1.6.214; clang's parser skips an invalid statement up to its `;'), at the stop's token, or, where the reader
 %% threw its refusal, at the last value of the refusal's line: `gf(1,);' took the rest of its function with it, whose errors were not said
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), \+ sub_atom(M, 0, _, _, 'syntax error'), length(Ts0, N), P is N - K, P > 0, length(Pre, P), append(Pre, Ft, Ts0), ccl_rc_drop(Pre, Ft, Ts), !.
+ccl_rc_fix(none, _, Ts0, Ts) :- nb_getval('$ccl_rc_threw', yes), nb_getval('$ccl_soft', [error(refusal(_, _), Prev)|_]), nonvar(Prev), Prev = stop_at(K), ccl_rc_to_fault(K, Ts0, Pre), append(Pre, Ft, Ts0), Ft = [_|_], ccl_rc_drop(Pre, Ft, Ts), !, nb_setval('$ccl_rc_again', out).   % ... a refusal that says its token (1.6.287)
 ccl_rc_fix(none, _, Ts0, Ts) :- nb_getval('$ccl_rc_threw', yes), nb_getval('$ccl_soft', [E|_]), ( E = error(refusal(_, here(_, L)), _) -> true ; E = error(refusal2(_, _, here(_, L)), _) -> true ; E = error(said(Ws), _), memberchk(err(_, L, _, _), Ws) ), integer(L), ccl_rc_on_line(Ts0, L, Pre, Ft), ccl_rc_drop(Pre, Ft, Ts), !, nb_setval('$ccl_rc_again', out).
 %% ... a stop in clang's words that no form tells, in a function's body: its statement is left out up to the `;', as clang's parser skips (1.6.214); the whole body was left out, and every later word of the function with it
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), M \== none, ccl_rc_to_fault(K, Ts0, Pre), length(Pre, P), length(Ts0, N), P < N, append(Pre, Z, Ts0), ccl_rc_stmt_start(Pre, Pre1, St), St \== [], Pre1 = [_, _|_], last(Pre1, tok(p, X, _)), memberchk(X, [';', '{', '}']), \+ ccl_rc_in_record(Pre), ccl_rc_in_body(Pre1), !,
@@ -934,7 +936,7 @@ ccl_rc_fix(_, _, Ts0, Ts) :- ccl_rc_leave(Ts0, Ts).
 %% ... a condition of no value is a name whose uses say nothing, and its statement stands
 ccl_rc_drop(Pre, [T|R], Ts) :- ccl_rc_whole(Pre, Pre1, St), ccl_rc_block_open(Pre1), T = tok(_, _, L),
     (   St = [K, O|In], K = tok(kw, W, _), memberchk(W, [if, while, switch]), O = tok(p, '(', _), ccl_rc_depth(In, 0, D0), ccl_rc_to_close_at([T|R], D0, R1) -> ccl_rc_names([tok(id, '$rc_num', L)]), append(Pre1, [K, O, tok(id, '$rc_num', L), tok(p, ')', L)|R1], Ts)
-    ;   ( ccl_rc_declares(St) -> ccl_rc_names(St) ; true ), ( T = tok(p, ';', _) -> R1 = [T|R] ; ccl_rc_to_semi(R, R1) ), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ), append(Pre1, [tok(p, ';', L)|R2], Ts) ).
+    ;   ( ccl_rc_declares(St) -> ccl_rc_names(St) ; true ), ( memberchk(T, [tok(p, ';', _), tok(p, '{', _)]) -> ccl_rc_to_semi([T|R], R1) ; ccl_rc_to_semi(R, R1) ), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ), append(Pre1, [tok(p, ';', L)|R2], Ts) ).
 %% ... past the `)' that closes the D0 open ones and the one around them
 ccl_rc_to_close_at([T|Ts], D, R) :- ( T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> fail ; T = tok(p, '(', _) -> D1 is D + 1, ccl_rc_to_close_at(Ts, D1, R) ; T = tok(p, ')', _) -> ( D =:= 0 -> R = Ts ; D1 is D - 1, ccl_rc_to_close_at(Ts, D1, R) ) ; ccl_rc_to_close_at(Ts, D, R) ).
 %% ... the last token of a value on the line

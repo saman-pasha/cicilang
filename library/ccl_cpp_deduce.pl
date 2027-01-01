@@ -1148,7 +1148,7 @@ cpp_subst(ctor(L, Qs, Ps, Inits, Body), B, ctor(L, Qs1, Ps1, Inits1, Body1)) :- 
     cpp_param_packs(Ps, B, B1), cpp_subst(Ps, B1, Ps2), cpp_params_own(tmpl, Ps2, Ps1), cpp_subst(Inits, B1, Inits1), cpp_subst(Body, B1, Body1),
     cpp_subst_quals(Qs, B1, Qs1).   % A CONSTRUCTOR'S QUALIFIERS TOO (0.112), as a method's since 0.100: `filter_view() requires default_initializable<_View> = default' was checked over the free `_View'
 cpp_subst(lambda(Caps, Ps, Ret, Body), B0, lambda(Caps1, Ps1, Ret1, Body1)) :- !, ( memberchk(tparams(TPs), Caps) -> cpp_shadow(TPs, B0, B) ; B = B0 ),   % A GENERIC LAMBDA'S OWN TEMPLATE PARAMETERS SHADOW, its own pack marked to wait (0.201: an expansion or a fold over an enclosing pack and the lambda's own, pack_zip and fold_zip); A LAMBDA'S OWN PARAMETER PACK expands with the enclosing template's bindings, as a function's does: libc++'s __tree writes `[this](_Args&&... __args2) { ... std::forward<_Args>(__args2)... }' inside __emplace_unique, and unexpanded the body named `__args2', a name with no type
-    cpp_param_packs(Ps, B, B1), cpp_cap_packs(Caps, B1, B2), cpp_subst_caps(Caps, B1, Caps1), cpp_subst(Ps, B2, Ps1), cpp_subst(Ret, B2, Ret1), cpp_subst(Body, B2, Body1).
+    cpp_param_packs(Ps, B, B1), cpp_cap_packs(Caps, B1, B2a), cpp_auto_packs(Ps, B2a, B2), cpp_subst_caps(Caps, B1, Caps1), cpp_subst(Ps, B2, Ps1), cpp_subst(Ret, B2, Ret1), cpp_subst(Body, B2, Body1).
 %% A NAME THAT A SCOPE OF THE BODY DECLARES AGAIN HIDES THE FUNCTION'S PARAMETER PACK ([basic.scope.block]/1; 1.6.214): `template <class... T> int a(T... t) { { int t = 3; s += t; } return (t + ...); }', a lambda's
 %% parameter, a for's, a catch's, a local class's member of the name were refused, `not lowered yet: instance_refused(..., pack_unexpanded(t))', valid C++: the inner name was taken for the pack
 cpp_subst(block(Is), B, block(Js)) :- member(_-vpack(_), B), member(I, Is), cpp_item_hides(I, B, _), !, cpp_subst_scope(Is, B, Js).
@@ -1237,6 +1237,9 @@ cpp_cap_packs([C|Cs], B0, B) :- ( C = cap(init_pack, N, E) ; C = cap(init_ref_pa
     cpp_expand_pack(E, B0, Es), length(Es, K), findall(id(Nk), ( between(1, K, I), atomic_list_concat([N, '$', I], Nk) ), Ids),
     cpp_cap_packs(Cs, [N-vpack(Ids)|B0], B).
 cpp_cap_packs([_|Cs], B0, B) :- cpp_cap_packs(Cs, B0, B).
+%% ... the parameter pack that its `auto' makes waits for the lambda's own call (1.6.287): `[=](auto ...b) { return ((a * b) + ...); }' over a captured pack was `not lowered yet: pack_unexpanded(b)'
+cpp_auto_packs(Ps, B0, B) :- is_list(Ps), findall(N-'$later', ( member(P, Ps), P = param(pack(T), N), atom(N), N \== anon, ck_sub_term(X, T), X == auto ), Ls), Ls \== [], !, append(Ls, B0, B).
+cpp_auto_packs(_, B, B).
 cpp_subst_caps([], _, []).
 cpp_subst_caps([C|Cs], B, Out) :- ( C = cap(pack, N), W = val ; C = cap(ref_pack, N), W = ref ), ( memberchk(N-vpack(Xs), B) ; memberchk(N-pack(Xs), B) ), !,   % `[xs...]' over a bound pack: one capture by value per element (0.99), of `[&xs...]' by reference (1.6.214)
     findall(cap(W, X), member(id(X), Xs), Cs1), cpp_subst_caps(Cs, B, Rest), append(Cs1, Rest, Out).

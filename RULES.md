@@ -9921,6 +9921,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - AN OPERATOR FUNCTION'S NAME TAKES TEMPLATE ARGUMENTS IN A MEMBER ACCESS AND BY ITSELF ([temp.names]/1):
   `g.operator()<5>()`, `this->operator()<4>()` and `operator()<4>()` in a member (`ccl_op_targs//2`); each was
   `expected expression`. `tm_r10.cpp`. (1.6.285)
+- C++26'S constexpr STRUCTURED BINDING IS READ (`ccl_cx_binding//1', `ccl_cx_bindings/6'; [dcl.pre]/8, P2686): the
+  hidden object is a constexpr object and each name a constant of its element's value, so `static_assert(x == 1)' over
+  `constexpr auto [x, y] = P{1, 2};' holds; `constinit static auto [x, y]' is read too. Below C++26 each is
+  `structured binding declaration cannot be declared 'constexpr'', `extern' and `inline' are refused at every level,
+  and a hidden object that is no constant is named as clang++ names it, `'[x, y]'' (`dr_bound_name/2'). Gate:
+  `ct_r6.cpp', `ct_w4.cpp', `ct_w5.cpp'. (1.6.287)
+- A STRUCTURED BINDING IS A RANGE-BASED FOR'S INIT-STATEMENT (`ccl_for_rest//3' by `ccl_init_stmt_items/3';
+  [stmt.ranged]): `for (auto [i, s] = P{1, {2, 3}}; int c : s)' was `use of undeclared identifier 's''. Gate:
+  `ct_r2.cpp'. (1.6.287)
 
 ## Includes, summaries and the store
 
@@ -14927,6 +14936,27 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A FUNCTION'S NAME HIDES A CLASS'S AND A LIBRARY TEMPLATE'S ([basic.scope.hiding]/2): a call `hash(3)` of the
   program's `int hash(int)` beside `std::hash` is the function's, and no temporary of the class
   (`cpp_value_called_type/2`, and the deduction's clause of `cpp_call/4`). `tm_r8.cpp`. (1.6.285)
+- A MEMBER CALLED ON A TEMPORARY WITH A DESTRUCTOR PASSES ITS ARGUMENTS AS ANY CALL DOES (`ccl_cpp_expr.pl',
+  `cpp_copies/2' under the temporary's comma; the clause of `memptr_get'; `cpp_memptr_call/4' by `cpp_ref_args_/3' and
+  `cpp_copies_/3'; [over.call.func], [dcl.init.ref]/5): `mk().w("w")' over `T &w(const S &)' handed the literal's
+  address as the S's, a wrong value with no word, and so did the same call through a pointer to a member. Gate:
+  `ct_r8.cpp' of `test/c/group207/R'. (1.6.287)
+- `[[no_unique_address]]' REACHES A MEMBER WHOSE CLASS IS DEFINED IN ITS DECLARATION (`ccl_members//2' keeps the mark
+  of the declaration around a nested body; [dcl.attr.nouniqueaddr]/1): `struct O { [[no_unique_address]] struct Em { }
+  e; int v; };' had a size of 8, clang++'s 4. Gate: `ct_r2.cpp'. (1.6.287)
+- A MEMBER OF RESULT `auto' IS HELD TO ITS OWN OVERLOAD'S RETURNS (`'$cpp_auto_member'(C, M-Ps)', `cpp_auto_fn_now/1';
+  [dcl.spec.auto.general]/11): `auto f(int)' beside `Ev &f(Ev &)' was `'auto' in return type deduced as 'Ev' here but
+  deduced as 'Ev &' in earlier return statement', a valid program refused. A free operator's `auto' result is deduced
+  in the operator's own name (`cpp_item/2''s clause of `operator(Op)' by `cpp_fn_auto_ret/4'), so a class of its body
+  is one class: `return W{a.x + b.x};' over a local W had two. `auto &', `const auto &' and `decltype(auto)' operators
+  by the same road. Gate: `ct_r2.cpp', `ct_r3.cpp'. (1.6.287)
+- A STATIC MEMBER FUNCTION'S VALUE IS DECLARED AT FILE SCOPE (`cpp_static_thunk/4' by `ccl_gdeclare/1';
+  [expr.prim.id.qual], [conv.func]): `ap(cmp)' in a member template was `no matching function for call to 'ap'', since
+  the thunk's type stood in the frame that asked first and was gone with it. Gate: `ct_r2.cpp'. (1.6.287)
+- A LIBRARY BASE'S MEMBER IS A KNOWN NAME WHERE THE READ ASKS (`ccl_cls_bases/3' puts `'$lib'(Class)' in the class's
+  frame, `ccl_lib_base_has/3' asks the header's items; [class.member.lookup]): `[self = shared_from_this()]' in a
+  member of a class over `std::enable_shared_from_this' was `use of undeclared identifier 'shared_from_this''. Gate:
+  `ct_r7.cpp'. (1.6.287)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -16764,6 +16794,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - AN UNDECLARED NAME BEFORE `<...>(` IS A TEMPLATE'S IN A HEAD'S DEFAULT ARGUMENT TOO (C++20's [temp.names]/2):
   `template <int N, int M = f<N>()> struct B;` was a syntax error, since the head stands before the template's body
   ('$ccl_tpdflt', `ccl_targs_adl//1`). `tm_r11.cpp`. (1.6.285)
+- THE UNIT'S INSTANCES STAY WITH THE EVALUATOR WHILE THE TEMPLATES' OWN TEXTS ARE CHECKED (`cpp_outs_keep/1',
+  `'$cpp_kept'/2', `'$cpp_tdef_any''): `std::optional<int> o(5)' in a function template was refused, since the check
+  of the definition asked a constant of an instance that the evaluator had lost. Gate: `ct_r8.cpp'. (1.6.287)
 
 ## Concepts and constraints
 
@@ -16976,6 +17009,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   invalid: no member named 'X' in 'S'`, `'X' following the 'template' keyword does not refer to a template`, or the
   type that has no members (`cpp_unsat_path/2`, `cpp_unsat_type_msg/2`); there was none, and an argument was written
   folded. `tm_w8.cpp`. (1.6.285)
+- A REQUIRES-CLAUSE AFTER A DECLARATOR IS A TEMPLATED FUNCTION'S ALONE (`ccl_treq_check/3' over the heads' stack
+  `'$ccl_tmpld'', `'$ccl_ps_auto'' and the scope's mark `'$tmpld'', `ccl_lam_treq_check/5', `ccl_treq_virtual/1';
+  [dcl.decl.general]/4, [temp.pre]/8, [class.virtual]/6): a template's, one of an `auto' parameter, a templated
+  class's member, its friend's and its local class's; any other is `non-templated function cannot have a requires
+  clause', an explicit specialization's and a virtual function's have clang++'s words of them, and so has an object's.
+  Each was built with no word. Gate: `ct_w2.cpp', `ct_w6.cpp'. (1.6.287)
+- A REQUIRES-EXPRESSION IS ASKED IN THE CLASS WHOSE MEMBER FUNCTION IT STANDS IN (`cpp_expr/3''s clause of
+  `requires_expr' by `cpp_with_req_ctx/2'; [expr.prim.req]): `requires { d + t; }' over a data member d, and over a
+  captured variable in a lambda, was false, a wrong value with no word. Gate: `ct_r2.cpp', `ct_r4.cpp'. (1.6.287)
 
 ## Overload resolution
 
@@ -19399,6 +19441,8 @@ is in `test/cpp/run/`.
 - A BRACED LIST MAKES THE ARRAY THAT A REFERENCE PARAMETER BINDS, OF A CLASS OF DATA ALONE TOO ([dcl.init.list]/3,
   [over.ics.list]): `S<Q, 2> p({{1, true}, {2, false}});` over `const T (&a)[N]` reached the lowering as a list
   (`cpp_copies_`). `tm_r6.cpp`. (1.6.285)
+- A CLASS OPERAND BESIDE A POINTER HAS NO TYPE FOR THE READER (`ccl_type_of/2' of `bin'): `B("app: " + m)' over a
+  std::string m took the constructor of `const char *', a wrong value with no word. Gate: `ct_r8.cpp'. (1.6.287)
 
 ## Lambdas
 
@@ -20098,6 +20142,30 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   '$cpp_lam_this'): `[this]() -> A & { return *this; }` was judged against the closure's type, and refused. A
   closure's type in an instance's note is written as clang writes it, `(lambda at f.cpp:1:10)` (`ir_inst_arg/2`).
   `tm_r8.cpp`, `tm_w10.cpp`, `tm_deep4.cpp`. (1.6.285)
+- A LAMBDA'S SPECIFIERS ARE HELD TO THE LANGUAGE'S (`ccl_lambda_specs//2', `ccl_lambda_spec_words/4';
+  [expr.prim.lambda.general]/4, [dcl.fct]/6): each once, `static' with no `mutable', no capture and no explicit
+  object, `mutable' with no explicit object, `consteval' not after `constexpr'; `static' below C++23 and `constexpr'
+  below C++17 have clang++'s extension words; and the body follows (`ccl_lambda_body_ahead//0', `expected body of
+  lambda expression', whose refusal names its token, `stop_at(K)', so that the statement alone is left out). Each was
+  read and dropped with no word: `[k]() static { return k; }' was built. Gate: `ct_w1.cpp', `ct_w3.cpp'. (1.6.287)
+- A CLOSURE WITH A LAMBDA-CAPTURE HAS NO DEFAULT CONSTRUCTOR AND NO ASSIGNMENT, AND BELOW C++20 NO CLOSURE HAS
+  (`'$cpp_clo_bare'/1', `cpp_closure_bare/1' asked by the traits, `cpp_assign_special/2', `cpp_default_fault/2' and
+  `cpp_deleted_assign_check/2'; [expr.prim.lambda.closure]/15): `std::is_default_constructible_v' and
+  `std::is_copy_assignable_v' of its type were 1, `decltype(l) l2;' was built with members that nothing makes, and `m
+  = l' had no word. Its words name the closure as the program does, `'L' (aka '(lambda at f.cpp:1:34)')', with the two
+  implicit constructors at the lambda's line. Gate: `ct_r4.cpp', `ct_w3.cpp'. (1.6.287)
+- AN EXPLICIT OBJECT'S TYPE SAYS WHETHER A LAMBDA WRITES ITS CAPTURES ([expr.prim.lambda.closure]/5): `[n = 0](this
+  auto &self) { return ++n; }' was `cannot assign to a variable captured by copy in a non-mutable lambda'. Gate:
+  `ct_r3.cpp'. (1.6.287)
+- THE PACK OF A GENERIC LAMBDA'S OWN `auto...' WAITS FOR THE LAMBDA'S CALL (`cpp_auto_packs/3'; [temp.variadic]/8):
+  `[=](auto ...b) { return ((a * b) + ...); }' over a captured pack was `not lowered yet: pack_unexpanded(b)'. Gate:
+  `ct_r4.cpp'. (1.6.287)
+- AN INIT-CAPTURE'S UNDECLARED NAME IS SAID AT ITS TOKEN AND BEFORE THE BODY'S WORDS (`ccl_lambda_init_fault/3';
+  `ir_rc_insert/3''s clause of an error that names its lambda): it stood after them, at the body's last line. Gate:
+  `ct_w3.cpp'. (1.6.287)
+- A LAMBDA'S NAME IN `__PRETTY_FUNCTION__' AND `function_name()' IS CLANG 23'S `(lambda)' (`cpp_pf/3',
+  `cpp_pf_class/2'), where it was `(anonymous class)', clang 18's. Gate: `prettyfn.cpp', `srcloc.cpp', `ct_r5.cpp'.
+  (0.166, 1.6.287)
 
 ## Constant evaluation
 
@@ -23308,6 +23376,26 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   skeleton begins with `coro_params(Line, Copies)`: `cpp_coro_copies/5` makes each copy's declaration, and
   `cpp_coro_body/3` gives the walked body the copies' names. The body read the caller's temporary, which the end of
   the full expression had destroyed. `tm_r12.cpp`. (1.6.285)
+- AN AWAITER THAT IS A VALUE LIVES TO THE END OF ITS FULL EXPRESSION (`cpp_coro_held/4'; [expr.await]/3.4,
+  [class.temporary]/4): `printf("%d", co_await A{1})' destroyed the A before the call that takes its answer. What a
+  suspended statement holds is destroyed where the coroutine is destroyed there (`ir_stmt_/1' of `coro_suspend', its
+  destroy road run as an unwinding). Gate: `ct_r1.cpp'. (1.6.287)
+- AN AGGREGATE PROMISE IS MADE OF THE COROUTINE'S PARAMETERS WHERE THEY FIT ITS MEMBERS (`cpp_promise_init/3';
+  [dcl.fct.def.coroutine]/5.7, P0960), as clang++ has it; it was made with no argument, its members zero. Gate:
+  `ct_r1.cpp'. (1.6.287)
+- A LOCAL CLASS'S COROUTINE IS NO PART OF ITS FUNCTION'S BODY (`cpp_coro_apart/1'): `int main() { struct M { T
+  operator()() { co_return; } }; }' was `'co_return' cannot be used in the 'main' function'. Gate: `ct_r1.cpp'.
+  (1.6.287)
+- A PRIVATE OR PROTECTED BASE IS NO PUBLIC ONE OF THE TYPE INFORMATION (`cpp_rtti_reached/4', `cpp_rtti_chain',
+  `ir_rtti_emit/3''s flags; [except.handle]/3.2): a handler of a private base caught the derived class's object. A
+  HANDLER OF A REFERENCE TO A POINTER BINDS A POINTER (`ir_catch_ptr_ref/4'; [except.handle]/3.3): `catch (B *const
+  &p)' over a thrown `D *' stopped the program. `catch (A &&)' and `catch (void)' have clang++'s words
+  (`ccl_catches_form/2'). Gate: `ct_r8.cpp', `ct_r9.cpp'. (1.6.287)
+- OF SEVERAL CALLS ON ONE LINE EACH HAS ITS OWN COLUMN IN A SOURCE LOCATION (`cpp_srcloc_nth/5';
+  [support.srcloc.cons]): the fills of a default argument are numbered, the calls of the name on the statement's lines
+  counted in the text, and a walk that comes again finds them in the same order; `w(); w();' gave the first's for
+  both. An implicit default constructor is the function of its default member initializers' locations, `Y::Y()'
+  (`cpp_implicit_ctor/5'). Gate: `ct_r5.cpp'. (1.6.287)
 
 ## libc++: how the library is compiled
 
