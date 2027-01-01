@@ -1545,13 +1545,15 @@ cpp_refuse_prog(What) :- ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_prog_
 %% template's -- has no note. Mode is copy (a class's copy-initialization, whose constructors take no user conversion) or call
 cpp_noted(W, [], W) :- !.
 cpp_noted(W, Ns, with_notes(W, Ns)).
-cpp_cand_notes(Mode, C, Cands, As, Ns) :- catch(cpp_cand_keyed(Cands, 1, Mode, C, As, KNs0), _, KNs0 = []),
+cpp_cand_notes(Mode, C, Cands, As, Ns) :- catch(cpp_cand_keyed(Cands, 1, Mode, C, As, KNs9), _, KNs9 = []), cpp_so_keyed(Cands, KNs9, KNs0),
     (   member(cand(P9, _, Ps9, _, fn), Cands), cpp_cand_static(P9, Ps9) -> cpp_cand_statics(KNs0, Cands, KNs), cpp_note_sorted(KNs, S) ; msort(KNs0, S) ), findall(N, ( member(_-N, S), N \== none ), Ns).
 %% ... a member that the object fits not, whose words are the object's before any argument's (1.6.285; clang's DiagnoseBadConversion of the first bad conversion): `c.k(1, 1)' over `int k(B, int)' of a const c
-cpp_cand_obj_bad(C, L, Ps, T) :- catch(cpp_obj_expr_now(O), _, fail), catch('$cpp_cls'(C, cls(_, _, Ms, _, _, _)), _, fail), is_list(Ms), member(method(L, Qs, _, M9, Ps9, _, _), Ms), Ps9 == Ps, cpp_cand_named(M9), !, \+ memberchk(static, Qs),
+cpp_cand_obj_bad(C, L, Ps, T) :- catch(cpp_obj_expr_now(O), _, fail), catch('$cpp_cls'(C, cls(_, _, Ms, _, _, _)), _, fail), is_list(Ms), member(method(L9, Qs, _, M9, Ps9, _, _), Ms), cpp_cand_named(M9), cpp_cand_shown(C, M9, L9, Ps9, L, Ps), !, \+ memberchk(static, Qs),
     (   cpp_this_misfit(Qs, K), K \== const -> atomic_list_concat(['expects an ', K, ' for object argument'], T)
-    ;   \+ cpp_const_viable(Qs), cpp_obj_const_now(const), cpp_src_words(cpp_arg_words(O, S0)), ( sub_atom(S0, 0, _, _, 'const ') -> S = S0 ; atom_concat('const ', S0, S) ), atomic_list_concat(['''this'' argument has type ''', S, ''', but method is not marked const'], T) ).
-cpp_cand_static(in(C, L), Ps) :- catch('$cpp_cls'(C, cls(_, _, Ms, _, _, _)), _, fail), is_list(Ms), member(method(L, Qs, _, M9, Ps9, _, _), Ms), Ps9 == Ps, cpp_cand_named(M9), !, memberchk(static, Qs).
+    ;   \+ cpp_const_viable(Qs), cpp_obj_const_now(const), cpp_src_words(cpp_arg_words(O, S0)), ( ( sub_atom(S0, 0, _, _, 'const ') ; sub_atom(S0, _, _, _, ''' (aka ''const ') ) -> S = S0 ; atom_concat('const ', S0, S) ), atomic_list_concat(['''this'' argument has type ''', S, ''', but method is not marked const'], T) ).
+cpp_cand_static(in(C, L), Ps) :- catch('$cpp_cls'(C, cls(_, _, Ms, _, _, _)), _, fail), is_list(Ms), member(method(L9, Qs, _, M9, Ps9, _, _), Ms), cpp_cand_named(M9), cpp_cand_shown(C, M9, L9, Ps9, L, Ps), !, memberchk(static, Qs).
+%% ... by its definition out of the class too, which the note shows (1.6.300)
+cpp_cand_shown(C, M, L0, Ps0, L, Ps) :- ( L0 == L, Ps0 == Ps -> true ; catch(cpp_out_shown(C, M, L0, Ps0, L1, Ps1), _, fail), L1 == L, Ps1 == Ps ).
 %% ... the member of the name that the call has, of several on one line (1.6.295)
 cpp_cand_named(M) :- ( nb_current('$cpp_cand_name', N), N \== none -> M == N ; true ).
 cpp_cand_statics(KNs, Cs, Out) :- msort(KNs, Ks0), findall(I-(K1-N), ( member(K-N, Ks0), N \== none, ( K = k(1, F, Wn, I), is_list(Wn) -> N = n(P, _), ( member(cand(P, _, Ps, _, fn), Cs), cpp_cand_static(P, Ps) -> W1 = static(Wn) ; W1 = Wn ), K1 = k(1, F, W1) ; K = k(X1, X2, X3, I), K1 = k(X1, X2, X3) ) ), Ks1), keysort(Ks1, Ks2), findall(X, member(_-X, Ks2), Out).

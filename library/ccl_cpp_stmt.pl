@@ -1079,7 +1079,8 @@ cpp_conv_to(_, id(F), T0, id(Name)) :- atom(F), \+ cpp_local(F), cpp_using_key(F
     cpp_params_key(Ps1, K), cpp_fn_of_target(KF, K, V1, Ps, Vt, D), !, cpp_fn_name_va(KF, Ps, Vt, D, Name), cpp_use_fn(KF, Ps, Name), ( D == no -> cpp_use_mangled(KF, Ps, Name) ; true ).
 cpp_conv_to(_, id(F), T0, id(Name)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), once(catch('$cpp_using_join'(F, _), _, fail)), cpp_fn_target(T0, fn(_, Ps1, V1)), cpp_params_key(Ps1, K),   % ... of two using-declarations of one name (1.6.214): `using a::f; using b::f; int (*p)(double) = f;'
     ( F1 = F ; '$cpp_using_join'(F, F1) ), cpp_fn_of_target(F1, K, V1, Ps, Vt, D), !, cpp_fn_name_va(F1, Ps, Vt, D, Name), cpp_use_fn(F1, Ps, Name), ( D == no -> cpp_use_mangled(F1, Ps, Name) ; true ).
-cpp_conv_to(_, id(F), T0, id(Name)) :- atom(F), \+ cpp_local(F), cpp_fn_valset(F), cpp_fn_target(T0, fn(_, Ps1, V1)),   % AN OVERLOAD SET NAMED AS A VALUE IS CHOSEN BY ITS TARGET ([over.over]; 0.99): `int (*pi)(int) = twice' beside `double twice(double)'
+cpp_conv_to(_, id(F), T0, id(Name)) :- atom(F), \+ cpp_local(F), ( cpp_fn_valset(F) -> true ; nb_getval('$cpp_in_lib', no), cpp_fn_template(F) ), cpp_fn_target(T0, fn(_, Ps1, V1)),   % (one plain function beside templates too, which wins, [over.over]/4; 1.6.300)
+      % AN OVERLOAD SET NAMED AS A VALUE IS CHOSEN BY ITS TARGET ([over.over]; 0.99): `int (*pi)(int) = twice' beside `double twice(double)'
     cpp_params_key(Ps1, K), cpp_fn_of_target(F, K, V1, Ps, Vt, D), !, cpp_fn_name_va(F, Ps, Vt, D, Name), cpp_use_fn(F, Ps, Name), ( D == no -> cpp_use_mangled(F, Ps, Name) ; true ).   % ... and by its ellipsis (1.6.38); one that another unit defines by its symbol (1.6.214)
 cpp_conv_to(How, addr(id(F)), T0, addr(E)) :- atom(F), \+ cpp_local(F), cpp_fn_valset(F), cpp_conv_to(How, id(F), T0, E), E \== id(F), !.
 %% ... AND A FUNCTION TEMPLATE'S NAME IS ITS SPECIALIZATION FOR THE TARGET ([over.over]/2, [temp.deduct.funcaddr]; 1.6.214): `int (*p)(int) = h;' over
@@ -1113,9 +1114,11 @@ cpp_conv_arm(How, A, T0, A2) :- ccl_global('$cpp_temps', R, none), is_list(R), !
     ;   nb_setval('$cpp_temps', R), fail ).
 cpp_conv_arm(How, A, T0, A1) :- cpp_conv_to(How, A, T0, A1).
 %% ... the member template of a name whose parameters and result deduce from the target's, and its instance ([temp.deduct.funcaddr]; 1.6.214)
-cpp_mt_target(C, N, K, R, Ps, V, Name, m(R2, Ps2, V)) :- '$cpp_mt'(C, N, TPs, Mem), Mem = method(_, Qs, Ret, _, Ps0, V0, _), ( memberchk(static, Qs) -> K == static ; K == member ), cpp_fn_q(V, Vt, TQs), cpp_va_eq(V0, Vt), ( K == static -> true ; cpp_method_mfq(Qs, MQs), cpp_mfq_fits(MQs, TQs) ),
-    catch(cpp_in_class(C, ( cpp_match_target_all(Ps0, Ps, TPs, [], B0), cpp_match_target(Ret, R, TPs, B0, B1), cpp_target_ret_same(Ret, R, TPs, B1), cpp_bind_defaults(TPs, B1, B), cpp_constraints_hold(N, TPs, B) )), error(not_lowered(_), _), fail), !,
-    cpp_member_instance_of(C, N, TPs, Mem, B, Name), cpp_subst(fn(Ret, Ps0), B, fn(R1, Ps1)), cpp_in_class(C, ( cpp_type_or_self(R1, R2), cpp_plain_params(Ps1, Ps2) )).
+cpp_mt_target(C, N, K, R, Ps, V, Name, m(R2, Ps2, V)) :- findall(t(Mem, TPs, h(function(L, Qs, Ret, N, Ps0, V0, Bd), B)), ( '$cpp_mt'(C, N, TPs, Mem), Mem = method(L, Qs, Ret, _, Ps0, V0, Bd), once(cpp_mt_holds(C, N, K, TPs, Mem, R, Ps, V, B)) ), Ts), Ts = [T1|Tr],
+    ( Tr \== [], nb_getval('$cpp_in_lib', no), cpp_in_class(C, cpp_target_best(Ts, T2)) -> T = T2 ; T = T1 ), T = t(Mem1, TPs1, h(function(_, _, Ret1, _, Ps1, _, _), B1)), !,   % the more specialized of several (1.6.300)
+    cpp_member_instance_of(C, N, TPs1, Mem1, B1, Name), cpp_subst(fn(Ret1, Ps1), B1, fn(R1, Ps3)), cpp_in_class(C, ( cpp_type_or_self(R1, R2), cpp_plain_params(Ps3, Ps2) )).
+cpp_mt_holds(C, N, K, TPs, method(_, Qs, Ret, _, Ps0, V0, _), R, Ps, V, B) :- ( memberchk(static, Qs) -> K == static ; K == member ), cpp_fn_q(V, Vt, TQs), cpp_va_eq(V0, Vt), ( K == static -> true ; cpp_method_mfq(Qs, MQs), cpp_mfq_fits(MQs, TQs) ),
+    catch(cpp_in_class(C, ( cpp_match_target_all(Ps0, Ps, TPs, [], B0), cpp_match_target(Ret, R, TPs, B0, B1), cpp_target_ret_same(Ret, R, TPs, B1), cpp_bind_defaults(TPs, B1, B), ( nb_getval('$cpp_in_lib', no) -> cpp_target_exact(Ps0, Ps, B) ; true ), cpp_constraints_hold(N, TPs, B) )), error(not_lowered(_), _), fail).
 %% the overload of a set of one key that a pointer's target takes is named by the target's ellipsis (1.6.38, cpp_fn_name_va/5),
 %% whichever definition of the key gives the parameters: `int (*q)(int, ...) = f' beside `int f(int)' took the plain one
 cpp_fn_of_target(F, K, V1, Ps, Vt, yes) :- cpp_fn_q(V1, V2, _), ( V2 == true -> Vt = true ; Vt = false ), '$cpp_fn'(F, K1, Ps, yes, _), K1 \== K, ccl_enif_of(Ps, Cs), ccl_enif_taut(Cs), cpp_enif_core(Ps, K0, _), K0 == K, !.   % clang's enable_if whose conditions are true with no argument, before the plain one (1.6.196)
@@ -1130,6 +1133,7 @@ cpp_va_eq(V0, Vt) :- ( V0 == true -> Vt == true ; Vt \== true ).
 %% the keys that two using-declarations of one function's name brought together (cpp_using_sets/4), and the function of them that a target takes (1.6.214)
 cpp_uj_keys(F, Ks) :- atom(F), sub_atom(F, 0, _, _, '$uj'), findall(K, '$cpp_using_join'(F, K), Ks), Ks \== [].
 cpp_uj_pick(Ks, fn(_, Ps1, V1), Name) :- cpp_params_key(Ps1, K), member(F, Ks), cpp_fn_ready(F), cpp_fn_of_target(F, K, V1, Ps, Vt, D), !, cpp_fn_name_va(F, Ps, Vt, D, Name), cpp_use_fn(F, Ps, Name), ( D == no -> cpp_use_mangled(F, Ps, Name) ; true ).
+cpp_uj_pick(Ks, FnT, Name) :- nb_getval('$cpp_in_lib', no), findall(t(k(F, K), TPs, H), ( member(F, Ks), cpp_fn_template(F), cpp_target_picks(F, FnT, _, Ts), member(t(K, TPs, H), Ts) ), Ts1), Ts1 = [_, _|_], cpp_target_best(Ts1, t(k(F1, _), _, _)), cpp_deduce_target(F1, FnT, Name), !.   % the more specialized of all the namespaces' (1.6.300)
 cpp_uj_pick(Ks, FnT, Name) :- member(F, Ks), cpp_fn_template(F), cpp_deduce_target(F, FnT, Name), !.
 cpp_ns_set_key(P, N, K) :- nb_getval('$cpp_in_lib', no), cpp_ns_key(P, N, K0), K0 \== N, !, cpp_fn_valset(K0), K = K0.   % a set of the namespace's own beside another scope's of the name, before its walk (1.6.214)
 cpp_ns_set_key(_, N, N) :- \+ cpp_local(N), cpp_fn_valset(N).   % a keyed set reaches the road as id(Key) already (1.6.39's broken copy NS4)
@@ -3075,8 +3079,10 @@ cpp_aggregate_inits(Data0, Es00, Obj, L, Inits) :- cpp_paren_values(Es00, Es0), 
     cpp_agg_listed(Es00, Es0, cpp_agg_inits(Data, Es, Defs, Obj, L, Inits)).
 %% ... WHOSE ITEMS NARROW NOT, WHERE THEY ARE A LIST'S ([dcl.init.list]/7; 1.6.295): `D d{1, 2.5};' over `struct B { int a, b; }; struct D : B { };' was built, with the warning of the constant alone, and so was each object with a
 %% base that a member, an argument, a return or an element made; a parenthesized value's conversion may narrow
-cpp_agg_listed(Es00, Es0, G) :- ( nb_current('$cpp_agg_list', K0) -> true ; K0 = no ), ( Es00 == Es0 -> K = yes ; K = no ), nb_setval('$cpp_agg_list', K),
+cpp_agg_listed(Es00, Es0, G) :- ( nb_current('$cpp_agg_list', K0) -> true ; K0 = no ), ( nb_current('$cpp_agg_asked', yes) -> nb_setval('$cpp_agg_asked', no), K = no ; Es00 == Es0 -> K = yes ; K = no ), nb_setval('$cpp_agg_list', K),
     ( catch(G, E, ( nb_setval('$cpp_agg_list', K0), throw(E) )) -> nb_setval('$cpp_agg_list', K0) ; nb_setval('$cpp_agg_list', K0), fail ).
+%% ... and `P(301, 2)' and `new P(301, 2)' of C++20 (1.6.300): these narrow, and a list in braces has been asked before its values come here; they were `constant expression evaluates to 301 which cannot be narrowed' since 1.6.295
+cpp_agg_asked_vals(Data, Vs, Obj, L, Inits) :- nb_setval('$cpp_agg_asked', yes), ( catch(cpp_aggregate_vals(Data, Vs, Obj, L, Inits0), E, true) -> nb_setval('$cpp_agg_asked', no), ( nonvar(E) -> throw(E) ; Inits = Inits0 ) ; nb_setval('$cpp_agg_asked', no), fail ).
 cpp_agg_narrow(MT, E) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_agg_list', yes), E \== '$no_item', E \= '$anon_item'(_, _) -> ( E = init(_) -> ( cpp_class_of_type(MT, _) -> true ; cpp_narrow_list(MT, E) ) ; cpp_item_at(E, cpp_narrow_item(MT, E)) ) ; true ).
 %% ... AND THOSE OF ONE THAT A MEMBER TAKES END WITH ITS INITIALIZER (1.6.214; [class.temporary]/4, [class.base.init]/9): `int k = T(4).g();' in an aggregate was
 %% `undeclared('$tmp_3')'. The statement that names a temporary has it declared before it and destroyed after it

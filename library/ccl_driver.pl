@@ -3874,6 +3874,7 @@ dr_value_text(bad_dynamic_cast(A, B), ['cannot use dynamic_cast to convert from 
 dr_value_text(not_a_class(A), ['''', A, ''' is not a class type']).
 dr_value_text(dynamic_target(B), ['invalid target type ''', B, ''' for dynamic_cast; target type must be a reference or pointer type to a defined class']).
 dr_value_text(overload_address(F, T), ['address of overloaded function ''', S, ''' does not match required type ''', T, '''']) :- dr_short_name(F, S).   % (1.6.214, cpp_set_misfit/3)
+dr_value_text(overload_ambiguous(F), ['address of overloaded function ''', S, ''' is ambiguous']) :- dr_short_name(F, S).
 dr_value_text(overload_cast(F, T), ['address of overloaded function ''', S, ''' cannot be static_cast to type ''', T, '''']) :- dr_short_name(F, S).
 dr_value_text(overload_unresolved, ['reference to overloaded function could not be resolved; did you mean to call it?']).
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).

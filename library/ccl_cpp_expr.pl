@@ -5141,7 +5141,7 @@ cpp_temporary(T, C, [A], stmt_expr(block(Ss))) :- cpp_temp_copy([A], C), cpp_agg
 cpp_temporary(T, C, As, stmt_expr(block(Ss))) :- cpp_not_abstract(C), cpp_aggregate_class(C), As \== [], \+ cpp_temp_copy(As, C),   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `_InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
     cpp_class_l(C, cls(_, Data, _, Defs, _)), ( member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC) -> true ; Defs \== [] -> true ; cpp_temp_elems(C, Data) -> true ; cpp_implicit_ctor_needed(C) -> true ; cpp_dtor(C, _), ccl_global('$cpp_temps', Ts9, none), is_list(Ts9) ), !,   % ... and one with a destructor (1.6.196): `f(D{1})', `D{8};' and `D{7}.v' over `struct D { int v; ~D(); }' were literals that nothing destroyed ... AND ONE WITH A DEFAULT MEMBER INITIALIZER (1.6.56): a compound literal of the items alone gave such a member zero, `Z{6}.d' over `int d = a + 2;'
     ( cpp_temp_elems(C, Data), findall(item([], A9), member(A9, As), Its9), catch(cpp_agg_values(Data, Its9, As9), error(not_lowered(_), _), fail) -> true ; As9 = As ),
-    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_vals(Data, As9, id(Tmp), 0, Inits),
+    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_agg_asked_vals(Data, As9, id(Tmp), 0, Inits),
     (   cpp_dtor(C, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]), Ss0 = Inits   % declared by the statement, destroyed with it (or elided into a result)
     ;   Ss0 = [declaration(0, none, T, [var(Tmp, T, none)])|Inits] ),
     append(Ss0, [expr(0, id(Tmp))], Ss).
@@ -5814,7 +5814,7 @@ cpp_arg_conv_exact(PT0, A) :- cpp_class_of_type_of(A, D), catch(cpp_type_or_self
 %% compound literal of its values
 cpp_new(Spec, T, As, E) :- cpp_class_of_type(T, C), cpp_paren_aggregate(T, As), !, cpp_new_line(NL),   % ... at the statement's line (1.6.120): its words had none
     ccl_gensym('$new', P), PT = ptr([], T), ccl_declare(P, PT), cpp_class_l(C, cls(_, Data, _, _, _)),
-    cpp_aggregate_vals(Data, As, deref(id(P)), NL, Inits), cpp_new_block(Spec, T, garbage, P, Inits, E).
+    cpp_agg_asked_vals(Data, As, deref(id(P)), NL, Inits), cpp_new_block(Spec, T, garbage, P, Inits, E).
 cpp_new(Spec, T, As, E) :- \+ cpp_class_of_type(T, _), \+ ccl_resolve_type(T, arr(_, _)), cpp_paren_aggregate(T, As), !, cpp_new_line(NL),
     findall(item([], A), member(A, As), Items0), cpp_list_sans_empty(keep, T, init(Items0), IL), cpp_set_items(IL, T, IS), ccl_gensym('$new', P), PT = ptr([], T), ccl_declare(P, PT),
     cpp_init_place(T, deref(id(P)), Pl), cpp_new_block(Spec, T, garbage, P, [expr(NL, assign('=', Pl, compound_lit(T, IS)))], E).
@@ -5871,7 +5871,7 @@ cpp_new_at(Init, Ps, T, As00, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), (
 cpp_new_at(_, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))])|Ss]))) :-   % AN AGGREGATE CLASS FROM VALUES (cpp_paren_aggregate/2, 0.197): `v.emplace_back(14)' places it so (std::construct_at)
     cpp_class_of_type(T, C), cpp_paren_aggregate(T, As), !,
     ccl_gensym('$at', N), PT = ptr([], T), ccl_declare(N, PT), cpp_class_l(C, cls(_, Data, _, _, _)),
-    cpp_aggregate_vals(Data, As, deref(id(N)), 0, Inits), append(Inits, [expr(0, id(N))], Ss).
+    cpp_agg_asked_vals(Data, As, deref(id(N)), 0, Inits), append(Inits, [expr(0, id(N))], Ss).
 cpp_new_at(_, [P], T, [V], stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), expr(0, born(deref(id(N)), V1)), expr(0, id(N))]))) :-   % ... nor over a call's prvalue of the class, which is the object (1.6.196, cpp_born_value/2)
     cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_born_elided(V, C, V1), !, ccl_gensym('$at', N), PT = ptr([], T), ccl_declare(N, PT).
 cpp_new_at(_, [P], T, [V], stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))]), S, expr(0, id(N))]))) :-   % ... nor over a temporary of the class, `new M[2]{M(30), 31}' (1.6.196)
@@ -6153,7 +6153,7 @@ cpp_delete_nonptr(X1, A) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(X1, 
     R = base(_, _), \+ ( catch(cpp_class_of_type(T, C), _, fail), cpp_class_method(C, operator(conv(_)), _, _, _, _) ), ir_val_text(X1, T, A), atom(A), !.
 cpp_new_placed(Ctx, Ps1, N0, E) :-
     (   cpp_new_valued(N0, '$copied'(T0), As) -> cpp_type(T0, T), cpp_exprs(Ctx, As, As1), ( cpp_class_of_type(T, C) -> true ; C = none ), ( As1 = [A1] -> nb_setval('$cpp_noctor_how', copy(C, T, A1)) ; true ), cpp_ambig_to(T0, cpp_as_copy_init(C, cpp_new_at(Ps1, T, As1, E)))   % a global's `= E' is a copy-initialization (1.6.196, cpp_dynamic_init/6)
-    ;   cpp_new_valued(N0, T0, As) -> cpp_type(T0, T), cpp_exprs(Ctx, As, As10), ( As10 = [X0], nb_getval('$cpp_in_lib', no), catch(cpp_braced_scalar_type(T), _, fail) -> cpp_value_from(direct, T, X0, X9), As1 = [X9] ; As1 = As10 ), cpp_new_at(Ps1, T, As1, E)
+    ;   cpp_new_valued(N0, T0, As) -> cpp_type(T0, T), cpp_exprs(Ctx, As, As10), ( As10 = [X0], nb_getval('$cpp_in_lib', no), catch(cpp_braced_scalar_type(T), _, fail) -> cpp_value_from(direct, T, X0, X9), As1 = [X9] ; As1 = As10 ), ( N0 = new_brace(_, _), As1 = [_|_], catch(cpp_class_of_type(T, C9), _, fail), cpp_aggregate_class(C9) -> cpp_new_narrow(T, As1) ; true ), cpp_new_at(Ps1, T, As1, E)
     ;   N0 = new_default(T0) -> cpp_type(T0, T), cpp_new_at(default, Ps1, T, [], E)   % `new (p) T' (0.127)
     ;   N0 = new_array(T0, N), Ps1 = [P1] -> cpp_new_at_array(Ctx, P1, T0, N, none, E)
     ;   N0 = new_array_init(T0, N, Items), Ps1 = [P1] -> cpp_new_at_array(Ctx, P1, T0, N, Items, E)

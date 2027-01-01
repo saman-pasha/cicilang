@@ -179,7 +179,7 @@ cpp_ics_value(T, PT, v(b(CV, class(D)), Cat, X, AT, A), M, B, S) :- !,
     (   M \== user -> S = none
     ;   cpp_ics_closure(D), T \= p(_, f(_, _, _, _)), ( cpp_generic_closure(D) -> true ; \+ ( T = b(_, arith(Sb)), cpp_ics_bool(Sb) ) ) -> S = none   % a closure converts to a pointer to a function alone, which is a truth value
     ;   cpp_ics_convs(D, v(b(CV, class(D)), Cat, X, AT, A), Cs), findall(user(F, std(K, B, T)), ( member(cf(F, R0), Cs), cpp_ics_result(R0, R1), catch(cpp_ics_ret_type(F, RT), _, fail), cpp_ics_ptype_std(PT, PT1), cpp_ics_std(R1, T, none, RT, PT1, K) ), Us), cpp_ics_one_of(Us, S) ).
-cpp_ics_value(p([], b([], arith(K))), _, v(a(_, b([const], arith(K))), _, str, _, _), _, _, S) :- !, S = strw.   % a literal's characters as no constants', clang's extension, worse than an ellipsis
+cpp_ics_value(p([], b([], arith(K))), _, v(a(_, b([const], arith(K))), _, str, _, A), _, _, S) :- ( A = str(_) ; A = wstr(_) ), !, S = strw.   % a literal's characters as no constants', clang's extension, worse than an ellipsis
 cpp_ics_value(T, PT, v(U, _, X, AT, _), _, B, S) :- ( U = b(_, scoped(_)), T \== U -> cpp_ics_bare(U, U0), ( U0 == T -> S = std(c(1, id), B, T) ; S = none ) ; cpp_ics_decay(U, U1), cpp_ics_bare(U1, U2), ( cpp_ics_ptype_std(PT, PT1), cpp_ics_std(U2, T, X, AT, PT1, C) -> S = std(C, B, T) ; S = none ) ).
 cpp_ics_ptype_std(PT, PT1) :- cpp_type_or_self(PT, PT0), ccl_unref(PT0, PT1).
 cpp_ics_result(R0, R) :- ( ( R0 = lr(R1) ; R0 = rr(R1) ) -> true ; R1 = R0 ), cpp_ics_decay(R1, R2), cpp_ics_bare(R2, R).

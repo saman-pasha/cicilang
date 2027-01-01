@@ -149,14 +149,14 @@ cpp_lk_term(tmpl(N, As), e(P, Hs, Bs, Tm), tmpl(N, As1)) :- !, ( Tm = targ(_) ->
 cpp_lk_term(template(L, TPs, I), e(P, Hs0, Bs, _), template(L, TPs1, I1)) :- !, ( is_list(TPs) -> findall(N, ( member(tparam(_, N, _), TPs), atom(N), '$lk_nm'(N) ), Hs1) ; Hs1 = [] ), append(Hs1, Hs0, Hs), E = e(P, Hs, Bs, yes), cpp_lk_term(TPs, E, TPs1),   % (its parameters' names hide the functions', [basic.scope.temp])
     cpp_lk_term(I, E, I1).
 cpp_lk_term(T, E, T1) :- T =.. [F|As], E = e(P, Hs, Bs, Tm), ( cpp_lk_hides(F, As, T, P, Hs1), Hs1 \== [] -> append(Hs1, Hs, Hs2) ; Hs2 = Hs ), cpp_lk_term(As, e(P, Hs2, Bs, Tm), As1), T1 =.. [F|As1].
-cpp_lk_asked(N0, e(_, Hs, _, _), N) :- cpp_lk_written(N0, N), '$lk_nm'(N), \+ memberchk(N, Hs).
+cpp_lk_asked(N0, e(_, Hs, _, _), N) :- cpp_lk_written(N0, N), '$lk_nm'(N), \+ memberchk(N, Hs), \+ memberchk('$unknown', Hs).   % (in a class with a base that is not told here the older roads have the name, 1.6.300: `print(4)' of a class over `H<B>::type' was `use of undeclared identifier')
 %% ... a name as a value: one namespace's functions by its key or its path, several namespaces' as a set, whose function the target chooses (cpp_uj_pick/3), and a name that the place does not find is none
 cpp_lk_value(none, N, E, id, '$lkno'(N, Sg)) :- cpp_lk_sug(N, E, value, none, Sg).
 cpp_lk_value(none, N, E, path(Q), scoped(Q, '$lkno'(N, Sg))) :- cpp_lk_sug(N, E, value, Q, Sg).
 cpp_lk_value(fns(Ds), N, e(_, _, _, Tm), K, V) :- cpp_lk_paths(Ds, Ps), ( Ps = [D1] -> ( Tm = targ(_) -> Es = all ; Es = Ds ), cpp_lk_put(v(K, N, D1, Es), V) ; \+ Tm = targ(_), cpp_lk_put(s(N, Ps), V) ).
 cpp_lk_hides(F, As, T, P, Hs) :- ( memberchk(F, [function, method, ctor, ctor_def, dtor, dtor_def, lambda, class, struct, requires_expr]) -> true ; F == var, As = [scoped(_, _)|_] ), !,   % (a static member's initializer out of its class is in the class's scope)
     cpp_lk_own(As, As1), cpp_declared_list(As1, [], Ds), cpp_ns_named_path(P, NP), ( nb_current('$cpp_nsrw_at', At0) -> true ; At0 = none ), nb_setval('$cpp_nsrw_at', at(NP)),
-    ( catch(cpp_rename_class_names(T, [], Cs), _, fail) -> true ; Cs = [] ), nb_setval('$cpp_nsrw_at', At0), append(Ds, Cs, Hs0), findall(N, ( member(N, Hs0), atom(N), '$lk_nm'(N) ), Hs).
+    ( catch(cpp_rename_class_names(T, [], Cs), _, fail) -> true ; Cs = [] ), nb_setval('$cpp_nsrw_at', At0), append(Ds, Cs, Hs0), findall(N, ( member(N, Hs0), atom(N), ( '$lk_nm'(N) -> true ; N == '$unknown' ) ), Hs).
 %% ... a friend is no member
 cpp_lk_own([], []).
 cpp_lk_own([A|As], [B|Bs]) :- ( is_list(A), \+ \+ ( member(M, A), nonvar(M), cpp_lk_friend_member(M) ) -> findall(M, ( member(M, A), \+ cpp_lk_friend_member(M) ), B) ; B = A ), cpp_lk_own(As, Bs).
@@ -254,3 +254,88 @@ cpp_lk_unsay(N, L) :- atomic_list_concat(['use of undeclared identifier ''', N, 
 cpp_lk_says(E, M, L) :- nonvar(E), E = error(R, _), nonvar(R), ( R = refusal(M0, here(_, L0)) ; R = refusal2(M0, _, here(_, L0)) ; R = said([err(_, L0, _, [M0|_])|_]) ), L0 == L, atom(M0), sub_atom(M0, 0, _, _, M), !.
 cpp_lk_none_word(none, N, Sg, W) :- !, ( Sg = s(T0, DL, _, _) -> ( T0 = simply(T) -> true ; T = T0 ), atomic_list_concat(['use of undeclared identifier ''', N, '''; did you mean ''', T, '''?'], W1), W = with_notes(fault([W1]), [n(DL, ['''', T, ''' declared here'])]) ; W = undeclared_use(N) ).
 cpp_lk_none_word(P, N, Sg, W) :- cpp_ns_words(P, NS), ( Sg = s(T, DL, _, _) -> ( T = simply(T1) -> true ; T1 = T ), W = with_notes(no_member_but(N, NS, T), [n(DL, ['''', T1, ''' declared here'])]) ; W = no_member_in(N, NS) ).
+%% THE ORDER OF THE FUNCTIONS THAT A NAME FINDS, clang's (1.6.300; Sema::CppLookupName, LookupResult::resolveKind): the notes of a set that is given no target stand in it, and those of a call's candidates of
+%% another count of parameters, which the sort of the candidates leaves as the set had them. A scope that is open at the use gives its functions first, the last declared first and a using-declaration's
+%% in its place; then its namespace gives them all, and each namespace that a using-directive brings there, in the order of their first declarations; of a function found twice the second goes, and the
+%% list's last one takes its place. A path's are its namespace's alone. The scopes are read from the file's words, where such notes are made and nowhere else.
+%% cpp_so_order(+Es, -Fs): Es the set's functions e(Key, Signature), Fs the same in the lookup's order; it fails where the use is not found
+cpp_so_order(Es, Fs) :- Es = [_, _|_], Es = [e(K0, _)|_], cpp_bare_name(K0, N), nb_current('$cpp_line', L0), integer(L0), cpp_so_line(L0, F, U), catch(dr_en_toks(F, Ts), _, fail), cpp_so_scan(Ts, N, U, no, [], so([], [], [], []), St), St = at(Q, so(Ws, P, NUs0, NDs0)), reverse(NUs0, NUs), reverse(NDs0, NDs),
+    findall(K, ( member(e(K, _), Es) ; '$cpp_using_join'(_, K), cpp_bare_name(K, N) ), Ks0), sort(Ks0, Ks), cpp_so_entities(Ks, F, U, Xs), Db = db(Xs, NUs, NDs, U),
+    ( Q = [_|_] -> cpp_so_resolve(Q, P, T), cpp_so_qual(T, Db, As) ; cpp_so_noms(Ws, P, NDs, Ms), cpp_so_out(Ws, P, Db, Ms, As) ), As \== [],
+    findall(E, ( member(E, As), memberchk(E, Es) ), Fs0), Fs0 \== [], findall(E, ( member(E, Es), \+ memberchk(E, Fs0) ), Fs1), append(Fs0, Fs1, Fs).
+cpp_so_line(L, F, U) :- ( ccl_line_plain(L, F, U) -> true ; nb_current('$ccl_src_file', F), U = L ).
+%% ... a declaration's place in the use's file; another file's functions come before it
+cpp_so_pos(L, F, P) :- ( ccl_line_plain(L, F1, P1) -> ( F1 == F -> P = P1 ; P = 0 ) ; P = L ).
+%% the words up to the use: the open scopes, a block w(b, Line, Uses, Directives) and a namespace's w(Path, Line, [], []), the innermost first, and each namespace's using-declarations of the name and
+%% its directives, the last first; Sg the path's segments before the word, Fl whether `::' stands there
+cpp_so_scan([], _, _, _, _, St, at([], St)).
+cpp_so_scan([tok(K, V, L)|R], N, U, Fl, Sg, St, At) :-
+    (   K == id, V == N, L >= U, Fl \== id, Fl \== ty -> ( Fl == sep -> reverse(Sg, Q) ; Q = [] ), At = at(Q, St)   % (not where a type stands before it, a declaration)
+    ;   L > U + 40 -> At = at([], St)
+    ;   K == id -> ( Fl == sep -> Sg1 = [V|Sg] ; Sg1 = [V] ), cpp_so_scan(R, N, U, id, Sg1, St, At)
+    ;   K == p -> ( V == '::' -> ( Fl == id -> Sg1 = Sg ; Sg1 = [global] ), cpp_so_scan(R, N, U, sep, Sg1, St, At) ; V == '{' -> St = so(Ws, P, Us, Ds), cpp_so_scan(R, N, U, no, [], so([w(b, L, [], [])|Ws], P, Us, Ds), At)
+        ;   V == '}' -> cpp_so_close(St, St1), cpp_so_scan(R, N, U, no, [], St1, At) ; cpp_so_scan(R, N, U, no, [], St, At) )
+    ;   K == kw, cpp_so_word(V, L, R, N, St, St1, R1) -> cpp_so_scan(R1, N, U, no, [], St1, At)
+    ;   K == kw, \+ memberchk(V, [return, else, do, case, throw, sizeof, co_return, co_await, co_yield, and, or, not]) -> cpp_so_scan(R, N, U, ty, [], St, At)
+    ;   cpp_so_scan(R, N, U, no, [], St, At) ).
+cpp_so_close(so([w(_, _, _, _)|Ws], _, Us, Ds), so(Ws, P1, Us, Ds)) :- !, ( member(w(P1, _, _, _), Ws), P1 \== b -> true ; P1 = [] ).
+cpp_so_close(St, St).
+cpp_so_word(namespace, L, R, _, so(Ws, P, Us, Ds), so([w(P1, L, [], [])|Ws], P1, Us, Ds), R1) :- cpp_so_segs(R, Q, [tok(p, '{', _)|R1]), append(P, Q, P1).
+cpp_so_word(extern, L, [tok(K, _, _), tok(p, '{', _)|R], _, so(Ws, P, Us, Ds), so([w(P, L, [], [])|Ws], P, Us, Ds), R) :- K \== p, K \== id, K \== kw.
+cpp_so_word(using, L, [tok(kw, namespace, _)|R], _, St, St1, R1) :- cpp_so_segs(R, Q, R1), Q \== [], cpp_so_add(St, d, L, Q, St1).
+cpp_so_word(using, L, R0, N, St, St1, R1) :- ( R0 = [tok(kw, typename, _)|R] -> true ; R = R0 ), cpp_so_segs(R, Q0, R1), append(Q, [N], Q0), Q \== [], R1 = [tok(p, X, _)|_], memberchk(X, [';', ',']), cpp_so_add(St, u, L, Q, St1).
+cpp_so_add(so([w(b, B, Us, Ds)|Ws], P, NUs, NDs), K, L, Q, so([w(b, B, Us1, Ds1)|Ws], P, NUs, NDs)) :- !, ( K == u -> Us1 = [L-Q|Us], Ds1 = Ds ; Us1 = Us, Ds1 = [L-Q|Ds] ).
+cpp_so_add(so(Ws, P, NUs, NDs), K, L, Q, so(Ws, P, NUs1, NDs1)) :- ( K == u -> NUs1 = [g(P, L, Q)|NUs], NDs1 = NDs ; NUs1 = NUs, NDs1 = [g(P, L, Q)|NDs] ).
+cpp_so_segs([tok(p, '::', _)|R], [global|Q], R1) :- !, cpp_so_segs(R, Q, R1).
+cpp_so_segs([tok(id, X, _), tok(p, '::', _)|R], [X|Q], R1) :- !, cpp_so_segs(R, Q, R1).
+cpp_so_segs([tok(id, X, _)|R], [X], R) :- !.
+cpp_so_segs(R, [], R).
+%% ... the namespace that a path names from a place, the nearest one's first
+cpp_so_resolve([global|T], _, T) :- !.
+cpp_so_resolve(Q, P, T) :- findall(S, append(S, _, P), Ss0), reverse(Ss0, Ss), member(S, Ss), append(S, Q, T), catch('$cpp_ns_path'(T), _, fail), !.
+%% ... the functions: x(Path, First, Last, Number, e(Key, Signature)), First and Last the places of the first and the last of its declarations before the use
+cpp_so_entities(Ks, F, U, Xs) :- findall(r(K, S, P), ( member(K, Ks), ( catch('$cpp_fn_at'(K, PK, _, V, L), _, fail), S = f(PK, V) ; catch('$cpp_tmpl'(K, _, I), _, fail), cpp_fn_item(I, function(L, _, _, _, _, _, _)), integer(L), S = t(L) ), cpp_so_pos(L, F, P) ), Rs0),
+    findall(J-R, nth1(J, Rs0, R), Rs), findall(x(NP, P1, P2, J1, e(K, S)), ( member(J1-r(K, S, P1), Rs), \+ ( member(J2-r(K, S, _), Rs), J2 < J1 ), P1 =< U, findall(P3, ( member(_-r(K, S, P3), Rs), P3 =< U ), Ps3), max_list(Ps3, P2), ( catch('$cpp_type_ns'(K, NP), _, fail) -> true ; NP = [] ) ), Xs).
+%% ... a namespace's, in the order of their first declarations
+cpp_so_direct(T, Db, Es) :- Db = db(_, _, _, U), cpp_so_direct(T, Db, U, [T], Es).
+cpp_so_direct(T, Db, U, Seen, Es) :- Db = db(Xs, NUs, _, _), findall(k(P, J)-[E], ( member(x(T, P, _, J, E), Xs), P =< U ), As),
+    findall(k(L, 0)-Es1, ( member(g(T, L, Q), NUs), L =< U, cpp_so_resolve(Q, T, T1), \+ memberchk(T1, Seen), cpp_so_direct(T1, Db, L, [T1|Seen], Es1) ), Bs), append(As, Bs, Cs0), keysort(Cs0, Cs), findall(E, ( member(_-Es2, Cs), member(E, Es2) ), Es3), cpp_so_once(Es3, [], Es).
+cpp_so_once([], _, []).
+cpp_so_once([E|Es], Seen, Fs) :- ( memberchk(E, Seen) -> Fs = Fs1 ; Fs = [E|Fs1] ), cpp_so_once(Es, [E|Seen], Fs1).
+%% ... an open scope's: a namespace's block's from its line on, a block's using-declarations
+cpp_so_open(w(b, _, Us, _), P, Db, Es) :- !, reverse(Us, Vs), findall(E, ( member(L-Q, Vs), cpp_so_resolve(Q, P, T), cpp_so_direct(T, Db, L, [T], Es1), member(E, Es1) ), Es2), cpp_so_last_first(Es2, Es).
+cpp_so_open(w(P, B, _, _), _, Db, Es) :- Db = db(Xs, NUs, _, U), findall(k(P2, J)-[E], ( member(x(P, _, P2, J, E), Xs), P2 >= B ), As), findall(k(L, 0)-Es1, ( member(g(P, L, Q), NUs), L >= B, L =< U, cpp_so_resolve(Q, P, T), cpp_so_direct(T, Db, L, [T], Es1) ), Bs),
+    append(As, Bs, Cs0), keysort(Cs0, Cs), findall(E, ( member(_-Es2, Cs), member(E, Es2) ), Es3), cpp_so_last_first(Es3, Es).
+cpp_so_last_first(Es0, Es) :- reverse(Es0, Es1), cpp_so_once(Es1, [], Es).
+%% ... outwards from the use: the first scope that finds one ends the lookup
+cpp_so_out(Ws, P, Db, Ms, Es) :- member(W, Ws), W = w(K, _, _, _), cpp_so_open(W, P, Db, As), ( K == b -> Es0 = As ; cpp_so_whole(K, Db, Ms, As, Es0) ), Es0 \== [], !, Es = Es0.
+cpp_so_out(_, P, Db, Ms, Es) :- cpp_so_open(w([], 0, [], []), P, Db, As), cpp_so_whole([], Db, Ms, As, Es).
+cpp_so_whole(T, Db, Ms, As, Es) :- cpp_so_direct(T, Db, Bs), findall(E, ( member(M-T, Ms), cpp_so_direct(M, Db, Es1), member(E, Es1) ), Cs), append([As, Bs, Cs], Es0), findall(I, ( nth1(I, Es0, E1), nth1(J, Es0, E2), J < I, E1 == E2 ), Is0), sort(Is0, Is1), reverse(Is1, Is), cpp_so_moved(Is, Es0, Es).
+cpp_so_moved([], Es, Es).
+cpp_so_moved([I|Is], Es0, Es) :- append(Es1, [X], Es0), !, findall(Y, ( nth1(J, Es1, Y0), ( J =:= I -> Y = X ; Y = Y0 ) ), Es2), cpp_so_moved(Is, Es2, Es).
+%% ... the namespaces that the directives nominate, each with the one whose scope its names appear in
+cpp_so_noms(Ws, P, NDs, Ms) :- cpp_so_noms(Ws, P, NDs, [], Seen, [], Ms1), ( memberchk([], Seen) -> Ms2 = Ms1 ; cpp_so_dirs([[]], [], NDs, [[]|Seen], _, Ms1, Ms2) ), reverse(Ms2, Ms).
+cpp_so_noms([], _, _, Seen, Seen, Ms, Ms).
+cpp_so_noms([w(K, _, _, Ds)|Ws], P, NDs, Seen0, Seen, Ms0, Ms) :-
+    ( K == b -> reverse(Ds, Ds1), cpp_so_block_dirs(Ds1, P, NDs, Seen0, Seen1, Ms0, Ms1) ; memberchk(K, Seen0) -> Seen1 = Seen0, Ms1 = Ms0 ; cpp_so_dirs([K], K, NDs, [K|Seen0], Seen1, Ms0, Ms1) ), cpp_so_noms(Ws, P, NDs, Seen1, Seen, Ms1, Ms).
+cpp_so_block_dirs([], _, _, Seen, Seen, Ms, Ms).
+cpp_so_block_dirs([_-Q|Ds], P, NDs, Seen0, Seen, Ms0, Ms) :- ( cpp_so_resolve(Q, P, T), \+ memberchk(T, Seen0) -> cpp_lk_common(T, P, A), cpp_so_dirs([T], P, NDs, [T|Seen0], Seen1, [T-A|Ms0], Ms1) ; Seen1 = Seen0, Ms1 = Ms0 ), cpp_so_block_dirs(Ds, P, NDs, Seen1, Seen, Ms1, Ms).
+cpp_so_dirs([], _, _, Seen, Seen, Ms, Ms).
+cpp_so_dirs([D|Qu], P, NDs, Seen0, Seen, Ms0, Ms) :- findall(T, ( member(g(D, _, Q), NDs), cpp_so_resolve(Q, D, T) ), Ts), cpp_so_new(Ts, P, Seen0, Seen1, Ms0, Ms1, Qu, Qu1), cpp_so_dirs(Qu1, P, NDs, Seen1, Seen, Ms1, Ms).
+cpp_so_new([], _, Seen, Seen, Ms, Ms, Qu, Qu).
+cpp_so_new([T|Ts], P, Seen0, Seen, Ms0, Ms, Qu0, Qu) :- ( memberchk(T, Seen0) -> cpp_so_new(Ts, P, Seen0, Seen, Ms0, Ms, Qu0, Qu) ; cpp_lk_common(T, P, A), cpp_so_new(Ts, P, [T|Seen0], Seen, [T-A|Ms0], Ms, [T|Qu0], Qu) ).
+%% ... a path's: the namespace's own, else its directives', the last one's first, and through those that have none of the name
+cpp_so_qual(T, Db, Es) :- cpp_so_direct(T, Db, Es0), ( Es0 \== [] -> Es = Es0 ; cpp_so_quals([T], Db, [T], Es1), cpp_so_once(Es1, [], Es) ).
+cpp_so_quals([], _, _, []).
+cpp_so_quals([D|Qu], Db, Seen0, Es) :- Db = db(_, _, NDs, _), cpp_so_direct(D, Db, Es0), ( Es0 \== [] -> Qu1 = Qu, Seen = Seen0 ; findall(T, ( member(g(D, _, Q), NDs), cpp_so_resolve(Q, D, T) ), Ts), cpp_so_new(Ts, [], Seen0, Seen, [], _, Qu, Qu1) ), cpp_so_quals(Qu1, Db, Seen, Es1), append(Es0, Es1, Es).
+%% ... and the candidates of a call and a set's in it
+cpp_so_keyed(Cs, KNs0, KNs) :- findall(I, member(k(4, _, _, I)-_, KNs0), Is), Is = [_, _|_], findall(I-e(K, f(PK, V)), ( member(I, Is), nth1(I, Cs, cand(fn(K, _), _, Ps, V, fn)), catch(cpp_params_key(Ps, PK), _, fail) ), IEs), length(Is, LI), length(IEs, LI), findall(E, member(_-E, IEs), Es), cpp_so_order(Es, Fs), !,
+    findall(K1-X, ( member(K0-X, KNs0), ( K0 = k(4, D, S, I) -> memberchk(I-E1, IEs), nth1(J, Fs, E2), E2 == E1, K1 = k(4, D, S, J) ; K1 = K0 ) ), KNs).
+cpp_so_keyed(_, KNs, KNs).
+%% ... of functions and templates, each with its key: those of a count that misfits alike, the functions before the templates
+cpp_so_mixed(F, Cs, Ws0, Ws) :- findall(W-E, ( member(W, Ws0), W = (k(1, _, _)-_)-C, cpp_so_cand(C, F, Cs, E) ), WEs), WEs = [_, _|_], findall(E, member(_-E, WEs), Es), cpp_so_order(Es, Fs), !,
+    findall(W1, ( member(W, Ws0), ( memberchk(W-E, WEs) -> W = (S-_)-C, nth1(J, Fs, E1), E1 == E, ( E = e(_, t(_)) -> R = 1 ; R = 0 ), W1 = (S-r(R, J))-C ; W1 = W ) ), Ws).
+cpp_so_mixed(_, _, Ws, Ws).
+cpp_so_cand(C, F, Cs, e(F, S)) :- arg(1, C, P), ( P = at(L) -> S = t(L) ; P = nth(I), nth1(I, Cs, _-c(Ps, _)), catch(cpp_params_key(Ps, PK), _, fail), once(catch('$cpp_fn_at'(F, PK, _, V, _), _, fail)), S = f(PK, V) ).
+cpp_so_set(Cs, Ds) :- findall(E-C, ( member(C, Cs), ( C = c(K, L, Ps, V), ( Ps == tmpl -> S = t(L) ; catch(cpp_params_key(Ps, PK), _, fail), S = f(PK, V) ), E = e(K, S) ) ), ECs), length(Cs, N), length(ECs, N), findall(E, member(E-_, ECs), Es), cpp_so_order(Es, Fs), !, findall(C, ( member(E1, Fs), memberchk(E1-C, ECs) ), Ds).
+cpp_so_set(Cs, Ds) :- reverse(Cs, Ds).

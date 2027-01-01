@@ -1395,8 +1395,10 @@ cpp_def_path(template(_, _, I), L, P) :- compound(I), cpp_def_path(I, L, P).
 cpp_def_class(C, P) :- ( C = scoped(Q, N) -> append(Q, [N], P) ; P = [C] ).
 %% A USING-DECLARATION OF NO CLASS THAT NAMES A CLASS'S MEMBER ([namespace.udecl]/8; 1.6.291): `using A::v;' at file scope and in a block was taken with no word. C++20 takes an enumerator's; the note is the declaration
 %% that does what was meant
-cpp_using_member(name(scoped(P, N)), L, Nt) :- is_list(P), P \== [], \+ ( P = [Q0|_], Q0 == global ), \+ ( last(P, Q), atom(Q), cpp_known_namespace(Q) ), cpp_ud_class(P, K), \+ catch('$cpp_lib'(K), _, fail), cpp_ud_kind(K, N, Kd), \+ ( Kd == enumerator, ccl_std_at_least(20) ),
+cpp_using_member(name(scoped(P, N)), L, Nt) :- is_list(P), P \== [], \+ ( P = [Q0|_], Q0 == global ), \+ ( last(P, Q), atom(Q), cpp_known_namespace(Q) ), \+ cpp_ud_ns_enum(P), cpp_ud_class(P, K), \+ catch('$cpp_lib'(K), _, fail), cpp_ud_kind(K, N, Kd), \+ ( Kd == enumerator, ccl_std_at_least(20) ),
     ( memberchk(Kd-W, [type-'an alias declaration', static-'a reference', enumerator-'a constexpr variable']) -> atomic_list_concat(['use ', W, ' instead'], T), Nt = gnotes([n(line(L), [T])]) ; Nt = none ), !.
+%% ... an enumerator of a namespace's or of the file's enumeration is no class's member (1.6.300): `using n::c::q;' below C++20 had the words of one beside clang++'s warning
+cpp_ud_ns_enum(P) :- append(P1, [Q], P), atom(Q), cpp_enum_there(Q), ( P1 == [] -> true ; last(P1, Q1), atom(Q1), cpp_known_namespace(Q1) ), !.
 cpp_enum_there(N) :- ( catch(ccl_tag(N, Es), _, fail), is_list(Es), ck_sub_term(X, Es), nonvar(X), ( X = enumerator(_, _) ; X = enum_base(_) ) ; catch('$ccl_opaque'(N, _), _, fail) ; catch(ccl_typedef_of(N, T), _, fail), nonvar(T) ; catch(ccl_tab_member('$ccl_tags', T1, Es1), _, fail), atom(T1), atomic_list_concat(Ps, '.', T1), last(Ps, N), is_list(Es1), memberchk(enumerator(_, _), Es1) ), !.
 cpp_ud_kind(K, N, Kd) :- ( catch(cpp_class(K, cls(_, _, Ms, _, _, _)), _, fail), is_list(Ms) -> true ; catch(ccl_tag(K, Ms), _, fail), is_list(Ms) ),
     (   \+ atom(N) -> Kd = other

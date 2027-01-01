@@ -2014,12 +2014,16 @@ cpp_target_deduces(F, FnT) :- \+ \+ cpp_target_bindings(F, FnT, _, _, _, _).
 cpp_instance_fn(NC, F, K, TPs, B, FN) :- ( NC =:= 1, \+ cpp_instance_clash(F, TPs, B) -> FN = F ; atomic_list_concat([F, '.c', K], FN) ).
 cpp_instance_clash(F, TPs, B) :- atom(F), \+ catch('$cpp_lib'(F), _, fail), '$cpp_fn'(F, K, _, _, own(_)), atomic_list_concat([F, '.', K], N), cpp_instance_name(F, TPs, B, Name), Name == N, !.
 cpp_deduce_target(F, FnT, Name) :- cpp_where(fn(F), cpp_deduce_target_(F, FnT, Name)).
+cpp_deduce_target_(F, FnT, _) :- nb_getval('$cpp_in_lib', no), cpp_target_picks(F, FnT, _, Ts), Ts = [_, _|_], \+ cpp_target_best(Ts, _), !,
+    findall(n(fn(F, L), ['candidate function [with ', BS, ']']), ( member(t(_, TPs, h(Fn, B)), Ts), arg(1, Fn, L), cpp_tmpl_with(h(0, TPs, Fn, B, 0), BS) ), Ns), cpp_noted(overload_ambiguous(F), Ns, W), cpp_refuse_prog(W).
 cpp_deduce_target_(F, FnT, Name) :-
     cpp_target_bindings(F, FnT, NC, K0, TPs0, H0), cpp_defined_twin(F, K0, TPs0, H0, K, TPs, h(function(L, Sto, Ret, _, Ps0, V0, Body), B)),
     cpp_instance_fn(NC, F, K, TPs, B, FN),
     (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps0, V0, Name0) -> Name = Name0   % the shipped library's symbol, as at the call road: an instance with no body ANYWHERE defines nothing under a name of ours
     ;   cpp_instance_name(FN, TPs, B, Name) ),
-    cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps0, V0, Body, Name).
+    cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps0, V0, Body, Name), cpp_target_auto(F, FnT, Ret, L, Name).
+%% ... whose deduced result is another than the target's (1.6.300)
+cpp_target_auto(F, FnT, Ret, L, Name) :- ( nb_getval('$cpp_in_lib', no), cpp_has_auto(Ret), FnT = fn(R, _, _), catch(ccl_declared(Name, FT), _, fail), FT = fn(R1, _, _), \+ cpp_has_auto(R1), \+ cpp_same_type(R, R1) -> ir_type_aka(FT, S1), ir_type_aka(FnT, S2), cpp_noted(overload_address(F, S2), [n(fn(F, L), ['candidate template ignored: could not match ''', S1, ''' against ''', S2, ''''])], W), cpp_refuse_prog(W) ; true ).
 %% THE INSTANCE AN EXPLICIT TEMPLATE-ID NAMES (0.117): the candidates in declaration order, the first whose explicit arguments bind,
 %% whose defaults fill the rest, whose parameters are ALL bound and whose constraints hold -- no arguments, no target type
 cpp_fn_template_id(tmpl(F0, TArgs), F, TArgs) :- atom(F0), \+ cpp_local(F0), cpp_using_key(F0, F), cpp_fn_template(F), !.   % a header's keyed function template, named through a using of its namespace (0.161): `&abs<long long, ratio<1>>' under `using namespace std::chrono;'
@@ -2050,9 +2054,27 @@ cpp_explicit_candidate([TPs-Fn|Cs], K, F, Explicit, K1, TPs1, H) :-
               error(not_lowered(_), _), fail)
     ->  K1 = K, TPs1 = TPs, H = h(Fn, B)
     ;   K2 is K + 1, cpp_explicit_candidate(Cs, K2, F, Explicit, K1, TPs1, H) ).
+cpp_target_bindings(F, FnT, NC, K, TPs, H) :- nb_getval('$cpp_in_lib', no), !, cpp_target_picks(F, FnT, NC, Ts), ( cpp_target_best(Ts, t(K0, TPs0, H0)) -> true ; Ts = [t(K0, TPs0, H0)|_] ), K = K0, TPs = TPs0, H = H0.
 cpp_target_bindings(F, fn(R, Ps, V), NC, K, TPs, H) :-
     cpp_fn_candidates(F, Cands),
     length(Cands, NC), cpp_target_candidate(Cands, 1, F, R, Ps, V, K, TPs, H).
+%% ... OF SEVERAL TEMPLATES THAT GIVE THE TARGET'S TYPE THE MORE SPECIALIZED ONE ([over.over]/4, [temp.func.order]/3, by the whole function types; 1.6.300): `int (*p)(int *) = f;' over `f(T)' and `f(T *)' took the
+%% first declared, with no word, and called the other template's function. The type is the target's own once the arguments are in ([temp.deduct.funcaddr]/1): `h(T, int)' beside `h(T, long)' for an
+%% `int (*)(char, long)' was the first and then `cannot initialize'
+cpp_target_picks(F, fn(R, Ps, V), NC, Ts) :- cpp_fn_candidates(F, Cands), length(Cands, NC), findall(t(K, TPs, h(Fn, B)), ( nth1(K, Cands, TPs-Fn), once(cpp_target_holds(F, TPs, Fn, R, Ps, V, B)) ), Ts0), Ts0 \== [], cpp_target_once(Ts0, [], Ts).
+cpp_target_holds(F, TPs, function(_, _, Ret, _, Ps0, V, _), R, Ps, V, B) :- catch(( cpp_match_target_all(Ps0, Ps, TPs, [], B0), cpp_match_target(Ret, R, TPs, B0, B1), cpp_target_ret_same(Ret, R, TPs, B1), cpp_bind_defaults(TPs, B1, B), cpp_target_exact(Ps0, Ps, B), ( cpp_has_auto(Ret) -> true ; cpp_target_same(Ret, R, B) ) ), error(not_lowered(_), _), fail), ( F == none -> true ; catch(cpp_constraints_hold(F, TPs, B), error(not_lowered(_), _), fail) ).
+cpp_target_exact([P|Ps], [Q|Qs], B) :- cpp_param_type_of(P, T), T \= pack(_), !, cpp_param_type_of(Q, U), cpp_target_same(T, U, B), cpp_target_exact(Ps, Qs, B).
+cpp_target_exact(_, _, _).
+cpp_target_same(T0, U0, B) :- ( catch(( cpp_subst(T0, B, T1), cpp_type(T1, T2), cpp_type_or_self(U0, U2) ), _, fail) -> cpp_rc_unqual_top(T2, T), cpp_rc_unqual_top(U2, U), cpp_same_type(T, U) ; true ).
+%% ... a template's declarations are one
+cpp_target_once([], _, []).
+cpp_target_once([X|Xs], Seen, Ys) :- X = t(_, TPs, h(Fn, _)), ( member(t(_, TPs2, h(Fn2, _)), Seen), cpp_fn_params_alike(h(0, TPs, Fn, [], 0), h(0, TPs2, Fn2, [], 0)), cpp_target_reqs(TPs, Fn, C1), cpp_target_reqs(TPs2, Fn2, C2), C1 =@= C2 -> Ys = Ys1 ; Ys = [X|Ys1] ), cpp_target_once(Xs, [X|Seen], Ys1).
+cpp_target_reqs(TPs, Fn, Cs) :- arg(2, Fn, Qs), findall(R, ( member(requires(R), TPs) ; is_list(Qs), member(requires(R), Qs) ), Cs).
+cpp_target_best([X], X) :- !.
+cpp_target_best(Xs, X) :- findall(Y, ( member(Y, Xs), \+ ( member(Z, Xs), Z \== Y, \+ cpp_target_more(Y, Z) ) ), [X]).
+cpp_target_more(t(_, TPs1, h(F1, _)), t(_, TPs2, h(F2, _))) :- H1 = h(0, TPs1, F1, [], 0), H2 = h(0, TPs2, F2, [], 0), ( cpp_fn_beats(H1, H2) -> true ; \+ cpp_fn_beats(H2, H1), cpp_fn_params_alike(H1, H2), cpp_target_as(TPs1, F1, TPs2, F2), \+ cpp_target_as(TPs2, F2, TPs1, F1) ).
+%% ... of two whose parameters are alike the one whose result is the more special: the second's type deduced from the first's, each parameter of which is a type of its own
+cpp_target_as(TPs1, function(_, _, R1, _, Ps1, V1, _), TPs2, F2) :- once(( cpp_opaque_bindings(TPs1, B1), cpp_subst(Ps1, B1, Ps3), cpp_subst(R1, B1, R3) )), once(cpp_target_holds(none, TPs2, F2, R3, Ps3, V1, _)).
 cpp_target_candidate([TPs-Fn|Cs], K, F, R, Ps, V, K1, TPs1, H) :-
     Fn = function(_, _, Ret, _, Ps0, V0, _),
     (   V0 == V,
@@ -2075,9 +2097,18 @@ cpp_match_target_params([P|Ps], [Q|Qs], TPs, B0, B) :- cpp_param_type_of(P, PT),
 %% over `template <class T> T h(T)' built, h<int> called through a pointer to a function that gives a double
 cpp_target_ret_same(Ret, R, TPs, _) :- nb_getval('$cpp_in_lib', no), \+ cpp_has_auto(Ret), \+ ( member(tparam(_, P, _), TPs), atom(P), \+ \+ ( ck_sub_term(Q, Ret), Q == P ) ), catch(cpp_type(Ret, T), _, fail), \+ cpp_same_type(T, R), !, fail.   % ... and one that names none is itself
 cpp_target_ret_same(Ret, R, _, B) :- ( Ret = base([], [typedef(P)]), memberchk(P-X, B), nonvar(X), catch(( ccl_resolve_type(X, X1), ccl_resolve_type(R, R1) ), _, fail), X1 \= pack(_), \+ cpp_same_type(X1, R1) -> fail ; true ).
+%% ... a parameter of the template's own name alone is the reference that the target has, and `T &&' an lvalue one's ([temp.deduct.type]/10; 1.6.300): `int (*p)(int &) = f;' over `f(T)' and `f(T &&)' was `does not match required type'
+cpp_match_target(PT, QT, TPs, B0, B) :- nb_getval('$cpp_in_lib', no), ( PT = base(_, [typedef(P)]) ; PT = rref(_, base([], [typedef(P)])), QT \= rref(_, _) ), atom(P), memberchk(tparam(type, P, _), TPs), ( memberchk(QT, [ref(_, Y), rref(_, Y)]) -> QT1 = QT ; once(ccl_resolve_type(QT, QT1)), memberchk(QT1, [ref(_, Y), rref(_, Y)]) ), ( PT = rref(_, _) -> QT1 = ref(_, _) ; true ), !,
+    ( memberchk(P-X0, B0) -> cpp_same_type(X0, QT1), B = B0 ; B = [P-QT1|B0] ).
+%% ... and under a reference it is the whole type, its const and an array with it: `f(T &)' for an `int (*)(const int &)' and for an `int (*)(int (&)[3])'
+cpp_match_target(PT, QT, TPs, B0, B) :- nb_getval('$cpp_in_lib', no), ( PT = ref(_, X) -> QK = ref(_, Y) ; PT = rref(_, X), QK = rref(_, Y) ), X = base(Q, [typedef(P)]), atom(P), memberchk(tparam(type, P, _), TPs), !,
+    ( QT = QK -> true ; once(ccl_resolve_type(QT, QK)) ), cpp_target_shed(Q, Y, Z), ( memberchk(P-X0, B0) -> cpp_same_type(X0, Z), B = B0 ; B = [P-Z|B0] ).
 cpp_match_target(ref(_, X), QT, TPs, B0, B) :- !, ( QT = ref(_, Y) -> true ; ccl_resolve_type(QT, ref(_, Y)) ), cpp_match(X, Y, TPs, B0, B).      % reference for reference: a target is matched exactly
 cpp_match_target(rref(_, X), QT, TPs, B0, B) :- !, ( QT = rref(_, Y) -> true ; ccl_resolve_type(QT, rref(_, Y)) ), cpp_match(X, Y, TPs, B0, B).
 cpp_match_target(PT, QT, TPs, B0, B) :- \+ QT = ref(_, _), \+ QT = rref(_, _), cpp_match(PT, QT, TPs, B0, B).
+cpp_target_shed([], T, T) :- !.
+cpp_target_shed(Q, arr(N, E), arr(N, E1)) :- !, cpp_target_shed(Q, E, E1).
+cpp_target_shed(Q, T0, T) :- ( T0 = base(QA, S), subset(Q, QA) -> subtract(QA, Q, QB), T = base(QB, S) ; T0 = ptr(QA, S), is_list(QA), subset(Q, QA) -> subtract(QA, Q, QB), T = ptr(QB, S) ; once(ccl_resolve_type(T0, T1)), T1 \== T0, cpp_target_shed(Q, T1, T) ).
 %% THE HOLDING SET IS REMEMBERED PER CALL SHAPE (0.97): the same call of a function template -- the name, its explicit
 %% arguments, each argument's expression and TYPE (its value category with it), the class context, and the count of
 %% the name's templates, since a header loaded since may add a candidate -- has the same holding candidates, their

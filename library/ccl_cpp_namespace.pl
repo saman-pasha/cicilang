@@ -861,11 +861,14 @@ cpp_ns_classes_note(Flat) :- cpp_reset('$cpp_ns_cls'/4), forall(( member(in(P, I
 cpp_ns_class_note(template(_, TPs, I), Ps0, NP) :- is_list(TPs), !, findall(P, member(tparam(_, P, _), TPs), Ps1), append(Ps1, Ps0, Ps), cpp_ns_class_note(I, Ps, NP).
 cpp_ns_class_note(I, Ps, NP) :- ( I = declare(_, base(_, [S])) ; I = declaration(_, _, base(_, [S]), _) ; I = nested(base(_, [S])) ), compound(S), ( S = class(_, C, Bs, Ms) -> true ; S = struct(C, Ms), Bs = [] ), atom(C), is_list(Ms), is_list(Bs), !,
     cpp_lk_own([Ms], [Ms0]), cpp_declared_list(Ms0, [], Ds0), cpp_hid_member_names(Ms, Ds1),   % (a friend is no member, 1.6.299)
-    findall(N, member(using(_, name(scoped(_, N))), Ms), Ds2), append([Ds0, Ds1, Ds2], Ds), cpp_ns_bases(Bs, Ps, Bs1), assertz('$cpp_ns_cls'(C, NP, Ds, Bs1)),
+    findall(N, member(using(_, name(scoped(_, N))), Ms), Ds2), append([Ds0, Ds1, Ds2], Ds), cpp_ns_bases(Bs, Ps, Bs0), ( member(base(_, Bd), Bs), member(Pd, Ps), cpp_mentions(Bd, Pd) -> Bs1 = ['$unknown'|Bs0] ; Bs1 = Bs0 ), assertz('$cpp_ns_cls'(C, NP, Ds, Bs1)),   % (a dependent base's members are an instance's, which a class over it has, 1.6.300)
+   
     forall(member(M, Ms), cpp_ns_class_note(M, Ps, NP)).
 cpp_ns_class_note(_, _, _).
-cpp_ns_bases(Bs, Ps, Ns) :- findall(N, ( member(base(_, B0), Bs), ( B0 = virtual(B) -> true ; B = B0 ), \+ ( member(P, Ps), cpp_mentions(B, P) ), ( B = scoped(_, X) -> true ; X = B ), ( X = tmpl(N, _) -> true ; N = X ), atom(N) ), Ns).
-cpp_ns_cls_names(Bs, NP, D, Ns) :- D < 12, D1 is D + 1, findall(N, ( member(B, Bs), cpp_ns_cls_near(B, NP, P, Ds, Bs1), ( member(N, Ds) ; cpp_ns_cls_names(Bs1, P, D1, Ns1), member(N, Ns1) ) ), Ns).
+cpp_ns_bases(Bs, Ps, Ns) :- findall(N, ( member(base(_, B0), Bs), ( B0 = virtual(B) -> true ; B = B0 ), \+ ( member(P, Ps), cpp_mentions(B, P) ), ( B = scoped(Pt, X) -> true ; Pt = [], X = B ), ( X = tmpl(N, _) -> true ; memberchk(tmpl(_, _), Pt) -> N = '$unknown' ; N = X ), atom(N) ), Ns).   % (a class that a template's member type names, `H<B>::type', is not told here, 1.6.300)
+cpp_ns_cls_names(Bs, NP, D, Ns) :- D < 12, D1 is D + 1, findall(N, ( member(B0, Bs), ( B0 == '$unknown' -> N = '$unknown' ; cpp_ns_cls_alias(B0, 0, B), cpp_ns_cls_near(B, NP, P, Ds, Bs1), ( member(N, Ds) ; cpp_ns_cls_names(Bs1, P, D1, Ns1), member(N, Ns1) ) ) ), Ns).
+%% ... a base that a typedef or an alias names is its class (1.6.300)
+cpp_ns_cls_alias(B, D, C) :- ( D < 8, \+ catch('$cpp_ns_cls'(B, _, _, _), _, fail), catch(ccl_typedef_of(B, T), _, fail), nonvar(T), T = base(_, [S]), ( S = typedef(X) -> true ; compound(S), ( S = class(_, X, _, _) -> true ; arg(1, S, X) ) ), ( X = tmpl(B1, _) -> true ; X = scoped(_, B1) -> true ; B1 = X ), atom(B1), B1 \== B -> D1 is D + 1, cpp_ns_cls_alias(B1, D1, C) ; C = B ).
 cpp_ns_cls_near(B, NP, P, Ds, Bs) :- findall(L-c(P1, Ds1, Bs1), ( catch('$cpp_ns_cls'(B, P1, Ds1, Bs1), _, fail), ( append(P1, _, NP) -> length(P1, L) ; L = -1 ) ), Cs), Cs \== [], msort(Cs, S), last(S, _-c(P, Ds, Bs)).
 %% the entries of a map whose key is an unnamed namespace's, `_GLOBAL__N_<tag>.N'
 cpp_anon_map(Map, AMap) :- findall(N-K, ( member(N-K, Map), atom(K), sub_atom(K, _, 11, _, '_GLOBAL__N_') ), AMap0), !, AMap = AMap0.

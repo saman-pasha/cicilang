@@ -935,8 +935,11 @@ cpp_init_call(E) :- compound(E), functor(E, F, _), memberchk(F, [bin, neg, not, 
 %% ... AND A CONSTEXPR SCALAR'S OF ANY FORM (1.6.196; [dcl.constexpr]/10): `constexpr int a = s;' over a constexpr `operator int()' is the conversion's
 %% call, and `constexpr int c = (s + s).v;' a member of one's value; each was made at run time, and a static assertion or an array's bound over it was
 %% refused, `static assertion expression is not an integral constant expression'
-cpp_init_folds(_, _, I, I) :- cpp_init_call(I), !.
-cpp_init_folds(yes, T, I, I1) :- compound(I), nb_current('$cpp_in_lib', no), I \= init(_), \+ cpp_eval_lit_term(I), \+ catch(ccl_const_eval(I, _), _, fail), catch(cpp_dyn_scalar_type(T), _, fail), cpp_cx_value(T, I, I1).
+cpp_init_folds(U, T, I, J) :- cpp_init_folds_(U, T, I, I1), ( cpp_init_to_int(T, I1) -> J = cast(T, I1) ; J = I1 ).
+%% ... an integer's of a floating value is converted ([conv.fpint]; 1.6.300): `constexpr int k = f(3.3);' over a `constexpr double f(double)' and `constexpr int k = tau;' were no constants in every version
+cpp_init_to_int(T, I) :- nb_getval('$cpp_in_lib', no), compound(I), catch(( ccl_resolve_type(T, RT), ccl_is_integer(RT), ccl_type_of(I, IT0), IT0 \== unknown, ccl_unref(IT0, IT), ccl_resolve_type(IT, RI), ccl_is_float(RI) ), _, fail), !.
+cpp_init_folds_(_, _, I, I) :- cpp_init_call(I), !.
+cpp_init_folds_(yes, T, I, I1) :- compound(I), nb_current('$cpp_in_lib', no), I \= init(_), \+ cpp_eval_lit_term(I), \+ catch(ccl_const_eval(I, _), _, fail), catch(cpp_dyn_scalar_type(T), _, fail), cpp_cx_value(T, I, I1).
 %% THE ARRAY BEHIND AN OBJECT OF std::initializer_list ([dcl.init.list]/6; 1.6.214): an object of the list's own scope and storage beside it, `$ila', and the
 %% list over it by the class's two-argument constructor; an inner list's array one more of them, so that the objects of `std::initializer_list<std::
 %% initializer_list<P>> q = {{1, 2}, {3}};' live as long as q. `static std::initializer_list<int> g = {1, 2};' at file scope and in a function was `no
@@ -1109,10 +1112,8 @@ cpp_set_name(scoped(P, F0), F) :- atom(F0), ( cpp_ns_key(P, F0, F) -> true ; F =
 %% ... but the function of C linkage beside the set, whose own name is its symbol: `size_t (*p)(const char *) = strlen;' beside the program's `strlen(const S &)'
 cpp_set_c_fits(F, fn(R, Ts, V)) :- catch(cpp_c_decl(F, Ps, V1), _, fail), is_list(Ts), is_list(Ps), length(Ts, K), length(Ps, K), ( ck_c_variadic(V) -> ck_c_variadic(V1) ; \+ ck_c_variadic(V1) ),
     \+ ( nth1(I, Ts, A0), nth1(I, Ps, B0), cpp_param_type_of(A0, A), cpp_param_type_of(B0, B), \+ cpp_same_type(A, B) ), \+ ( catch(ccl_declared(F, fn(R1, _, _)), _, fail), \+ cpp_same_type(R, R1) ), !.
-cpp_set_notes(F, X, Ns) :- findall(n(fn(K0, L), [N]), ( cpp_set_cand(F, K0, L, Ps, V), cpp_set_note(K0, X, Ps, V, N) ), Ns0), reverse(Ns0, Ns3), partition(cpp_set_clib_note, Ns3, NsC, NsP), append(NsP, NsC, Ns1),   % a library header's last, at its line there (dr_note_clib/4)
-    findall(n(fn(F, L2), [N2]), ( X = fn(R, Ts, _), catch('$cpp_tmpl'(F, TPs, I2), _, fail), cpp_fn_item(I2, function(L2, _, base([], [typedef(P)]), _, Qs, _, _)), memberchk(tparam(type, P, _), TPs), length(Qs, K), length(Ts, K),   % a template whose result and parameters bind its one name to two types
-        nth1(I, Qs, Q), cpp_param_type_of(Q, base([], [typedef(P)])), nth1(I, Ts, T), cpp_param_type_of(T, TT), \+ cpp_same_type(R, TT), ir_type_aka(R, RS), ir_type_aka(TT, TS), atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter ''', P, ''' (''', RS, ''' vs. ''', TS, ''')'], N2) ), Ns2),
-    findall(n(fn(F, L3), [N3]), ( catch('$cpp_tmpl'(F, TPs3, I3), _, fail), cpp_fn_item(I3, function(L3, _, R3, _, Ps3, _, _)), cpp_tmpl_target_note(TPs3, R3, Ps3, X, N3) ), Ns4), append([Ns1, Ns2, Ns4], Ns).
+cpp_set_notes(F, X, Ns) :- findall(c(K0, L, Ps, V), cpp_set_cand(F, K0, L, Ps, V), Cs0), cpp_so_set(Cs0, Cs1), findall(n(fn(K0, L), [N]), ( member(c(K0, L, Ps, V), Cs1), cpp_set_note(K0, X, Ps, V, N) ), Ns3), partition(cpp_set_clib_note, Ns3, NsC, NsP), append(NsP, NsC, Ns1),   % a library header's last, at its line there (dr_note_clib/4)
+    cpp_set_tmpl_notes(F, X, Ns2), append(Ns1, Ns2, Ns).
 cpp_set_clib_note(n(fn(F, L), _)) :- catch(cpp_c_decl(F, Ps, _), _, fail), cpp_fn_cand(F, L, Ps, _), !.
 cpp_set_note(F, fn(R, Ts0, V), Ps0, V1, N) :- !, cpp_set_note_ps(Ts0, Ts), cpp_set_note_ps(Ps0, Ps), length(Ts, K), length(Ps, K1),
     (   K1 =\= K -> atomic_list_concat(['candidate function has different number of parameters (expected ', K, ' but has ', K1, ')'], N)
@@ -1127,14 +1128,48 @@ cpp_class_set_note(C, N, K, X, L, S) :- cpp_class(C, cls(_, _, Ms, _, _, _)), me
     ; S0 == 'candidate function', X = fn(R, _, _), \+ cpp_same_type(R, R1) -> ir_type_aka(R, RS), ir_type_aka(R1, RS1), atomic_list_concat(['candidate function has different return type (''', RS, ''' expected but has ''', RS1, ''')'], S) ; S = S0 ).
 cpp_class_set_note(C, N, K, X, L, S) :- '$cpp_mt'(C, N, TPs, method(L, Qs, R, _, Ps, _, _)), integer(L), L > 0, ( memberchk(static, Qs) -> K == static ; K == member ), cpp_tmpl_target_note(TPs, R, Ps, X, S).
 cpp_note_cv(Qs, W) :- findall(Q, ( member(Q, [const, volatile]), memberchk(Q, Qs) ), Vs), ( Vs == [] -> W = unqualified ; atomic_list_concat(Vs, ' ', W0), atomic_list_concat(['''', W0, ''''], W) ).
-%% ... why a template is none for the target: another count of parameters, or a result that no parameter of the template names
-cpp_tmpl_target_note(_, _, Ps, fn(_, Ts, _), 'candidate template ignored: failed template argument deduction') :- length(Ps, K), length(Ts, K1), K \== K1, !.
-cpp_tmpl_target_note(TPs, R0, _, fn(R, _, _), S) :- \+ ( member(tparam(_, P, _), TPs), atom(P), \+ \+ ( ck_sub_term(Q, R0), Q == P ) ), \+ cpp_same_type(R0, R), ir_type_aka(R0, A), ir_type_aka(R, B), atomic_list_concat(['candidate template ignored: could not match ''', A, ''' against ''', B, ''''], S).
+%% ... WHY EACH TEMPLATE OF THE SET IS NONE FOR THE TARGET (1.6.214, by clang's match of the whole types since 1.6.300; [temp.deduct.type]): the result's types are matched before the parameters', each until one
+%% misfits, and the count last; the notes stand as clang's sort leaves them, by the kind of the failure and, of one kind, by their lines (CompareTemplateSpecCandidatesForDisplay)
+cpp_set_tmpl_notes(F, X, Ns) :- findall(c(K, L, tmpl, no), ( ( cpp_uj_keys(F, Ks) -> member(K, Ks) ; K = F ), catch('$cpp_tmpl'(K, _, I), _, fail), cpp_fn_item(I, function(L, _, _, _, _, _, _)), integer(L) ), Cs0), cpp_set_once(Cs0, [], Cs1), cpp_so_set(Cs1, Cs),
+    findall(w(Kd, L1)-n(fn(K1, L1), ['candidate template ignored: '|T]), ( member(c(K1, L1, _, _), Cs), once(( catch('$cpp_tmpl'(K1, TPs, I1), _, fail), cpp_fn_item(I1, function(L1, _, R, _, Ps, V, _)), catch(cpp_target_why(TPs, fn(R, Ps, V), X, Kd, T), _, fail) )) ), Ws), cpp_target_sorted(Ws, [], Ns).
+cpp_set_once([], _, []).
+cpp_set_once([C|Cs], Seen, Ds) :- ( memberchk(C, Seen) -> Ds = Ds1 ; Ds = [C|Ds1] ), cpp_set_once(Cs, [C|Seen], Ds1).
+cpp_target_sorted([], Done, Ns) :- reverse(Done, Ds), findall(N, member(_-N, Ds), Ns).
+cpp_target_sorted([W|Ws], Done, Ns) :- ( last(Done, F), cpp_target_less(W, F) -> append(Done, [W], Done1) ; cpp_target_put(Done, W, Done1) ), cpp_target_sorted(Ws, Done1, Ns).   % (an insertion sort's, whose comparison is no order)
+cpp_target_put([D|Ds], W, [D|Ds1]) :- cpp_target_less(W, D), !, cpp_target_put(Ds, W, Ds1).
+cpp_target_put(Ds, W, [W|Ds]).
+cpp_target_less(w(K1, L1)-_, w(K2, L2)-_) :- ( K1 == K2 -> L1 < L2 ; cpp_target_rank(K1, R1), cpp_target_rank(K2, R2), R1 < R2 ).
+cpp_target_rank(K, R) :- ( K == none -> R = 1 ; memberchk(K, [conflict, under]) -> R = 2 ; R = 3 ).
+cpp_target_why(TPs, P, X, Kd, T) :- cpp_tw(P, X, TPs, top, [], B, R), ( var(R) -> member(tparam(K, N, none), TPs), K \== pack, atom(N), \+ memberchk(N-_, B), !, Kd = none, T = ['couldn''t infer template argument ''', N, ''''] ; cpp_tw_words(R, Kd, T) ).
+cpp_tw_words(misc, misc, ['failed template argument deduction']).
+cpp_tw_words(shape(P, A), shape, ['could not match ''', S1, ''' against ''', S2, '''']) :- cpp_tw_text(P, S1), cpp_tw_text(A, S2).
+cpp_tw_words(conflict(N, X, Y), conflict, ['deduced conflicting types for parameter ''', N, ''' (''', S1, ''' vs. ''', S2, ''')']) :- cpp_tw_text(X, S1), cpp_tw_text(Y, S2).
+cpp_tw_words(values(N, X, Y), conflict, ['deduced conflicting values for parameter ''', N, ''' (', X, ' vs. ', Y, ')']).
+cpp_tw_words(under(N, P, A), under, ['cannot deduce a type for ''', N, ''' that would make ''', S1, ''' equal ''', S2, '''']) :- cpp_tw_text(P, S1), cpp_tw_text(A, S2).
+cpp_tw_text(T, S) :- ( atom(T) -> S = T ; cpp_rc_pattern_text(T, S0), atom(S0) -> S = S0 ; ir_type_aka(T, S) ).
+%% ... P the template's type, A the target's; W top of a parameter's own type; R unbound where the two match
+cpp_tw(P0, A, TPs, W, B0, B, R) :- ( W == param -> cpp_rc_unqual_top(P0, P) ; P = P0 ), cpp_tw_(P, A, TPs, W, B0, B, R), !.
+cpp_tw(_, _, _, _, B, B, _).
+cpp_tw_(base(Q, [typedef(N)]), A, TPs, _, B0, B, R) :- atom(N), memberchk(tparam(type, N, _), TPs), !, ( cpp_target_shed(Q, A, Z) -> ( memberchk(N-X, B0) -> B = B0, ( cpp_same_type(X, Z) -> true ; R = conflict(N, X, Z) ) ; B = [N-Z|B0] ) ; B = B0, R = under(N, base(Q, [typedef(N)]), A) ).
+cpp_tw_(rref(_, base([], [typedef(N)])), A, TPs, param, B0, B, R) :- atom(N), memberchk(tparam(type, N, _), TPs), once(ccl_resolve_type(A, RA)), RA = ref(_, _), !, cpp_tw_(base([], [typedef(N)]), A, TPs, in, B0, B, R).
+cpp_tw_(P, _, TPs, _, B, B, _) :- ck_sub_term(X, P), nonvar(X), X = scoped(Pt, _), is_list(Pt), cpp_path_dependent(Pt, TPs), !.   % a non-deduced context
+cpp_tw_(P, A, TPs, _, B, B, R) :- \+ cpp_rc_names_param_any(P, TPs), !, ( cpp_same_type(P, A) -> true ; R = shape(P, A) ).
+cpp_tw_(P, A, TPs, W, B0, B, R) :- ( P = ptr(_, P1), Y = ptr(_, A1) ; P = ref(_, P1), Y = ref(_, A1) ; P = rref(_, P1), Y = rref(_, A1) ), !, ( once(ccl_resolve_type(A, Y)), \+ ( W \== param, P = ptr(QP, _), Y = ptr(QA, _), \+ cpp_tw_quals(QP, QA) ) -> cpp_tw(P1, A1, TPs, in, B0, B, R) ; B = B0, R = shape(P, A) ).
+cpp_tw_(arr(N, P1), A, TPs, _, B0, B, R) :- !, ( once(ccl_resolve_type(A, arr(M, A1))), \+ ( catch(ccl_const_eval(N, KN), _, fail), \+ ( catch(ccl_const_eval(M, KM), _, fail), KM == KN ) ) -> cpp_tw(P1, A1, TPs, in, B0, B1, R), ( nonvar(R) -> B = B1 ; N = id(V), memberchk(tparam(_, V, _), TPs), catch(ccl_const_eval(M, K), _, fail) -> ( memberchk(V-K0, B1) -> B = B1, ( K0 == K -> true ; R = values(V, K0, K) ) ; B = [V-K|B1] ) ; B = B1 ) ; B = B0, R = shape(arr(N, P1), A) ).
+cpp_tw_(fn(R1, Ps1, V1), A, TPs, W, B0, B, R) :- !, ( once(ccl_resolve_type(A, fn(R2, Ps2, V2))), ( cpp_va_eq(V1, true) -> cpp_va_eq(V2, true) ; \+ cpp_va_eq(V2, true) ) -> ( W == top, cpp_has_auto(R1) -> B1 = B0 ; cpp_tw(R1, R2, TPs, in, B0, B1, R) ), ( nonvar(R) -> B = B1 ; cpp_tw_params(Ps1, Ps2, TPs, B1, B, R) ) ; B = B0, R = shape(fn(R1, Ps1, V1), A) ).
+cpp_tw_(base(Q, [typedef(tmpl(C, As))]), A, TPs, _, B0, B, R) :- atom(C), \+ memberchk(tparam(_, C, _), TPs), \+ cpp_alias_template(C), \+ member(pack(_), As), !,
+    ( cpp_instance_of(A, C1, Ys) -> ( C1 == C, length(As, K), length(Ys, K) -> cpp_tw_args(As, Ys, TPs, B0, B, R) ; B = B0, cpp_rc_bare(C, S1), cpp_rc_bare(C1, S2), R = shape(S1, S2) ) ; B = B0, R = shape(base(Q, [typedef(tmpl(C, As))]), A) ).
+cpp_tw_params([], [], _, B, B, _).
+cpp_tw_params([], [_|_], _, B, B, misc).
+cpp_tw_params([P|Ps], Qs, TPs, B0, B, R) :- cpp_param_type_of(P, T), ( T = pack(PT) -> B = B0, findall(T1, ( member(T0, TPs), ( T0 = tparam(pack, N, D) -> T1 = tparam(type, N, D) ; T1 = T0 ) ), TPs1), ( member(Q, Qs), cpp_param_type_of(Q, U), cpp_tw(PT, U, TPs1, param, [], _, R), nonvar(R) -> true ; true ) ; Qs = [Q|Qs1] -> cpp_param_type_of(Q, U), cpp_tw(T, U, TPs, param, B0, B1, R), ( nonvar(R) -> B = B1 ; cpp_tw_params(Ps, Qs1, TPs, B1, B, R) ) ; B = B0, R = misc ).
+cpp_tw_quals(QP, QA) :- findall(Q, ( member(Q, [const, volatile]), is_list(QP), memberchk(Q, QP) ), Q1), findall(Q, ( member(Q, [const, volatile]), is_list(QA), memberchk(Q, QA) ), Q2), Q1 == Q2.
+cpp_tw_args([], [], _, B, B, _).
+cpp_tw_args([P|Ps], [A|As], TPs, B0, B, R) :- ( cpp_is_type(P), cpp_is_type(A) -> cpp_tw(P, A, TPs, in, B0, B1, R) ; B1 = B0 ), ( nonvar(R) -> B = B1 ; cpp_tw_args(Ps, As, TPs, B1, B, R) ).
 %% an overload set's name where nothing chooses among its functions, `g;', `!g', `g + 1' and `auto x = 1 ? g : f;' ([over.over]/1; 1.6.214)
 cpp_set_unresolved(F, W) :- atom(F), \+ cpp_local(F), ( cpp_fn_valset(F) ; cpp_fn_template(F) ), !, ( nb_current('$ir_line', IL), integer(IL), IL > 0 -> nb_setval('$cpp_line', IL) ; true ),   % the lowering's line, for the declarations before it (cpp_fn_cand/4)
-    findall(n(fn(K, L), ['possible target for call']), cpp_set_cand(F, K, L, _, _), Ns0), reverse(Ns0, Ns1),
-    findall(NL-n(fn(K, L), ['possible target for call']), ( ( cpp_uj_keys(F, Ks) -> member(K, Ks) ; K = F ), catch('$cpp_tmpl'(K, _, I), _, fail), cpp_fn_item(I, function(L, _, _, _, _, _, _)), integer(L), NL is -L ), Ts0), sort(Ts0, Ts),   % ... and its templates, the last first
-    ( Ts == [] -> Ns = Ns1 ; findall(NL1-N1, ( member(N1, Ns1), N1 = n(fn(_, L1), _), NL1 is -L1 ), Fs1), append(Fs1, Ts, As1), msort(As1, As2), findall(N2, member(_-N2, As2), Ns) ), Ns \== [], cpp_noted(overload_unresolved, Ns, W).
+    findall(c(K, L, Ps, V), cpp_set_cand(F, K, L, Ps, V), Cs1), findall(L-c(K, L, tmpl, no), ( ( cpp_uj_keys(F, Ks) -> member(K, Ks) ; K = F ), catch('$cpp_tmpl'(K, _, I), _, fail), cpp_fn_item(I, function(L, _, _, _, _, _, _)), integer(L) ), Ts0),
+    ( Ts0 == [] -> Cs = Cs1 ; findall(L1-C1, ( member(C1, Cs1), C1 = c(_, L1, _, _) ), Cs2), append(Cs2, Ts0, Cs3), keysort(Cs3, Cs4), findall(C4, member(_-C4, Cs4), Cs) ),   % ... and its templates
+    cpp_so_set(Cs, Ds), findall(n(fn(K, L), ['possible target for call']), member(c(K, L, _, _), Ds), Ns), Ns \== [], cpp_noted(overload_unresolved, Ns, W).
 %% ... each function of the set, by its own key where two using-declarations brought it (1.6.214)
 cpp_set_cand(F, K, L, Ps, V) :- ( cpp_uj_keys(F, Ks) -> member(K, Ks) ; K = F ), cpp_fn_cand(K, L, Ps, V).
 %% ... a class's functions of one name (1.6.214)
@@ -2367,6 +2402,7 @@ cpp_paren_items(T, As, Items) :- ( catch(cpp_paren_elem_types(T, As, MTs), _, fa
 cpp_paren_items_([], _, []).
 cpp_paren_items_([A|As], MTs0, [item([], A1)|Is]) :- ( MTs0 = [MT|MTs] -> true ; MT = none, MTs = [] ), ( MT \== none, cpp_paren_arith(MT, A) -> ( MT = base(Q, S) -> A1 = cast(base([paren_item|Q], S), A) ; A1 = cast(MT, A) ) ; A1 = A ), cpp_paren_items_(As, MTs, Is).   % marked, for cpp_init_conv/3 (1.6.196)
 cpp_paren_elem_types(T, As, MTs) :- once(ccl_resolve_type(T, R)), ( R = arr(_, ET) -> findall(ET, member(_, As), MTs)
+    ; cpp_class_of_type(T, C), cpp_list_based(T) -> \+ '$cpp_vbase'(C), cpp_direct_bases(C, Bs), cpp_class(C, cls(_, Ds, _, _, _, _)), findall(MT, ( member(B, Bs), MT = base([], [typedef(B)]) ; member(member(MT, N, _), Ds), N \== '$base', N \== '$vptr' ), MTs)   % ... its bases, then its members (1.6.300): `R x = R(P(8, 2), 2.5);' was narrowed
     ; cpp_class_of_type(T, C) -> cpp_class_l(C, cls(none, Data, _, _, _)), \+ '$cpp_extra'(C, _), findall(MT, ( member(member(MT, N, _), Data), N \== '$base', N \== '$vptr' ), MTs)   % a class of no base: its members in order
     ; ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), ccl_members_of(R, Ms), findall(MT, member(member(MT, _, _), Ms), MTs) ).
 cpp_paren_arith(MT, A) :- catch(( ccl_resolve_type(MT, base(_, [K|_])), atom(K), K \== void, ccl_basic_type(K), cpp_arg_type(A, AT), AT \== unknown, ccl_resolve_type(AT, base(_, [K2|_])), atom(K2), K2 \== void, ccl_basic_type(K2) ), _, fail), !.
