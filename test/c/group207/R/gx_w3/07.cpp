@@ -1,0 +1,32 @@
+struct W { W(long) {} 
+ W(unsigned long) {} };
+struct G { operator long() const; 
+ operator int() const; 
+ operator W() const; };
+struct H { H(const G &); 
+ H(const H &); };
+struct J { operator H() const;
+ operator G() const; };
+void take(W);
+void take2(const W &w);
+void take3(int, W v);
+void dbl(double d);
+void tk(H h);
+template <class T> void tt(T, W);
+struct S { void m(W w); static void s(W); S(int, W); void operator+(W); void n(W); void n(W, int); };
+int main() { take(8);
+ take2(8);
+ take3(1, 2);
+ G g; double d = g;
+ dbl(g);
+ J j; tk(j);
+ tt(1, 2);
+ S s(1, 2); 
+ s.m(3);
+ S::s(3);
+ s + 3;
+ s.n(3);
+ W w = 3; W x{3}; W y(3); w = 3;
+ auto l = [](W w) { }; l(3);
+ void (*p)(W) = take; p(3);
+ return 0; }

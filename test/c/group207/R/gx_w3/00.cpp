@@ -1,0 +1,37 @@
+template <class T> struct B { };
+template <class T> int a(T *, T, T);
+template <class T> T b(T);
+template <class T> int c(T, int);
+template <class T> int d(T, T);
+template <class T> int e(T);
+template <class T> long g(T);
+template <class T> T *h(T);
+template <class T, class U> int i(T);
+template <class T> int j(B<T>);
+template <class T> int k(const T &);
+template <class T> int l(T &);
+template <int N> int m(int (&)[N]);
+template <class T> int n(T, int *);
+template <class T> int n(T, int, T *);
+template <class T> int n(T);
+int n(int);
+template <class T> T n(int, T);
+int main() {
+  int (*p1)(char, int) = a;
+  int (*p2)(char) = b;
+  int (*p3)(char, long) = c;
+  int (*p4)(char, long) = d;
+  int (*p5)(char, long) = e;
+  int (*p6)(char) = g;
+  int (*p7)(char) = h;
+  int (*p8)(char) = i;
+  int (*p9)(char) = j;
+  int (*q1)(char) = k;
+  int (*q2)(char) = l;
+  int (*q3)(char) = l;
+  int (*q4)(const char &) = l;
+  int (*q5)(int (&)[3]) = m;
+  int (*q6)(int *) = m;
+  int (*q7)(char, int) = n;
+  char *(*q8)(char, ...) = n;
+}

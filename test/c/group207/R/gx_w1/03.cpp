@@ -1,0 +1,1 @@
+struct Q { long v; constexpr explicit Q(long a) : v(a) {} constexpr Q neg() const { return Q(-v); } }; namespace n { Q f(long v) { return Q(v); } } const Q *p = &n::f(4); int main() { const Q *q = &n::f(4).neg(); }

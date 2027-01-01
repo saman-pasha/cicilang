@@ -1432,7 +1432,7 @@ cpp_using_fault(name(scoped([Q|_], N)), ['use of undeclared identifier \'', Q, '
 cpp_using_fault(U, ['expected namespace name']) :- ( U = namespace(Q) ; U = namespace_alias(_, Q) ), ( atom(Q) -> N = Q ; Q = scoped(_, N), atom(N) ), \+ cpp_known_namespace(N).
 cpp_params_fault(operator(Op), Ps, L, said(Ws), none) :- cpp_free_operator_fault(Op, Ps, Ws), !, L = L.
 cpp_params_fault(_, Ps, _, said(Ws), none) :- cpp_default_missing(Ps, Ws).
-cpp_known_scope(Q) :- ( cpp_rc_known(Q) ; cpp_known_namespace(Q) ), !.
+cpp_known_scope(Q) :- ( cpp_rc_known(Q) ; cpp_known_namespace(Q) ; atom(Q), atomic_list_concat(Ps, '.', Q), Ps = [_, _|_], catch('$cpp_ns_path'(Ps), _, fail) ), !.   % (a namespace by its key, where another namespace has an entity of its name, 1.6.300)
 %% a namespace of the program's, one of the C++ library's, or any where a header of another library is read, whose namespaces no table has
 cpp_known_namespace(Q) :- ( catch('$cpp_ns_names'(Ns), _, fail), memberchk(Q, Ns) ; catch('$cpp_ns_alias'(As), _, fail), memberchk(Q, As) ; sub_atom(Q, _, _, _, '$') ; sub_atom(Q, 0, _, _, '_') ; cpp_library_namespace(Q) ; cpp_foreign_header ), !.
 cpp_library_namespace(Q) :- memberchk(Q, [std, abi, chrono, literals, string_literals, string_view_literals, chrono_literals, complex_literals, ranges, views, placeholders, this_thread, pmr, filesystem, execution, numbers, regex_constants, rel_ops, experimental, simd, meta, contracts, this_coro]).
@@ -1532,7 +1532,8 @@ cpp_default_own(_, _, _, D, static_this) :- ck_sub_term(T, D), T == this, !.
 cpp_default_own(C, L, Ps/N0, D, W) :- ( C == none -> G = cpp_expr(none, D, E) ; \+ cpp_default_named(C, [param(none, none, D)], _), cpp_arg_text_fsig(C, S), G = cpp_in_class(C, cpp_with_fsig(S, cpp_with_this(C, cpp_expr(C, D, E)))) ),
     nb_setval('$cpp_dflt_now', now(C, D, Ps)), ( catch(( cpp_unevaluated(( nb_setval('$cpp_uneval', no), G )) -> cpp_dflt_walk_note(L, N0/Ps, E), W0 = none ; W0 = none ), error(not_lowered(W0), _), true) -> true ; W0 = none ), nb_setval('$cpp_dflt_now', none), \+ memberchk(W0, [none, dflt_self]),
     ( W0 = static_member_use(N) -> W = fault(['invalid use of non-static data member \'', N, '\'']) ; W0 = dflt_later(N, Cn, Ln) -> W = with_notes(fault(['use of default argument to function \'', N, '\' that is declared later in class \'', Cn, '\'']), [n(Ln, ['default argument declared here'])]) ; W = W0 ).
-cpp_dflt_walk_note(L, K, E) :- ( catch('$cpp_dflt_walk'(L, K0, E0), _, fail), K0 == K, E0 == E -> true ; assertz('$cpp_dflt_walk'(L, K, E)) ).   % once a parameter or a member K
+cpp_dflt_walk_note(L, K, E) :- ( nonvar(E), catch(cpp_overload_marker(E), _, fail) -> true ; catch('$cpp_dflt_walk'(L, K0, E0), _, fail), K0 == K, E0 == E -> true ;   % (a set's name is its target's, 1.6.300: `int (*i)(int) = &n::k;' of a class beside another namespace's k was `use of undeclared identifier 'k'')
+    assertz('$cpp_dflt_walk'(L, K, E)) ).   % once a parameter or a member K
 cpp_init_own(C, L, N-X, W) :- ( catch(( cpp_unevaluated(( nb_setval('$cpp_uneval', no), cpp_in_class(C, cpp_with_fsig(none, cpp_with_this(C, cpp_expr(C, X, E)))) )) -> cpp_dflt_walk_note(L, C/N, E), W = none ; W = none ), error(not_lowered(W), _), true) -> true ; W = none ), W \== none.
 %% ... as a static member function's body, which has no object and no `this' ([dcl.fct.default]/9, [expr.prim.this]/3)
 cpp_arg_text_fsig(C, fsig(member, C, none, base([], [void]), [], false, [static], none)).

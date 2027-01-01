@@ -609,13 +609,15 @@ cpp_path_keys_([S|Ss], Pre, [S|Ks]) :- ( atom(S) -> append(Pre, [S], Pre1) ; Pre
 cpp_path_class(P, C) :- atom(P), cpp_class_ctx(Cx), cpp_class_typedef(Cx, P, T0, Def), !, cpp_in_class(Def, cpp_type(T0, T)), cpp_class_of_type(T, C).   % __alloc_traits::pointer inside its class
 cpp_path_class(P, P) :- atom(P), cpp_class_l(P, _), !.
 cpp_path_class(P, P) :- atom(P), ( '$cpp_inst'(P, _) ; '$cpp_iname'(_, _, P) ), !.   % AN INSTANCE STILL BEING REGISTERED IS A SCOPE ALREADY ([class.mem]: a name declared before a member is found from it): its typedefs are noted before its members are resolved (cpp_register_class_extras), and libc++'s basic_format_context holds basic_format_args<basic_format_context>, whose __basic_format_arg_value reads `typename _Context::char_type' -- flattened as a namespace it was the bare `char_type' (0.112; test/cpp/run/inprogscope.cpp)
-cpp_path_class(P, P) :- atom(P), ccl_tag(P, Ms), Ms \== none, \+ ccl_is_enum_tag(Ms), !.   % a plain struct is a scope too: `NoPtr::pointer' is refused (no_member_type), never a namespace's bare name; an enum's name is not (Color::Green is its enumerator)
+cpp_path_class(P, P) :- atom(P), ccl_tag(P, Ms), Ms \== none, \+ ccl_is_enum_tag(Ms), \+ cpp_block_tag_only(P), !.   % a plain struct is a scope too: `NoPtr::pointer' is refused (no_member_type), never a namespace's bare name; an enum's name is not (Color::Green is its enumerator)
 cpp_path_class(decltype(E), C) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = none ),   % `decltype(__test<_Tp>(...))::value': the expression's own class is the scope
     cpp_expr(Cx, E, E1), ccl_type_of(E1, T), T \== unknown, cpp_class_of_type(T, C).
 cpp_path_class(tmpl(N, Args0), C) :- !, cpp_targs_faulty(N, Args0), cpp_targ_values(Args0, Args), cpp_instantiate_type(N, Args, T), ( cpp_class_of_type(T, C1) -> C = C1 ; cpp_iname_open(T, C) ).   % ... THE CURRENT INSTANTIATION BY ITS TEMPLATE-ID TOO (1.6.214): `typename Out<T>::template In<char> two;' in Out's own body
 cpp_path_class(P, C) :- atom(P), ccl_typedef_of(P, T0), catch(cpp_type(T0, T), error(not_lowered(_), _), fail), cpp_class_of_type(T, C), !.   % A FILE-SCOPE ALIAS IS THE CLASS IT NAMES: `std::string::npos' is `basic_string<char, ...>::npos', where the path stopped at the alias and the static was flattened to the bare name `npos' (undeclared at the link)
 cpp_path_class(scoped(_, Last), C) :- cpp_path_class(Last, C).
 cpp_iname_open(base(_, [typedef(C)]), C) :- atom(C), '$cpp_iname'(_, _, C), !.
+%% ... a namespace's name whose tag is a block's alone, `int go() { struct n { int k; }; ... } int h() { return n::f(); }' (1.6.300), which was `no member named 'f' in 'n'' in every version
+cpp_block_tag_only(P) :- nb_current('$cpp_in_lib', no), catch('$cpp_ns_names'(Ns), _, fail), memberchk(P, Ns), \+ catch('$cpp_file_has'(P), _, fail), \+ catch('$cpp_ns_has'(_, P), _, fail), !.
 %% C++23: a method's explicit object parameter (`this Self &self', read as param(this(T), N) first among
 %% the parameters) becomes the qualifier explicit_this(N, T), so the parameters are the ones a caller passes
 cpp_norm_members(Ms, Ms1) :- cpp_norm_members(Ms, [], Ms1).

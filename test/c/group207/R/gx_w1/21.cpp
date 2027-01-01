@@ -1,0 +1,1 @@
+template <class T> struct Pt { T *p; }; struct Node { int a; }; template <class T> void f(Pt<T> &x, T *y); void g(const Pt<int> &x, Pt<Node> &z); int main() { Pt<int> i; const Pt<int> c{}; Pt<Node> n; f(i, &n); g(c, c); g(n, n); }

@@ -52,7 +52,7 @@ cpp_lk_item(include(L, S, file(F, raw, unit(Is))), P, include(L, S, file(F, raw,
 cpp_lk_item(extern_c(L, Is), P, extern_c(L, Js)) :- is_list(Is), !, cpp_lk_items(Is, P, Js).
 cpp_lk_item(using(L, alias(N, T)), P, _) :- atom(N), cpp_lk_note_tag(using(L, alias(N, T)), P), fail.
 cpp_lk_item(using(L, U), P, using(L, U)) :- !, ( cpp_lk_using(U, e(P, [], [], no), R) -> cpp_lk_note_using(R, P) ; U = namespace(Q), cpp_lk_no_space(Q, P) -> assertz('$cpp_lk_nons'(L, Q)) ; true ).
-cpp_lk_item(I, _, I) :- \+ '$lk_nm'(_), !.
+cpp_lk_item(I, P, I) :- \+ '$lk_nm'(_), !, cpp_lk_note_tag(I, P).
 cpp_lk_item(I, P, J) :- cpp_lk_note_tag(I, P), cpp_lk_note(I, P), ( cpp_lk_hits(I) -> cpp_lk_term(I, e(P, [], [], no), J) ; J = I ).
 %% ... a class, an enumeration or a typedef that has a namespace's name hides it from its place on, in its scope ([basic.lookup.qual]/1): `p8::f()' after `struct p8 { static int f(); };' is the class's (cpp_lk_path/3)
 cpp_lk_note_tag(I, P) :- ( cpp_lk_type_name(I, N), catch('$cpp_ns_names'(Ns), _, fail), memberchk(N, Ns), \+ '$lk_tag'(N, P) -> assertz('$lk_tag'(N, P)) ; true ).
@@ -104,7 +104,8 @@ cpp_lk_note_using(al(A, T), P) :- assertz('$lk_al'(P, A, T)).
 %% THE NAMESPACE THAT A PATH NAMES: its first segment from the place outwards, the others in what stands before them; a block's aliases first
 cpp_lk_path(Q, _, _) :- member(S, Q), atom(S), S \== global, cpp_lk_lib_space(S), !, fail.   % (the library has names there too)
 cpp_lk_path([global|Segs], _, T) :- !, cpp_lk_down(Segs, [], T).
-cpp_lk_path([S|Segs], e(P, _, Bs, _), T) :- atom(S), ( member(b(_, _, As), Bs), member(al(S, T0), As) -> true ; cpp_lk_scopes(P, Ss), cpp_lk_head(Ss, S, P, Bs, T0) ), cpp_lk_down(Segs, T0, T).
+cpp_lk_path([S|Segs], e(P, Hs, Bs, _), T) :- atom(S), \+ memberchk('$ns'(S), Hs), (   % (a class's own class, or a function's, hides the namespace, [basic.lookup.unqual]/8; 1.6.300: `n::f()' in an X with a class n of its own called the namespace's f, with no word)
+    member(b(_, _, As), Bs), member(al(S, T0), As) -> true ; cpp_lk_scopes(P, Ss), cpp_lk_head(Ss, S, P, Bs, T0) ), cpp_lk_down(Segs, T0, T).
 cpp_lk_head([Sc|Ss], S, P, Bs, T0) :- cpp_lk_sees(Sc, P, Bs, Ts), ( member(T1, Ts), cpp_lk_child(T1, S, T2) -> T0 = T2 ; member(T1, Ts), '$lk_tag'(S, T1) -> fail ; cpp_lk_head(Ss, S, P, Bs, T0) ).
 cpp_lk_lib_space(S) :- cpp_library_namespace(S), ( S == std -> true ; \+ ( '$lk_ns'(P), last(P, X), ( X == S ; X = inline(S) ) ) ).
 cpp_lk_down([], T, T).
@@ -158,7 +159,7 @@ cpp_lk_value(none, N, E, path(Q), scoped(Q, '$lkno'(N, Sg))) :- cpp_lk_sug(N, E,
 cpp_lk_value(fns(Ds), N, e(_, _, _, Tm), K, V) :- cpp_lk_paths(Ds, Ps), ( Ps = [D1] -> ( Tm = targ(_) -> Es = all ; Es = Ds ), cpp_lk_put(v(K, N, D1, Es), V) ; \+ Tm = targ(_), cpp_lk_put(s(N, Ps), V) ).
 cpp_lk_hides(F, As, T, P, Hs) :- ( memberchk(F, [function, method, ctor, ctor_def, dtor, dtor_def, lambda, class, struct, requires_expr]) -> true ; F == var, As = [scoped(_, _)|_] ), !,   % (a static member's initializer out of its class is in the class's scope)
     cpp_lk_own(As, As1), cpp_declared_list(As1, [], Ds), cpp_ns_named_path(P, NP), ( nb_current('$cpp_nsrw_at', At0) -> true ; At0 = none ), nb_setval('$cpp_nsrw_at', at(NP)),
-    ( catch(cpp_rename_class_names(T, [], Cs), _, fail) -> true ; Cs = [] ), nb_setval('$cpp_nsrw_at', At0), append(Ds, Cs, Hs0), findall(N, ( member(N, Hs0), atom(N), ( '$lk_nm'(N) -> true ; N == '$unknown' ) ), Hs).
+    ( catch(cpp_rename_class_names(T, [], Cs), _, fail) -> true ; Cs = [] ), nb_setval('$cpp_nsrw_at', At0), append(Ds, Cs, Hs0), ( catch('$cpp_ns_names'(Nn), _, fail) -> true ; Nn = [] ), findall(H, ( member(N, Hs0), atom(N), ( ( '$lk_nm'(N) -> true ; N == '$unknown' ), H = N ; memberchk(N, Nn), H = '$ns'(N) ) ), Hs).   % (a name that a namespace has too, which a path may begin with, 1.6.300)
 %% ... a friend is no member
 cpp_lk_own([], []).
 cpp_lk_own([A|As], [B|Bs]) :- ( is_list(A), \+ \+ ( member(M, A), nonvar(M), cpp_lk_friend_member(M) ) -> findall(M, ( member(M, A), \+ cpp_lk_friend_member(M) ), B) ; B = A ), cpp_lk_own(As, Bs).
@@ -169,7 +170,7 @@ cpp_lk_friends([F0|Fs], E, [G|Gs]) :- ( nonvar(F0), F0 = template(L, TPs, F1) ->
 cpp_lk_friend(F, E, G) :- cpp_lk_term(F, E, G0), ( G0 = method(L, Q, R, N, Ps, V, B), atom(N), '$lk_nm'(N) -> E = e(P, _, _, _), cpp_lk_key(N, P, K), G = method(L, Q, R, K, Ps, V, B) ; G = G0 ).
 %% ... the statements of a block: a using's names are in force after it, and a function that the block declares hides the names for the older roads
 cpp_lk_stmts([], _, []).
-cpp_lk_stmts([S|Ss], E, [S|Ts]) :- nonvar(S), S = using(_, U), !, ( cpp_lk_using(U, E, R) -> cpp_lk_enter(R, E, E1) ; E1 = E ), cpp_lk_stmts(Ss, E1, Ts).
+cpp_lk_stmts([S|Ss], E, [S|Ts]) :- nonvar(S), S = using(_, U), !, ( cpp_lk_using(U, E, R) -> cpp_lk_enter(R, E, E1) ; U = name(scoped(_, N)), atom(N), '$lk_nm'(N) -> E = e(P, Hs, Bs, Tm), E1 = e(P, [N|Hs], Bs, Tm) ; E1 = E ), cpp_lk_stmts(Ss, E1, Ts).   % (one of no function hides the functions of the name, 1.6.300)
 cpp_lk_stmts([S|Ss], E, [T|Ts]) :- E = e(P, Hs, Bs, Tm), ( nonvar(S), S = declaration(_, _, _, Vs), is_list(Vs), findall(N, ( member(var(N, fn(_, _, _), _), Vs), atom(N), '$lk_nm'(N) ), Hs1), Hs1 \== [] -> append(Hs1, Hs, Hs2), E1 = e(P, Hs2, Bs, Tm) ; E1 = E ), cpp_lk_term(S, E1, T), cpp_lk_stmts(Ss, E1, Ts).
 cpp_lk_enter(dir(T), e(P, Hs, [b(Us, Ds, As)|Bs], Tm), e(P, Hs, [b(Us, [T|Ds], As)|Bs], Tm)).
 cpp_lk_enter(al(A, T), e(P, Hs, [b(Us, Ds, As)|Bs], Tm), e(P, Hs, [b(Us, Ds, [al(A, T)|As])|Bs], Tm)).

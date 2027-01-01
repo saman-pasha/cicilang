@@ -9060,9 +9060,15 @@ ccl_fix_enumerators_([enumerator(N, E)|Es0], Next, Sofar, [enumerator(N, E1)|Es]
 ccl_fix_enumerators_(Es, _, _, Es).
 
 ccl_alias_head(S0, S) :- ccl_alias_scan(S0, S, no, yes).
-ccl_alias_scan([tok(id, T, L), Q|Ts0], Ts, _, Y) :- Q = tok(p, '::', _), catch(ccl_typedef_of(T, D), _, fail), ccl_alias_class(D, 4, P), P \== [T], !, findall(Tk, ( member(X, P), ( Tk = tok(p, '::', L) ; Tk = tok(id, X, L) ) ), [_|Pts]), append(Pts, [Q|Ts1], Ts), ccl_alias_scan(Ts0, Ts1, yes, Y).
+ccl_alias_scan([tok(id, T, L), Q|Ts0], Ts, _, Y) :- Q = tok(p, '::', _), catch(ccl_typedef_of(T, D), _, fail), \+ ccl_alias_other(T), ccl_alias_class(D, 4, P), P \== [T], !, findall(Tk, ( member(X, P), ( Tk = tok(p, '::', L) ; Tk = tok(id, X, L) ) ), [_|Pts]), append(Pts, [Q|Ts1], Ts), ccl_alias_scan(Ts0, Ts1, yes, Y).
 ccl_alias_scan(Ts, Ts1, G, Y) :- Ts = [tok(p, C, _)|_], memberchk(C, ['(', '=', ';', '{', '<']), !, G == Y, Ts1 = Ts.
 ccl_alias_scan([T|Ts0], [T|Ts], G, Y) :- ccl_alias_scan(Ts0, Ts, G, Y).
+%% ... none where a class or a namespace of the name is nearer than the typedef ([basic.lookup.unqual]/1; 1.6.300): `typedef Q n;' in a namespace e made `int n::s = 4;' of n3's own class n `use of undeclared identifier 'Q'' in every version
+ccl_alias_other(T) :- ccl_ns_path_now(P0), findall(S, ( member(S0, P0), ( S0 = inline(S1) -> S = S1 ; S = S0 ) ), P), length(P, N), between(0, N, J), K is N - J, length(Pre, K), append(Pre, _, P), append([''|Pre], [T], L), atomic_list_concat(L, '::', QK),
+    (   nb_current('$ccl_cls_names', Cs), memberchk(QK-_, Cs) -> !
+    ;   Pre \== [], ccl_nm_get('$ccl_nsh_s', T, Ss), memberchk(Pre, Ss) -> !
+    ;   Pre \== [], ccl_nm_get('$ccl_nsh_t', T, Ts), memberchk(Pre, Ts) -> !, fail
+    ;   fail ).
 ccl_alias_class(base(_, [S]), D, P) :- compound(S), ( S = class(_, N, _, _) ; S = struct(N, _) ; S = union(N, _) ; S = typedef(N) ), !,
     ( S = typedef(scoped(Q, I)) -> atom(I), forall(member(X, Q), atom(X)), append(Q, [I], P) ; atom(N), N \== anon, ( S = typedef(_), D > 0, catch(ccl_typedef_of(N, T1), _, fail), D1 is D - 1, ccl_alias_class(T1, D1, P) -> true ; P = [N] ) ).
 %% ---- declarators ------------------------------------------------------------

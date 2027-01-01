@@ -1,0 +1,1 @@
+struct Q { long v; constexpr explicit Q(long a) : v(a) {} constexpr Q neg() const { return Q(-v); } }; template <class T> Q f(T v) { return Q(v); } const Q *p = &f(4); int main() { const Q *q = &f(4L); }

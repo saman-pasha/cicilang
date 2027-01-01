@@ -1,0 +1,1 @@
+struct Q { long v; constexpr explicit Q(long a) : v(a) {} constexpr Q neg() const { return Q(-v); } }; Q f(int) { return Q(1); } Q f(long); struct R { Q m(); static Q s(); } r; const Q *p = &r.m(); int main() { const Q *q = &R::s(), *t = &f(1); }

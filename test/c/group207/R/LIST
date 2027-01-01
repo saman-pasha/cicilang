@@ -1135,3 +1135,20 @@ mended|f|gr_f5.cpp|-std=c++20
 mended|w|gs_w4/00.cpp|-std=c++20 -ferror-limit=0 gs_w4/01.cpp gs_w4/02.cpp gs_w4/03.cpp gs_w4/04.cpp gs_w4/05.cpp gs_w4/06.cpp gs_w4/07.cpp gs_w4/08.cpp gs_w4/09.cpp gs_w4/10.cpp
 mended|w|gt_w1/00.cpp|-std=c++20 -ferror-limit=0 gt_w1/01.cpp gt_w1/02.cpp gt_w1/03.cpp gt_w1/04.cpp gt_w1/05.cpp gt_w1/06.cpp gt_w1/07.cpp gt_w1/08.cpp gt_w1/09.cpp gt_w1/10.cpp gt_w1/11.cpp gt_w1/12.cpp gt_w1/13.cpp gt_w1/14.cpp
 mended|w|gn_w1/00.cpp|-std=c++20 -ferror-limit=0 gn_w1/01.cpp gn_w1/02.cpp gn_w1/03.cpp gn_w1/04.cpp gn_w1/05.cpp
+mended|r|gx_r4.cpp|-std=c++20
+mended|r|gx_r5.cpp|-std=c++20
+mended|r|gx_r6.cpp|-std=c++20
+mended|r|gx_r7.cpp|-std=c++20
+mended|r|gx_r8.cpp|-std=c++20
+mended|r|gx_r9.cpp|-std=c++20
+mended|r|gx_r10.cpp|-std=c++20
+mended|w|gx_w1/00.cpp|-std=c++20 -ferror-limit=0 gx_w1/01.cpp gx_w1/02.cpp gx_w1/03.cpp gx_w1/04.cpp gx_w1/05.cpp gx_w1/06.cpp gx_w1/07.cpp gx_w1/08.cpp gx_w1/09.cpp gx_w1/10.cpp gx_w1/11.cpp gx_w1/12.cpp gx_w1/13.cpp gx_w1/14.cpp gx_w1/15.cpp gx_w1/16.cpp gx_w1/17.cpp gx_w1/18.cpp gx_w1/19.cpp gx_w1/20.cpp gx_w1/21.cpp gx_w1/22.cpp gx_w1/23.cpp gx_w1/24.cpp gx_w1/25.cpp gx_w1/26.cpp gx_w1/27.cpp gx_w1/28.cpp gx_w1/29.cpp
+mended|w|gx_w2/00.cpp|-std=c++20 -ferror-limit=0 gx_w2/01.cpp gx_w2/02.cpp gx_w2/03.cpp gx_w2/04.cpp gx_w2/05.cpp gx_w2/06.cpp gx_w2/07.cpp gx_w2/08.cpp gx_w2/09.cpp gx_w2/10.cpp gx_w2/11.cpp gx_w2/12.cpp gx_w2/13.cpp gx_w2/14.cpp gx_w2/15.cpp gx_w2/16.cpp gx_w2/17.cpp gx_w2/18.cpp gx_w2/19.cpp gx_w2/20.cpp gx_w2/21.cpp gx_w2/22.cpp gx_w2/23.cpp gx_w2/24.cpp gx_w2/25.cpp gx_w2/26.cpp gx_w2/27.cpp gx_w2/28.cpp
+mended|w|gx_w3/00.cpp|-std=c++20 -ferror-limit=0 gx_w3/01.cpp gx_w3/02.cpp gx_w3/03.cpp gx_w3/04.cpp gx_w3/05.cpp gx_w3/06.cpp gx_w3/07.cpp gx_w3/08.cpp gx_w3/09.cpp gx_w3/10.cpp gx_w3/11.cpp gx_w3/12.cpp gx_w3/13.cpp gx_w3/14.cpp gx_w3/15.cpp gx_w3/16.cpp gx_w3/17.cpp gx_w3/18.cpp gx_w3/19.cpp gx_w3/20.cpp gx_w3/21.cpp gx_w3/22.cpp gx_w3/23.cpp gx_w3/24.cpp gx_w3/25.cpp gx_w3/26.cpp gx_w3/27.cpp gx_w3/28.cpp gx_w3/29.cpp gx_w3/30.cpp gx_w3/31.cpp gx_w3/32.cpp gx_w3/33.cpp gx_w3/34.cpp gx_w3/35.cpp gx_w3/36.cpp gx_w3/37.cpp gx_w3/38.cpp gx_w3/39.cpp gx_w3/40.cpp gx_w3/41.cpp gx_w3/42.cpp gx_w3/43.cpp gx_w3/44.cpp gx_w3/45.cpp gx_w3/46.cpp gx_w3/47.cpp gx_w3/48.cpp gx_w3/49.cpp gx_w3/50.cpp gx_w3/51.cpp gx_w3/52.cpp gx_w3/53.cpp gx_w3/54.cpp gx_w3/55.cpp gx_w3/56.cpp gx_w3/57.cpp gx_w3/58.cpp gx_w3/59.cpp gx_w3/60.cpp gx_w3/61.cpp
+mended|w|gx_c1/00.c|-std=c17 -ferror-limit=0 gx_c1/01.c gx_c1/02.c gx_c1/03.c gx_c1/04.c gx_c1/05.c gx_c1/06.c gx_c1/07.c gx_c1/08.c gx_c1/09.c gx_c1/10.c gx_c1/11.c gx_c1/12.c gx_c1/13.c gx_c1/14.c gx_c1/15.c gx_c1/16.c gx_c1/17.c gx_c1/18.c gx_c1/19.c
+mended|w|gx_c2/00.c|-std=c17 -ferror-limit=0 -fno-spell-checking gx_c2/01.c gx_c2/02.c gx_c2/03.c gx_c2/04.c gx_c2/05.c gx_c2/06.c gx_c2/07.c gx_c2/08.c gx_c2/09.c
+mended|w|gx_c3/00.c|-std=c17 -ferror-limit=0 -Warray-parameter gx_c3/01.c gx_c3/02.c gx_c3/03.c gx_c3/04.c gx_c3/05.c gx_c3/06.c
+mended|r|gx_r11.c|-std=c17
+mended|r|gx_r12.c|-std=c17
+mended|r|gx_r13.cpp|-std=c++20
+mended|r|gx_r14.cpp|-std=c++17

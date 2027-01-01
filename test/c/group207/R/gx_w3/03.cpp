@@ -1,0 +1,1 @@
+typedef double D; constexpr D a = 1.5; constexpr D b = a; const D c = 2.5; constexpr D e = c; template <int N> struct S { static constexpr double v = N / 2.0; static constexpr double w = v + 1; }; static_assert(S<3>::w == 2.5, ""); int main() { }

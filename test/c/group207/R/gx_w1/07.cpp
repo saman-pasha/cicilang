@@ -1,0 +1,1 @@
+struct A { int v; constexpr A(int x) : v(x) {} constexpr operator int() const { return v; } }; int main() { A a{4}; static double sd{a}; double d{a}; float f{a}; double e = {a}; return (int)(sd + d + f + e) - 16; }

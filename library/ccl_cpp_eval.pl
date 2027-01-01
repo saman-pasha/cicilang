@@ -529,6 +529,8 @@ cpp_eval_reduce(E, Env, R) :- cpp_eval_effect_place(E, P), cpp_eval_placeish(P),
 cpp_eval_reduce(cond(C, A, B), Env, R) :- !, cpp_eval_reduce(C, Env, C1),   % THE CONDITION REDUCED ONCE (0.165): one that did not fold went down the generic road and was reduced again, 2^n down a chain of n
     (   cpp_eval_value(C1, CV) -> ( \+ cpp_eval_false(CV) -> cpp_eval_reduce(A, Env, R) ; cpp_eval_reduce(B, Env, R) )
     ;   cpp_eval_unfaulted(( cpp_eval_reduce(A, Env, A1), cpp_eval_reduce(B, Env, B1) )), R = cond(C1, A1, B1) ).
+%% ... A COMMA IS ITS SECOND OPERAND, THE FIRST ONE'S VALUE DISCARDED ([expr.comma]/1; 1.6.300): `constexpr Q h = (f(1), f(2)).neg();' over a class's values was no constant in every version
+cpp_eval_reduce(comma(A, B), Env, R) :- !, cpp_eval_reduce(A, Env, A1), ( cpp_eval_value(A1, _) -> cpp_eval_reduce(B, Env, R) ; cpp_eval_unfaulted(cpp_eval_reduce(B, Env, B1)), R = comma(A1, B1) ).
 cpp_eval_reduce(bin('&&', A, B), Env, R) :- !, cpp_eval_reduce(A, Env, A1),
     (   cpp_eval_value(A1, AV) -> ( cpp_eval_false(AV) -> R = int(0) ; cpp_eval_expr(B, Env, BV), ( cpp_eval_false(BV) -> R = int(0) ; R = int(1) ) )
     ;   cpp_eval_unfaulted(cpp_eval_reduce(B, Env, B1)), cpp_eval_bin_rest('&&', A1, B1, R) ).

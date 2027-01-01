@@ -3051,6 +3051,8 @@ cpp_nsh(K, N, Ps) :- atom(N), ccl_lang(cpp), ccl_use_here(_), findall(P, ( ( K =
    
     ( ( K \== s, ccl_nm_get('$ccl_nsh_p', N, _) ; ccl_nm_get('$ccl_nsh_t', N, _) ) -> ccl_nm_get('$ccl_nsh_m', N, _) ; true ), \+ ccl_nm_get('$ccl_nsh_e', N, _), \+ ccl_nm_get('$ccl_prog_names', N, _), cpp_nsh_here(H0), \+ append(P1, _, H0), ccl_ns_open_path(H0, H), nb_getval('$ccl_nsh_used', Us), \+ memberchk(name(N), Us), ( nb_current('$ccl_nsq', d(D)) -> true ; D = [] ),
     \+ ( member(P, Ps), cpp_nsh_seen(P, H, D, Us) ), \+ cpp_nsh_inherits(D, N), \+ ccl_fr_find('$ccl_scope', N, _), \+ ccl_fr_find('$ccl_scope', '$nsa'(N), _), \+ ( ccl_nm_get('$ccl_nsh_a', N, As), member(A, As), cpp_nsh_seen(A, H, D, Us) ), \+ ccl_value_param(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ( memberchk(N, Fs) ; Fs \== [], ccl_nm_get('$ccl_nsh_b', N, _) ) ), \+ ( nb_current('$ccl_use_pending', p(Pd)), memberchk(N, Pd) ), \+ ( nb_current('$ccl_tpnames', Tp), member(Ns, Tp), memberchk(N, Ns) ), \+ ( nb_current('$ccl_tp_open', o(To)), memberchk(N, To) ).   % (a template's own, in its head too: `template <class T, T V>' beside a class's enumeration T, 1.6.214)
+%% ... a type that the place sees, which a path may begin with where another namespace has a namespace of its name (1.6.300): `n::f()' over b's class n beside an a::n was `use of undeclared identifier 'n'' in every version
+cpp_nsh_type_here(N) :- ccl_nm_get('$ccl_nsh_t', N, Ps), cpp_nsh_here(H0), ccl_ns_open_path(H0, H), nb_getval('$ccl_nsh_used', Us), ( nb_current('$ccl_nsq', d(D)) -> true ; D = [] ), member(P, Ps), cpp_nsh_seen(P, H, D, Us), !.
 %% ... or that the class of the declarator, or one around it, inherits (1.6.266; [basic.lookup.unqual]/8, [class.member.lookup]): `void B::go(Ver v) { ... }' over `struct A { enum Ver { X, Y }; };
 %% struct B : A { void go(Ver); };' was `unknown type name 'Ver'; did you mean 'A::Ver'?': the class's body saw its base's names, and a member's declarator out of it saw the names of the class's own path alone
 cpp_nsh_inherits(D, N) :- D = [_|_], ccl_cls_key_enc(E), append(P, _, D), P = [_|_], ccl_cls_known_path(E, P, Ns, _), memberchk(N, Ns), !.
@@ -3092,7 +3094,7 @@ cpp_nsh_tmpl(I, N) :- cpp_nsh_note(m, N), ( I = declaration(_, _, _, [var(_, T, 
 ccl_tmpl_is_fn(I) :- functor(I, function, _), !.
 ccl_tmpl_is_fn(declaration(_, _, _, [var(_, fn(_, _, _), _)|_])).
 cpp_nsh_seg(Mode, S0, [tok(_, _, L)|_], S, S) :- ( S0 = tmpl(N, _), cpp_nsh(m, N, Ps) -> ( Mode == expr, S = [tok(p, '(', _)|_] -> true ; cpp_nsh_tmpl_note(Mode, N, Ps, L) )
-    ;   atom(S0), S = [tok(p, '::', _)|_], ( cpp_nsh(t, S0, Ps) -> \+ cpp_nsh_space(S0) ; cpp_nsh(s, S0, Ps) ) -> cpp_nsh_fix(S0, Ps, X), cpp_nsh_add(value, X, S0, L)
+    ;   atom(S0), S = [tok(p, '::', _)|_], ( cpp_nsh(t, S0, Ps) -> \+ cpp_nsh_space(S0) ; \+ cpp_nsh_type_here(S0), cpp_nsh(s, S0, Ps) ) -> cpp_nsh_fix(S0, Ps, X), cpp_nsh_add(value, X, S0, L)
     ;   true ).
 cpp_nsh_tmpl_note(Mode, N, Ps, L) :- ( ccl_nm_get('$ccl_nsh_x', N, _) -> X = none ; cpp_nsh_fix(N, Ps, X) ), ( Mode == type -> K = tmpl ; K = value ), cpp_nsh_add(K, X, N, L).
 %% ... and a template's with arguments that is called: the namespace of a class among the call's arguments finds it, `get<2>(t)' over ns::T (C++20's P0846; clang++ takes it before C++20 with a warning), and a call with no
