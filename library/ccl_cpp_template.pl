@@ -131,7 +131,7 @@ cpp_instantiate_type(N, Args, T) :- cpp_targs_check(N, Args), cpp_instantiate_ty
 %% `tc<int, int>' and `tc<>' over `template <class T> struct tc', `tc<1>' and `te<int, int>' over a `template <class T, int N>' made instances with no word; each is
 %% clang++'s, with the template's or the parameter's place. A pack takes what is left, a default, a redeclaration's among them, stands for what is not
 %% given, and an argument that the walk cannot tell a type from a value is taken
-cpp_targs_check(N, Args) :- ( nb_getval('$cpp_in_lib', no), atom(N), is_list(Args), catch(cpp_targs_fault(N, Args, W, Nt), _, fail) -> nb_setval('$ir_fail_note', Nt), cpp_targs_refuse(W) ; true ).
+cpp_targs_check(N, Args) :- ( nb_current('$cpp_null_targ', yes) -> Nl = yes, nb_setval('$cpp_null_targ', no) ; Nl = no ), ( nb_getval('$cpp_in_lib', no), atom(N), is_list(Args), catch(cpp_targs_fault(N, Args, W, Nt), _, fail), \+ ( Nl == yes, W = [W1], sub_atom(W1, 0, _, _, 'conversion from \'int\' to') ) -> nb_setval('$ir_fail_note', Nt), cpp_targs_refuse(W) ; true ).
 cpp_targs_refuse(W0) :- ( W0 = at(Pl, W) -> ( nb_current('$ccl_src_file', F), catch(dr_en_part_line(Pl, F, L), _, fail) -> cpp_refuse(L, fault(W)) ; cpp_refuse_stmt(fault(W)) ) ; cpp_refuse_stmt(fault(W0)) ).
 %% ... an alias template's argument for its template template parameter (1.6.291)
 cpp_targs_fault(N, Args, W, gnotes(Ns)) :- cpp_class_template(N, TPs0, typedef(_, _)), memberchk(ttp(_, _), TPs0), cpp_lib_origin(N, no), cpp_targs_params(TPs0, TPs), nth0(J, Args, A1), nth0(J, TPs, tparam(template, P2, _)), memberchk(ttp(P2, In), TPs0), cpp_ttp_unfit(In, A1, tparam(N, P2), W, Ns), !.
@@ -146,8 +146,15 @@ cpp_targs_fault_at(N, TPs0, Args, Kd, AL, W, At, Ps) :- \+ ( member(A, Args), co
     ;   nth0(J, TPs, tparam(pack, P2, _)), memberchk(ttp(P2, _), TPs0), nth0(J1, Args, A1), J1 >= J, cpp_targ_misfits(template, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = []   % a pack of templates
     ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_misfits(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), ( K2 == template -> Ps = [] ; Ps = ['template parameter is declared here'] )
     ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_unconv(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = ['template parameter is declared here']
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), K2 = base(_, [typedef(TP)]), atom(TP), nth0(I2, TPs, tparam(type, TP, _)), I2 < J, nth0(I2, Args, KT1), cpp_targ_of_param(KT1, A1, W, Nd) -> ( AL > 0 -> At0 = line(AL) ; At0 = tparam(B, P2) ), ( Nd == yes -> At = At0, Ps = ['template parameter is declared here'] ; At = none, Ps = [] )   % a value parameter of an earlier parameter's type (1.6.294), `A<int *, 3>'
     ;   nth0(J, Args, A1), nth0(J, TPs, tparam(template, P2, _)), memberchk(ttp(P2, In), TPs0), ( AL > 0 -> Pl = line(AL) ; Pl = tparam(B, P2) ), cpp_ttp_unfit(In, A1, Pl, W, Ns), At = notes(Ns), Ps = []
-    ;   \+ ccl_std_at_least(20), nth0(J, Args, A1), nth0(J, TPs, tparam(K2, _, _)), compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), ( RT = ptr(_, _) ; RT = ref(_, _) ), cpp_targ_unfit(RT, KT, A1, W0) )), _, fail), W = [W0], At = none, Ps = [] ).   % (1.6.219)
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), compound(K2), \+ cpp_pack_kind(K2), ( K2 = base(_, [auto]) -> A1 = str(_), W0 = 'pointer to subobject of string literal is not allowed in a template argument' ; catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), ( RT = ptr(_, _) ; RT = ref(_, _) ), cpp_targ_unfit(RT, KT, A1, W0) )), _, fail) ),
+        W = [W0], ( A1 = int(_) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = ['template parameter is declared here'] ; At = none, Ps = [] ) ).   % (1.6.219; a literal at each level, 1.6.294)
+%% ... its words, by the type that the earlier argument gives: a pointer's or an enumeration's of an integer, an integer's of a scoped enumerator, of a floating value and of one that it does not hold
+cpp_targ_of_param(KT0, A, W, Nd) :- catch(cpp_type(KT0, KT), _, fail), catch(ccl_resolve_type(KT, RT), _, fail),
+    (   A = int(V), \+ ( V =:= 0, RT = ptr(_, _) ), ( RT = ptr(_, _) ; RT = base(_, [S]), compound(S), functor(S, enum_class, _) ) -> ir_type_aka(KT, T), W = ['value of type \'int\' is not implicitly convertible to \'', T, '\''], Nd = yes
+    ;   cpp_targ_unconv(KT, A, W) -> Nd = yes
+    ;   ccl_is_integer(RT), \+ ( RT = base(_, [S2]), compound(S2) ), cpp_targ_unfit(RT, KT, A, W0), ( sub_atom(W0, 0, _, _, conversion) -> W = [W0], Nd = yes ; W = [W0, ' [-Wc++11-narrowing]'], Nd = no ) ), !.
 %% A TEMPLATE WHOSE LIST DOES NOT TAKE WHAT THE TEMPLATE TEMPLATE PARAMETER'S NAMES ([temp.arg.template]/3 and /4, P0522; 1.6.291): `S<P>' of `template <template <class> class C> struct S' over a `template <class A, class B> struct P' was an
 %% instance with no word. The parameter's own list is read as arguments of the template: too many, too few, one of another kind; a pack on either side takes the rest. The program's templates alone
 cpp_ttp_unfit(In, A, Pl, W, Ns) :- is_list(In), cpp_ttp_named(A, X), cpp_lib_origin(X, no), cpp_class_template(X, XPs0, Item), cpp_targs_params(XPs0, XPs), cpp_targs_params(In, IPs), IPs \== [], length(IPs, NI), length(XPs, NX), ( sub_atom(X, _, 1, _, '.') -> atomic_list_concat(Ss, '.', X), last(Ss, B) ; B = X ), ( Item = typedef(_, _) -> Kd = 'alias template' ; Kd = 'class template' ),
@@ -170,6 +177,7 @@ cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), f
 %% ... or whose value its parameter's type does not take, a converted constant ([temp.arg.nontype]/2; 1.6.214): `f<1.5>()', `g<300>()' of a `char' and `h<0>()' of an `int *' were
 %% called with the value cut to the type, with no word; the read's faulty arguments are asked (ccl_targ_const/2)
 cpp_targ_unfit(ptr(_, _), KT, A, W) :- ( A = int(_) -> ir_type_aka(KT, T), atomic_list_concat(['conversion from \'int\' to \'', T, '\' is not allowed in a converted constant expression'], W) ; A = str(_), W = 'pointer to subobject of string literal is not allowed in a template argument' ), !.
+cpp_targ_unfit(ref(_, _), _, A, W) :- ( A = str(_) -> W = 'reference to string literal is not allowed in a template argument' ; A = index(str(_), _), W = 'reference to subobject of string literal is not allowed in a template argument' ), !.
 %% ... and below C++20 no part of an object, but an array's first element for a pointer ([temp.arg.nontype]/2 of C++17; 1.6.219): `pf<&g[3]>()' and `rf<s.b>()' were called
 cpp_targ_unfit(RT, _, A, W) :- \+ ccl_std_at_least(20), ( RT = ptr(_, _) -> P = '&', ( A = addr(E) -> true ; A = bin('+', id(N), I) -> E = index(id(N), I) ; A = member(_, _), E = index(A, int(0)) ), \+ ( E = index(id(_), I0), ccl_const_eval(I0, 0) ) ; ( RT = ref(_, _) ; RT = rref(_, _) ), P = '', E = A ),
     cpp_targ_part(E, S), !, atomic_list_concat(['non-type template argument refers to subobject \'', P, S, '\''], W).
@@ -236,6 +244,7 @@ cpp_targ_prvalue(A0, A) :- nb_getval('$cpp_in_lib', no), nonvar(A0), ( A0 = brac
 cpp_targ_prv_name(id(N), N) :- !.
 cpp_targ_prv_name(F, F).
 cpp_targ_value(type(T0), T) :- !, cpp_type(T0, T).
+cpp_targ_value(A0, _) :- A0 = cast(T, int(0)), nonvar(T), T = ptr(_, _), nb_getval('$cpp_in_lib', no), nb_setval('$cpp_null_targ', yes), fail.   % a null pointer that is cast, whose value is the 0 of no literal (1.6.294): `A<(int *)0>' is a valid argument
 cpp_targ_value('$tref'(E), A) :- !, ( cpp_ref_targ(E, A0) -> A = A0 ; cpp_targ_value(E, A) ).
 cpp_targ_value(A0, A) :- cpp_ns_object_targ(A0, K), !, cpp_targ_value(id(K), A).   % a namespace's object or function whose name a file's type has (1.6.196): `w<n::E>()' over `long E[4]' beside `enum class E'
 cpp_targ_value(A0, T) :- cpp_targ_tmpl_name(A0, T), !.   % `Tester::template Apply' with no arguments: a member alias template's NAME, a template template argument ([temp.arg.template]; 0.109), and a member class template's (1.6.214)

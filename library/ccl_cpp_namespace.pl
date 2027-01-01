@@ -739,6 +739,8 @@ cpp_rename_names(base(Acc, virtual(N)), Map, base(Acc, virtual(K))) :- cpp_base_
 cpp_rename_names(class(N, none), Map, class(K, none)) :- atom(N), memberchk('$deep'-yes, Map), memberchk(N-K, Map), !.   % ... `class U u;' of a local class (1.6.214)
 cpp_rename_names(E, Map, E1) :- functor(E, F, 2), memberchk(F, [struct, union, class, enum]), arg(2, E, none), arg(1, E, N), atom(N), memberchk(N-K, Map), ( memberchk('$deep'-yes, Map) -> true ; catch('$cpp_ns_tag'(K), _, fail) ), !, E1 =.. [F, K, none].   % a LOCAL struct or union named by its ELABORATED specifier, `struct P p' and `sizeof(union U)' (0.201), and a namespace's class or enumeration of a collided name (1.6.214; [basic.lookup.elab]/2, `$cpp_ns_tag'/1): `namespace n { struct T { long b; }; struct T t; }' beside a file's T was the file's, `no member named 'b''
 cpp_rename_names(template(L, TPs, I), Map, template(L, TPs1, I1)) :- nb_current('$cpp_nsrw_at', at(_)), is_list(TPs), Map \== [], !, findall(P, member(tparam(_, P, _), TPs), Ps), findall(N-K, ( member(N-K, Map), \+ memberchk(N, Ps) ), Map1), cpp_rename_names(TPs, Map1, TPs1), cpp_rename_names(I, ['$tps'-Ps|Map1], I1).   % a template's parameters hide the namespace's names too (1.6.214)
+cpp_rename_names(var(scoped(P, N), T, I), Map, var(S1, T1, I1)) :- is_list(P), compound(I), cpp_rename_class_names(var(scoped(P, N), T, I), Map, Cs), Cs \== [], !,   % a static data member's initializer is in its class's scope ([class.static.data]/3; 1.6.294): `int K::s = v;' beside the namespace's own v took that one, with no word
+    cpp_rename_names(scoped(P, N), Map, S1), cpp_rename_names(T, Map, T1), findall(N1-K, ( member(N1-K, Map), \+ memberchk(N1, Cs) ), Map1), cpp_rename_names(I, Map1, I1).
 cpp_rename_names(T, Map, T2) :- functor(T, F, _), memberchk(F, [function, method, ctor, ctor_def, dtor_def, lambda, class, struct]), !,
     T =.. [F|As], cpp_declared_list(As, [], Ds), cpp_rename_class_names(T, Map, Cs), ( Ds == [], Cs == [] -> Map1 = Map ; findall(N-K, ( member(N-K, Map), \+ memberchk(N, Ds), \+ memberchk(N, Cs) ), Map1) ),
     (   F \== class, F \== struct, Ds \== [], nb_current('$cpp_nsrw_at', at(_)), findall(E, ( member(N-K, Map), memberchk(N, Ds), \+ memberchk(N, Cs), ( E = N-K ; E = utag(N)-K ) ), HM), HM \== [] -> cpp_hid(T, HM, T1), T1 =.. [F|As0]   % a local's name is the namespace's outside the local's scope (1.6.214)
@@ -776,7 +778,7 @@ cpp_nd_visible(N, NP, P) :- findall(L-P0, ( '$cpp_nd_seen'(N, P0), append(P0, _,
 %% member v, in a namespace with a v beside another scope's, read the namespace's, and `int M::m() { return v; }' too, with no word
 cpp_rename_class_names(T, Map, Cs) :- nb_current('$cpp_nsrw_at', at(NP)), !,
     (   T = class(_, _, Bs, _), is_list(Bs), Bs \== [] -> ( memberchk('$tps'-Ps, Map) -> true ; Ps = [] ), cpp_ns_bases(Bs, Ps, Bs1), cpp_ns_cls_names(Bs1, NP, 0, Cs)
-    ;   ( T = function(_, _, _, scoped(P, _), _, _, _) -> true ; T = ctor_def(_, C, _, _, _, _), cpp_def_path(C, P) ; T = dtor_def(_, C, _, _), cpp_def_path(C, P) ) -> findall(N, ( member(S, P), ( S = tmpl(N, _) -> true ; N = S ), atom(N) ), Bs1), cpp_ns_cls_names(Bs1, NP, 0, Cs)
+    ;   ( T = function(_, _, _, scoped(P, _), _, _, _) -> true ; T = ctor_def(_, C, _, _, _, _), cpp_def_path(C, P) ; T = dtor_def(_, C, _, _), cpp_def_path(C, P) ; T = var(scoped(P, _), _, _) ) -> findall(N, ( member(S, P), ( S = tmpl(N, _) -> true ; N = S ), atom(N) ), Bs1), cpp_ns_cls_names(Bs1, NP, 0, Cs)
     ;   Cs = [] ).
 cpp_rename_class_names(_, _, []).
 cpp_def_path(C, P) :- ( C = scoped(Fr, N) -> append(Fr, [N], P) ; P = [C] ).
@@ -929,7 +931,8 @@ cpp_cross_mixed_objs(N, Ds, Qs) :- nb_getval('$cpp_ast_gen', G), ( catch('$cpp_c
 cpp_cross_mobj_(N, Ds, Qs) :- \+ '$cpp_hdr'(N, _), findall(NP, ( catch('$cpp_hdr_ast_ns'(N, P), _, fail), P \== c, cpp_ns_named_path(P, NP) ), NPs), sort(NPs, Ds), Ds = [_, _|_],
     findall(I, '$cpp_hdr_ast'(N, I), Is), findall(P, '$cpp_hdr_ast_ns'(N, P), Ps), cpp_cross_zip(Is, Ps, IPs), findall(Q-O, ( member(I1-P1, IPs), P1 \== c, cpp_ns_named_path(P1, Q), ( cpp_cross_kind_item(object, I1) -> O = yes ; O = no ) ), QOs),
     findall(Q, ( member(Q, Ds), \+ memberchk(Q-no, QOs), memberchk(_-no, QOs) ), Qs).
-cpp_cross_obj_key(Path, N, K) :- findall(S, ( member(S, Path), atom(S), S \== global ), Q), Q \== [], Q \== [std], cpp_cross_mixed_objs(N, Ds, Qs), Qs \== [], findall(D, ( member(D, Qs), append(_, Q, D) ), [Dk]), cpp_cross_make(object, N, Dk, Ds, K).
+cpp_cross_obj_key(Path, N, K) :- findall(S, ( member(S, Path), atom(S), S \== global ), Q0), ( Q0 = [std, views|Qr] -> Q = [std, ranges, views|Qr] ; Q = Q0 ), Q \== [], Q \== [std],   % (std::views is std::ranges::views, [range.syn]; 1.6.293: `std::views::transform' beside <algorithm> was `no matching function for call to 'transform'', a valid program that 1.6.290 refused)
+    cpp_cross_mixed_objs(N, Ds, Qs), Qs \== [], findall(D, ( member(D, Qs), append(_, Q, D) ), [Dk]), cpp_cross_make(object, N, Dk, Ds, K).
 %% THE KEY OF A NAMESPACE'S ITEMS OF A CROSS-READ NAME (0.218, 0.219): N's items whose path is Dk, kept under the key one read
 %% would have given them, the shortest suffix of Dk that no other of N's paths Ds ends with (cpp_ns_unique_suffix/3), renamed as
 %% such a read renames them, each with its path after it as the AST has it -- or the key a read made already. N's items and

@@ -3986,6 +3986,7 @@ dr_int_conv_site(passing, A, B, ['passing ''', A, ''' to parameter of type ''', 
 dr_int_conv_site(initializing, A, B, ['initializing ''', B, ''' with an expression of type ''', A, '''']).
 dr_int_conv_site(assigning, A, B, ['assigning to ''', B, ''' from ''', A, '''']).
 dr_int_conv_site(returning, A, B, ['returning ''', A, ''' from a function with result type ''', B, '''']).
+dr_class_spelled(C, S) :- atom(C), sub_atom(C, 0, 7, _, 'lambda.'), catch(cpp_closure_spelled(C, S0), _, fail), !, S = S0.   % a closure by its place (1.6.294)
 dr_class_spelled(C, S) :- catch(ck_cpp_class_text(C, S0), _, fail), !, S = S0.
 dr_class_spelled(C, C).
 %% a cast's spelling in clang's words
@@ -6200,8 +6201,8 @@ dr_copy_gone(F, C, K, [n(L, [Wd, ' is implicitly deleted because \'', S, '\' has
     dr_class_spelled(C, S), dr_special_line(F, C, MK, L).
 dr_copy_gone(F, C, K, [n(L, Nt)|Ns]) :- dr_copy_words(K, Wd, _), dr_class_spelled(C, S), atomic_list_concat([Wd, ' of \'', S, '\' is implicitly deleted because '], H), cpp_class_l(C, cls(_, Data, _, _, _)), ( cpp_direct_bases(C, Bs) -> true ; Bs = [] ),
     (   member(B, Bs), atom(B), \+ dr_copy_there(K, B) -> dr_base_spec(F, C, B, L, _), dr_class_spelled(B, BS), Nt = [H, 'base class \'', BS, '\' has a deleted ', Wd], dr_copy_why(F, B, K, Ns)
-    ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), dr_copy_part(K, MT, W), !, dr_member_line(F, C, N, L),
-        (   W = class(PC) -> Nt = [H, 'field \'', N, '\' has a deleted ', Wd], dr_copy_why(F, PC, K, Ns)
+    ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), dr_copy_part(K, MT, W), !, ( sub_atom(C, 0, 7, _, 'lambda.') -> cpp_closure_place(C, _, L, _), N1 = '' ; dr_member_line(F, C, N, L), N1 = N ),
+        (   W = class(PC) -> Nt = [H, 'field \'', N1, '\' has a deleted ', Wd], dr_copy_why(F, PC, K, Ns)
         ;   ir_type_aka(MT, TS), Nt = [H, 'field \'', N, '\' is of ', W, ' type \'', TS, '\''], Ns = [] ) ), !.
 dr_copy_part(K, MT, W) :- catch(ccl_resolve_type(MT, R0), _, fail), ( R0 = arr(_, E) -> ccl_resolve_type(E, R) ; R = R0 ),
     ( cpp_class_of_type(R, PC) -> \+ dr_copy_there(K, PC), W = class(PC) ; K == assign, ( R = ref(_, _) ; R = rref(_, _) ) -> W = reference ; K == copy, R = rref(_, _) -> W = 'rvalue reference' ; K == assign, ( R = base(Q, _) ; R = ptr(Q, _) ), memberchk(const, Q) -> W = 'const-qualified' ).

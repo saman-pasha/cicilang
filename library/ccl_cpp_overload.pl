@@ -354,6 +354,7 @@ cpp_refuse_ctor_del_conv(C, As) :- nb_getval('$cpp_in_lib', no), atom(C), catch(
 cpp_refuse_ctor_del_conv(_, _).
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), catch(cpp_del_ctor_takes(C, Args), _, fail), !, fail.   % ... a deleted one that takes them has its own words (1.6.214)
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), length(Args, N), member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), \+ cpp_arity_fits(Ps, N), \+ cpp_cand_misfits(Args, Ps), !, fail.   % ... one whose ellipsis takes the rest (1.6.249)
+cpp_plain_ctors_misfit(C, [A]) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), A \= init(_), catch(cpp_class_of_type_of(A, D), _, fail), D \== C, cpp_converts_out(D), catch(cpp_conv_op(explicit, A, D, base([], [typedef(C)]), _, _), _, fail), !, fail.   % ... a value whose class converts to this one is the implicit copy's or move's argument ([over.match.copy], [dcl.init.general]/16.6.1; 1.6.294): `S u{C()}' over a class whose copy is defaulted was `no matching constructor'
 cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.
 %% ... AND EACH MISFIT OF A FUNCTION'S ARGUMENT (1.6.214; cpp_int_ptr_misfit/2), a reference that its argument does not bind among them: `K k(cs);' of `K(S &)'
 %% over a `const S cs' and `K g(3);' of `K(int &)' built, the reference bound to the const object or to a temporary. The class's own object, a derived one

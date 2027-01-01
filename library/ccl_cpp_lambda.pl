@@ -248,6 +248,7 @@ cpp_closure_invoker(Name, _, _, _, _) :- cpp_refuse(0, closure_invoker(Name)).
 %% road of 0.83), a reference member BOUND to its object, and the temporary is destroyed with the statement or elided
 %% into the local it initializes. Bitwise, `[t]' of a class with a destructor held a copy no constructor made and
 %% destroyed it once more than it was made (0.101).
+cpp_closure_value(_, _, Ms, Items, _) :- nb_getval('$cpp_in_lib', no), cpp_closure_copies(Ms, Items), fail.
 cpp_closure_value(T, Name, Ms, Items, V) :- cpp_closure_spread(Ms, Items, Items1), Items1 \== Items, !, cpp_closure_value(T, Name, Ms, Items1, V).   % an array member takes its elements, a list of them where they are few (1.6.196, cpp_capture_how/3)
 cpp_closure_value(T, Name, Ms, Items, stmt_expr(block(Ss))) :-
     member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_element_type(MT, ME), cpp_class_of_type(ME, MC), ( cpp_elem_made(MC) -> true ; cpp_cloned_class(MC) ), !,
@@ -261,6 +262,9 @@ cpp_closure_value(T, _, Ms, Items, stmt_expr(block(Ss))) :- cpp_closure_far(Ms, 
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_closure_arrays(Ms, Items, Tmp, Items1, Cs),
     append([declaration(0, none, T, [var(Tmp, T, init(Items1))])|Cs], [expr(0, id(Tmp))], Ss).
 cpp_closure_value(T, Name, _, Items, compound_lit(T, init(Items))) :- cpp_trace(closure_bitwise(Name)).
+%% ... a capture of a class whose copy constructor is deleted ([expr.prim.lambda.capture]/15, [dcl.fct.def.delete]/2; 1.6.294): `[n]' and `[x = n]' over `N(const N &) = delete' copied the bytes with no word; the
+%% constructor is chosen as a declaration's is, which refuses it
+cpp_closure_copies([member(MT, _, _)|Ms], [item(_, V)|Is]) :- ( cpp_class_of_type(MT, C), MT \= ref(_, _), MT \= rref(_, _), \+ cpp_lib_class(C), catch('$cpp_mem_del'(C, '$ctor', _, Ps, _), _, fail), cpp_copy_or_move(C, Ps), cpp_lvalue(V), catch(cpp_class_of_type_of(V, D), _, fail), D == C -> ( cpp_ctor(C, [V], _) -> true ; true ) ; true ), cpp_closure_copies(Ms, Is).
 cpp_closure_spread([], _, []).
 cpp_closure_spread([member(T, _, _)|Ms], [item(D, V)|Is], [item(D, V1)|Js]) :- ( T = arr(_, _), V \= init(_), ( \+ cpp_plain_elements(T) -> true ; cpp_array_count(T, C), C =< 64 ) -> cpp_array_items(T, V, V1) ; V1 = V ), cpp_closure_spread(Ms, Is, Js).
 cpp_array_count(arr(B, E), C) :- !, ccl_const_eval(B, N), ( catch(ccl_resolve_type(E, arr(B1, E1)), _, fail) -> cpp_array_count(arr(B1, E1), C1) ; C1 = 1 ), C is N * C1.

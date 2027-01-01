@@ -1146,11 +1146,11 @@ cpp_subst(fold_zip(Op, Dir, Bp, E), B, R) :- !, append(Bp, B, B2),
     (   cpp_later_names(E, B2, []) -> cpp_expand_pack(E, B2, Es), cpp_fold_zip_dir(Dir, Op, Es, B, R)
     ;   cpp_zip_later(E, B2, Bp2, E2) -> cpp_fold_dir_subst(Dir, B, Dir1), R = fold_zip(Op, Dir1, Bp2, E2)
     ;   R = fold_zip(Op, Dir, Bp, E) ).
-cpp_subst(fold(Op, dots, E), B, R) :- cpp_pack_names(E, B, [_|_]), !, cpp_expand_pack(E, B, Es), cpp_fold_left(Op, Es, R).      % (... op E)
-cpp_subst(fold(Op, E, dots), B, R) :- cpp_pack_names(E, B, [_|_]), !, cpp_expand_pack(E, B, Es), cpp_fold_right(Op, Es, R).     % (E op ...)
+cpp_subst(fold(Op, dots, E), B, R) :- cpp_pack_names(E, B, [_|_]), !, cpp_expand_pack(E, B, Es), cpp_fold_left(Op, Es, R), cpp_fold_cmp_note(Op, R).      % (... op E)
+cpp_subst(fold(Op, E, dots), B, R) :- cpp_pack_names(E, B, [_|_]), !, cpp_expand_pack(E, B, Es), cpp_fold_right(Op, Es, R), cpp_fold_cmp_note(Op, R).     % (E op ...)
 cpp_subst(fold(Op, A, dots, Z), B, R) :- cpp_pack_names(fold(A, Z), B, [_|_]), !,                                              % (E op ... op I), (I op ... op E)
     (   cpp_pack_names(A, B, [_|_]) -> cpp_expand_pack(A, B, Es), cpp_subst(Z, B, Z1), append(Es, [Z1], All), cpp_fold_right(Op, All, R)
-    ;   cpp_expand_pack(Z, B, Es), cpp_subst(A, B, A1), cpp_fold_left(Op, [A1|Es], R) ).
+    ;   cpp_expand_pack(Z, B, Es), cpp_subst(A, B, A1), cpp_fold_left(Op, [A1|Es], R) ), cpp_fold_cmp_note(Op, R).
 cpp_subst(function(L, S, R, N, Ps, V, Body), B, function(L, S1, R1, N1, Ps1, V, Body1)) :- !,
     cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst(N, B1, N1), cpp_subst(Ps, B1, Ps2), cpp_params_own(tmpl, Ps2, Ps1), cpp_subst(Body, B1, Body1), cpp_subst_nxsto(S, B1, S1).   % a noexcept condition in the storage slot too (0.199)
 cpp_subst(method(L, Qs, R, M, Ps, V, Body), B, method(L, Qs1, R1, M1, Ps1, V, Body1)) :- !,
@@ -1499,6 +1499,9 @@ cpp_fold_empty('&&', bool(true)) :- !.
 cpp_fold_empty('||', bool(false)) :- !.
 cpp_fold_empty(',', cast(base([], [void]), int(0))) :- !.   % `void()' ([temp.variadic]/9; 1.6.214): an int's value was `expression result unused' in clang++'s place
 cpp_fold_empty(Op, _) :- cpp_refuse(0, empty_fold(Op)).
+%% ... A FOLD OVER A COMPARISON (1.6.294; clang's warn_comparison_in_fold_expression, an error by its default): `(t < ...)' is `a < b' and no mathematical chain, `comparison in fold expression would evaluate
+%% to '(X < Y) < Z' ...', where the operator is the built-in one; the expansions are kept by their terms, which the walk of the instance meets (cpp_fold_cmp_say/2). It was taken with no word
+cpp_fold_cmp_note(Op, R) :- ( memberchk(Op, ['<', '>', '<=', '>=', '==', '!=', '<=>']), nb_getval('$cpp_in_lib', no), R = bin(Op, _, _) -> ( nb_current('$cpp_fold_cmps', Rs) -> true ; Rs = [] ), nb_setval('$cpp_fold_cmps', [R|Rs]) ; true ).
 %% ---- member templates, instantiated at a call --------------------------------------------------
 cpp_member_template_call(C, M, Explicit, As, Name) :- cpp_where(member(C, M), cpp_member_template_call_(C, M, Explicit, As, Name)).
 cpp_member_template_call_(C, M, Explicit, As, Name) :-
@@ -1598,7 +1601,7 @@ cpp_member_holding([TPs-method(L, Qs, Ret, M, Ps0, V, Body)|Cs], C, Explicit, As
 %% ... A LIBRARY CLASS'S TEMPLATE TAKES NO BRACED LIST THAT ITS PARAMETER'S CLASS DOES NOT (1.6.288; [over.ics.list]/7, [temp.deduct.call]/1): `m.insert(m.end(), {7, c})' of a map chose `template <class It> void
 %% insert(It, It)', the iterator bound by the first argument, and its second was `no matching constructor'
 cpp_lists_taken(C, Ps, As, B) :- \+ ( cpp_lib_class(C), nth0(I, As, A), nonvar(A), A = init(Is), is_list(Is), nth0(I, Ps, P), ( P = param(T0, _) ; P = param(T0, _, _) ), cpp_subst(T0, B, T1), ccl_unref(T1, T), ( Is = [_, _|_], catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ) -> true ; catch(cpp_class_of_type(T, D), _, fail), atom(D), \+ cpp_list_class_takes(D, Is) ) ).   % (several items for a scalar are no conversion, 1.6.290: `std::pmr::list<int> l({1, 2, 3}, &r)' chose the constructor over two iterators)
-cpp_list_class_takes(D, Is) :- ( Is == [] ; catch('$cpp_inst'(D, inst(initializer_list, _)), _, fail) ; \+ catch(cpp_has_ctors(D), _, fail) ; '$cpp_mt'(D, ctor, _, _) ), !.
+cpp_list_class_takes(D, Is) :- ( Is == [] ; catch('$cpp_inst'(D, inst(initializer_list, _)), _, fail) ; \+ catch(cpp_has_ctors(D), _, fail) ; '$cpp_mt'(D, ctor, _, _) ; catch(cpp_aggregate_class(D), _, fail) ), !.   % (an aggregate whose members construct has a constructor of its own making, 1.6.292: `std::pair<const int, Val> p = {4, {"d", 4}};' over `struct Val { std::string name; int n; };' was `no matching constructor', a valid program that 1.6.290 refused)
 cpp_list_class_takes(D, [item(_, X)]) :- !, ( catch(cpp_class_of_type_of(X, E), _, fail) -> ( E == D ; cpp_derives(E, D) ; catch(cpp_converting_ctor(D, X), _, fail) ; catch(cpp_conv_result(E, base([], [typedef(D)]), _), _, fail) ) ; true ), !.
 cpp_list_class_takes(D, Is) :- length(Is, N), cpp_ctor_arity_fits(D, N).
 %% ... A MEMBER TEMPLATE OF THE PROGRAM'S CLASS IS THE PROGRAM'S OWN (1.6.66): its parameters are asked as a function template's
