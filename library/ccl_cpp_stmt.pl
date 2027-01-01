@@ -3683,7 +3683,7 @@ cpp_il_item(_, E, E).
 %% tried over the items; 0.112): `std::string tag{"t"}' took `basic_string(initializer_list<char>)' for a `const char *'
 %% and the string came out empty. An item the inference cannot type, or a braced one, is let through as before.
 %% ... an empty list is the default constructor's where the class has one (1.6.283; [dcl.init.list]/3.5): `L a[2]{{1, 2, 3}, {}};' gave the second element to the initializer_list one
-cpp_il_ctor_for(C, Items, _) :- Items == [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, _, _), Ms), \+ ( member(P, Ps), P \= param(_, _, _) ), !, fail.
+cpp_il_ctor_for(C, Items, _) :- Items == [], nb_getval('$cpp_in_lib', no), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, _, _), Ms), \+ ( member(P, Ps), P \= param(_, _, _) ), !, fail.   % (a library class's too, 1.6.294: `Node t{1, {}};' over a `std::vector<std::unique_ptr<int>>' member copied the empty list's elements, `call to implicitly-deleted copy constructor of 'std::unique_ptr<int>'')
 %% ... and of two such constructors the one whose element type its items fit best ([over.match.list]/1.1, [over.ics.list]/6; 1.6.294): `V b{"x", "y"};' over V's lists of int and of const char * was `no matching constructor'
 cpp_il_ctor_for(C, Items, ET) :- Items = [_|_], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_il_ctors(C, ETs), ETs = [_, _|_], !, findall(N-ET1, ( member(ET1, ETs), cpp_il_items_score(Items, ET1, S), N is -S ), L0), keysort(L0, [_-ET|_]).
 cpp_il_ctor_for(C, Items, ET) :- cpp_il_ctor(C, ET),

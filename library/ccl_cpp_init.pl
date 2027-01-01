@@ -2038,7 +2038,7 @@ cpp_object_callee(call(scoped(Path, F), _)) :- atom(F), Path \== [], \+ catch(cp
 %% errc::invalid_argument)' chose no constructor
 cpp_arity_clash(call(F, As)) :- ( F = id(N) ; F = scoped(_, N) ), atom(N), is_list(As), ccl_declared(N, fn(_, Ps, V)), is_list(Ps), V \== true, V \= q(true, _),
     length(As, NA), length(Ps, NP), NA > NP, !.
-cpp_raw_type(base(_, [typedef(N)])) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _), \+ cpp_class_l(N, _), \+ cpp_template(N, _, _), \+ cpp_declared_class(N), !.
+cpp_raw_type(base(_, [typedef(N)])) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _), \+ cpp_class_l(N, _), \+ cpp_template(N, _, _), \+ cpp_declared_class(N), \+ catch('$cpp_inst'(N, _), _, fail), !.
 cpp_raw_type(base(_, [typedef(X)])) :- cpp_template_id(X, _, Args), member(A, Args), cpp_free_arg(A), !.   % ... AND A TEMPLATE-ID OVER ONE IS RAW TOO, which only a bare name was
 cpp_raw_type(base(_, [typedef(scoped(Path, _))])) :- member(S, Path), cpp_template_id(S, _, Args), member(A, Args), cpp_free_arg(A), !.   % ... and the template-id may sit in the PATH: `invoke_result_t<_Fn, _Args...>' is `typename invoke_result<_Fn, _Args...>::type', whose last name is `type' and whose scope carries the free one. A plain namespace segment is an atom and no template-id, so `std::x' is untouched
 cpp_raw_type(ref(_, T)) :- cpp_raw_type(T).
@@ -2046,7 +2046,7 @@ cpp_raw_type(rref(_, T)) :- cpp_raw_type(T).
 cpp_raw_type(ptr(_, T)) :- cpp_raw_type(T).
 %% a template ARGUMENT that is a free name: a plain type naming no typedef, tag, class or template (a template parameter of
 %% an enclosing template, unbound), through pointers and references; a value or a template-id is no such thing
-cpp_free_arg(base(_, [typedef(N)])) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _), \+ cpp_class_l(N, _), \+ cpp_template(N, _, _), \+ cpp_declared_class(N), !.
+cpp_free_arg(base(_, [typedef(N)])) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _), \+ cpp_class_l(N, _), \+ cpp_template(N, _, _), \+ cpp_declared_class(N), \+ catch('$cpp_inst'(N, _), _, fail), !.   % (an instance that is being made is a name of its own, 1.6.294)
 cpp_free_arg(ptr(_, T)) :- !, cpp_free_arg(T).
 cpp_free_arg(ref(_, T)) :- !, cpp_free_arg(T).
 cpp_free_arg(rref(_, T)) :- !, cpp_free_arg(T).

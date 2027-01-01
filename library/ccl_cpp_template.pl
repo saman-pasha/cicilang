@@ -1108,6 +1108,7 @@ cpp_run_deferred(C) :- retract('$cpp_deferred'(C, N, FullArgs, Item1)), !,
     (   cpp_instance_class(Item1, _, _, Bases, _), cpp_base_in_progress(Bases) -> assertz('$cpp_deferred'(C, N, FullArgs, Item1)), fail
     ;   '$cpp_late_faults'(C, Item0, B), cpp_args_wait(N, FullArgs) -> ( catch(( cpp_instance_faults(N, Item0, B, Item1), \+ \+ cpp_instance_body_(N, C, FullArgs, Item1) ), error(not_lowered(_), _), fail) -> true ; assertz('$cpp_deferred'(C, N, FullArgs, Item1)), fail )   % asked before its argument's class is there: a layout that needs it not, or it waits on
     ;   cpp_trace(deferred_run(C)), ( retract('$cpp_late_faults'(C, Item0, B)) -> cpp_instance_faults(N, Item0, B, Item1) ; true ), \+ \+ cpp_instance_body_(N, C, FullArgs, Item1) ).
+cpp_holds_self(Name, Ms) :- is_list(Ms), ( catch('$cpp_inst'(Name, inst(N, Fs)), _, fail) -> true ; N = none, Fs = [] ), member(member(T, _, _), Ms), ck_sub_term(X, T), nonvar(X), X = tmpl(_, As), ( cpp_term_mentions(As, Name) -> true ; ck_sub_term(Y, As), nonvar(Y), Y = tmpl(N0, Bs), N0 == N, is_list(Bs), append(Bs1, _, Fs), Bs1 == Bs ), !.
 cpp_instance_body_(N, Name, FullArgs, Item1) :- cpp_registering(Name, cpp_instance_body__(N, Name, FullArgs, Item1)).   % a friend that waits for the class waits for the whole instance (1.6.214)
 cpp_instance_body__(N, Name, FullArgs, Item1) :-
     ( cpp_instance_class(Item1, L, K, Bases, Ms0) -> true ; cpp_refuse(0, instance_without_body(N)) ), cpp_lib_origin(N, Lib),
@@ -1117,6 +1118,7 @@ cpp_instance_body__(N, Name, FullArgs, Item1) :-
     ( cpp_nonabi_bases(Bases) -> nb_setval('$cpp_nonabi', yes) ; nb_setval('$cpp_nonabi', no) ),   % the layout is not the ABI's (below): no member of it is the shipped library's
     cpp_member_defs(N, Name, FullArgs, Ms0, Ms),                                          % the members DEFINED out of the class: their bodies, substituted with this instance's arguments
     nb_setval('$cpp_nonabi', no),
+    ( Lib == no, \+ catch(ccl_tag(Name, _), _, fail), cpp_holds_self(Name, Ms) -> ccl_note_tag(Name, none) ; true ),   % A CLASS THAT HOLDS A CONTAINER OF ITSELF IS A CLASS WHILE IT IS MADE (1.6.294; [class.mem.general]/6, [temp.inst]/2): `template <class T> struct Node { T val; std::vector<Node> kids; };' was `not lowered yet: typedef('Node.int-')', the vector being made over a name that no table held, where a struct that is no template's has its tag from the read
     ( Lib == yes -> cpp_lazy_instance(yes, Name) ; cpp_lazy_instance(prog, Name) ),       % a LIBRARY template's instance is lazy, as a library class already is: its members come as they are used -- and the PROGRAM's (0.127), its members checked
     ( Lib \== yes, member(A, FullArgs), cpp_incomplete_arg(A) -> cpp_trace(crtp_lazy(Name)) ; true ),   % ... and so is one over a class STILL BEING REGISTERED (the CRTP, 0.110): its members name the derived class's, which exist once it is complete -- C++ instantiates a member function where it is used ([temp.inst]/4)
     (   cpp_as_lib(Lib, ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, Ms),
