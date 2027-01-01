@@ -20223,6 +20223,11 @@ is in `test/cpp/run/`.
   names' types kept it as the name's: `mk(get(1))` over `template <class... A> std::tuple<std::decay_t<A>...> *mk(A
   &&...)` was `not lowered yet: pack_unexpanded_argument(tuple)` from 1.6.295 on, when the sequences began to ask
   whether a call is an xvalue before its type. Fixture `castclass.cpp`. (1.6.296)
+- AN ENUMERATION THAT A LIBRARY HEADER DECLARES IS THE LIBRARY'S FOR THE SET OF OPERATORS (`cpp_ics_lib_enum/1` in
+  `cpp_ics_op_foreign/1`; [over.match.oper]): `b |= std::byte{4}` and `b <<= 1` of a `std::byte` were `assigning to
+  'byte' from incompatible type 'int'` in 1.6.296, since the set holds the program's operators alone; the name is one
+  of the headers' (`cpp_lib_declares/1`) or a library class's member, and the older road finds the library's operator.
+  Fixtures `oq_r11.cpp` and `test/cpp/run/byteops.cpp`. (1.6.297)
 
 ## Lambdas
 

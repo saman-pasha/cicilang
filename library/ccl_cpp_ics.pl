@@ -422,7 +422,9 @@ cpp_ics_rev_warn(_, _, _, _, _, _).
 cpp_ics_op_line(O, F, X, L) :- catch(cpp_ics_op_note(O, F, X, n(Pl, _)), _, fail), ( Pl = in(_, L) ; Pl = fn(_, L) ), !.
 %% ... a member of no const over two objects of its class, whose mark clang asks for
 cpp_ics_unconst(mem(_, D, m(Qs, [P])), As) :- \+ memberchk(const, Qs), \+ memberchk(explicit_this(_, _), Qs), cpp_param_type_of(P, PT), cpp_ics_type(PT, N0), ( ( N0 = lr(N) ; N0 = rr(N) ) -> true ; N = N0 ), N = b(_, class(D)), \+ ( member(A, As), \+ cpp_class_of_type_of(A, D) ).
-cpp_ics_op_foreign(T) :- ( T == list -> true ; T = b(_, class(D)), ( cpp_lib_class(D) -> true ; cpp_ics_closure(D) -> true ; cpp_ics_scope(D, E), cpp_lib_class(E) ) -> true ).
+cpp_ics_op_foreign(T) :- ( T == list -> true ; T = b(_, class(D)), ( cpp_lib_class(D) -> true ; cpp_ics_closure(D) -> true ; cpp_ics_scope(D, E), cpp_lib_class(E) ) -> true ; T = b(_, K), ( K = enum(D) ; K = scoped(D) ), cpp_ics_lib_enum(D) -> true ).
+%% ... an enumeration that a library header declares, `std::byte', whose operators are the library's (1.6.297): `b |= std::byte{4}' had the built-in operator's words
+cpp_ics_lib_enum(E) :- atom(E), ( cpp_lib_declares(E) -> true ; sub_atom(E, B, 1, _, '.'), sub_atom(E, 0, B, _, C), catch(cpp_lib_class(C), _, fail) ), !.
 cpp_ics_op_own(b(_, class(_))).
 cpp_ics_op_own(b(_, K)) :- ( K = enum(_) ; K = scoped(_) ).
 %% ... the members, of the class itself or of the one base that declares the operator
