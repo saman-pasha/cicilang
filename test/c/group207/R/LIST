@@ -1050,3 +1050,8 @@ mended|f|iw_f1.cpp|-std=c++20 -ferror-limit=0
 mended|f|iw_f2.cpp|-std=c++20 -ferror-limit=0
 mended|r|iw_r18.cpp|-std=c++20
 mended|f|iw_f3.cpp|-std=c++20 -ferror-limit=0
+mended|r|iw_r26.cpp|-std=c++20
+mended|r|iw_r27.cpp|-std=c++20
+mended|w|iw_w16.cpp|-std=c++20 -ferror-limit=0
+mended|r|iw_r29.cpp|-std=c++20
+mended|r|iw_r28.cpp|-std=c++20
