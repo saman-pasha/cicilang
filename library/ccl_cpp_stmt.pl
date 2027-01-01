@@ -443,7 +443,7 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
     ;   cpp_expr(Ctx, init(Items), I0), cpp_set_items(I0, Ret, I1), E0 = compound_lit(Ret, I1) ),
     cpp_temp_elide(E0, E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C0), cpp_has_ctors(C0), cpp_il_braced(C0, Items, ET0), !,   % `return {"a", "b"}' of a vector<string>: the initializer_list constructor FIRST ([over.match.list]; 0.117), the list one argument
-    cpp_init_list(Ctx, ET0, Items, IL0), cpp_temporary(Ret, C0, [IL0], E0), cpp_temp_elide(E0, E2).
+    cpp_il_of(C0, cpp_init_list(Ctx, ET0, Items, IL0)), cpp_temporary(Ret, C0, [IL0], E0), cpp_temp_elide(E0, E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, nb_getval('$cpp_in_lib', no), cpp_class_of_type(Ret, C), \+ cpp_has_ctors(C),
     catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_has_ctors(B), cpp_agg_member_constructs(C), !,   % ... of an aggregate over a base that constructs: a declaration's own road (1.6.214), its default member initializers run
     cpp_type(Ret, T), ccl_gensym('$tmp', Tmp), cpp_stmt(Ctx, block([declaration(L, none, T, [var(Tmp, T, init(Items))]), expr(L, id(Tmp))]), block(Ss)), cpp_temp_elide(stmt_expr(block(Ss)), E2).
@@ -679,7 +679,7 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 %% the run-time one ends in the library's compiled `std::__sort', which no evaluator folds (ftmconstexpr20.cpp, 0.257)
 cpp_static_assert(Ctx, L, E, M) :- cpp_ice_said(L, E), ( nb_getval('$cpp_in_lib', no), ck_sub_term(Y0, E), nonvar(Y0), Y0 = requires_expr(RPs, RRs) -> cpp_req_hard(Ctx, RPs, RRs) ; true ), ( nb_getval('$cpp_in_lib', no) -> ( integer(L), L > 0 -> nb_setval('$cpp_line', L) ; true ) ; \+ nb_current('$cpp_uneval', yes) ),
     ( memberchk(E, [nullptr, not(nullptr)]) -> cpp_at_line(L, cpp_warn(null_conv(nullptr, bool))) ; true ),   % (1.6.219)
-    cpp_eval_watch, cpp_ub_during(L, catch(( cpp_expr(Ctx, E, E1), ( nb_getval('$cpp_in_lib', no), E = bin(CO, _, _), memberchk(CO, ['==', '!=']), cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; nb_getval('$cpp_in_lib', no), ( cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_eval_truth(E1, V0) -> true ; cpp_assert_object(E1, E2), cpp_const_bool(E2, V0) ) ) ), _, fail), R, U),
+    nb_setval('$cpp_atom_err', none), cpp_eval_watch, cpp_ub_during(L, catch(( cpp_expr(Ctx, E, E1), ( nb_getval('$cpp_in_lib', no), E = bin(CO, _, _), memberchk(CO, ['==', '!=']), cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; nb_getval('$cpp_in_lib', no), ( cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_eval_truth(E1, V0) -> true ; cpp_assert_object(E1, E2), cpp_const_bool(E2, V0) ) ) ), _, fail), R, U), ( nb_current('$cpp_atom_err', e(AL, AE)), nb_getval('$cpp_in_lib', no) -> nb_setval('$cpp_atom_err', none), cpp_refuse(AL, AE) ; true ),   % an atomic constraint of another type than bool (1.6.291)
     ( nb_getval('$cpp_eval_why', none), cpp_ub_refused(U, L, ['static assertion expression is not an integral constant expression']) -> V = unfolded ; R == yes, \+ U = ub(_, _) -> V = V0 ; V = unfolded ),   % ... a floating condition by its conversion to a bool, `static_assert(d);' ([conv.bool]; 1.6.196): it was refused
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), \+ ( V == unfolded, nb_current('$cpp_cxfn_hit', yes) ), !,   % (none of a constexpr function with a fault of its own, 1.6.214)
     ( V == unfolded, nb_getval('$cpp_in_lib', no), catch(( cpp_unevaluated(cpp_expr(Ctx, E, E9)), cpp_no_bool(E9, none, T9) ), _, fail) -> cpp_refuse(L, not_contextually_bool(T9)) ; true ),   % a class's value that converts to no bool (1.6.214)
@@ -3247,7 +3247,7 @@ cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_class_of_type(MT, MC
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), '$cpp_inst'(MC, inst(initializer_list, [_])), \+ ( Items = [item(_, V1)], cpp_class_of_type_of(V1, MC) ), !, cpp_il_item(MT, init(Items), E1), cpp_member_from(MT, Place, E1, L, Inits, Rest).   % A LIST OF LISTS' ELEMENT, a list with an array of its own (1.6.214; [dcl.init.list]/3.6): `std::initializer_list<std::initializer_list<int>> b = {{1, 2}, {3}};' was `not lowered yet: member_not_constructed(...)'
 cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(MT, MC), cpp_has_ctors(MC), cpp_value_zeroes(MC), catch(cpp_ctor(MC, [], _), _, fail), !, cpp_value_init(MT, Place, L, Inits, Rest).   % empty braces and a member left out value-initialize ([dcl.init.list]/3.5; 1.6.214): `O o{1, {}}' over a member of a class with a virtual function and an `int k;' had garbage in k, with no word
 cpp_member_from(MT, Place, init(Items), L, [S|Rest], Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,
-    ( cpp_il_ctor_for(MC, Items, ET) -> cpp_init_list(ET, Items, IL), Args = [IL] ; findall(V, member(item(_, V), Items), Args), ( Args \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(MC) -> cpp_at_line(L, cpp_braced_ctor_narrow(MC, Args)) ; true ) ),   % (its items narrow not, 1.6.214)
+    ( cpp_il_ctor_for(MC, Items, ET) -> cpp_il_of(MC, cpp_init_list(ET, Items, IL)), Args = [IL] ; findall(V, member(item(_, V), Items), Args), ( Args \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(MC) -> cpp_at_line(L, cpp_braced_ctor_narrow(MC, Args)) ; true ) ),   % (its items narrow not, 1.6.214)
     length(Args, NA), ( cpp_ctor(MC, Args, CName) -> true ; cpp_refuse(L, member_not_constructed(MC, NA)) ), cpp_fill_defaults(CName, Args, Args1), S = expr(L, call(id(CName), [addr(Place)|Args1])).
 %% A PRVALUE OF THE MEMBER'S OWN CLASS IS CONSTRUCTED IN THE MEMBER ([dcl.init.aggr]/4.2, [class.copy.elision]/1, C++17; 0.121): `Wrap<S>{S(9)}' runs S's constructor once, over the member's address -- no copy or
 %% move constructor runs for it (it moved, and a program that counts its moves printed one more than C++17 does). The constructor call that built the temporary (cpp_temporary) is retargeted from the temporary to the
@@ -3372,7 +3372,7 @@ cpp_zero_stmts(L, MT, Place, [expr(L, call(id(memset), [addr(Place), int(0), siz
 cpp_ctor_args(_, '$cpp_walked'(E), _, [E]) :- !.
 cpp_ctor_args(_, none, _, []) :- !.
 cpp_ctor_args(Ctx, ctor(As), C, As1) :- !, cpp_exprs(Ctx, As, As0), ( cpp_list_copy_args(C, As0, As1) -> true ; As1 = As0 ).   % (a list that the class's own move takes, 1.6.250)
-cpp_ctor_args(Ctx, init(Items), C, [IL]) :- cpp_il_ctor_for(C, Items, ET), !, cpp_init_list(Ctx, ET, Items, IL).   % the initializer_list constructor first
+cpp_ctor_args(Ctx, init(Items), C, [IL]) :- cpp_il_ctor_for(C, Items, ET), !, cpp_il_of(C, cpp_init_list(Ctx, ET, Items, IL)).   % the initializer_list constructor first
 cpp_ctor_args(Ctx, init(Items), _, As1) :- !, findall(E, member(item(_, E), Items), As), cpp_exprs(Ctx, As, As1).
 cpp_ctor_args(Ctx, E, C, [E2]) :- cpp_expr(Ctx, E, E10), cpp_xvalue_move(E10, E1),
     (   \+ cpp_class_of_type_of(E1, C) -> E2 = E1
@@ -3414,7 +3414,7 @@ cpp_implicit_rvalue_kind(C, K) :- ( catch(cpp_move_kind(C, none), _, fail) -> K 
 %% a by-value parameter of a class with a destructor takes a copy: the copy constructor's, in a temporary the callee owns
 cpp_copies(call(id(Name), [This|Args]), E) :- atom(Name), '$cpp_consteval'(Name), catch('$cpp_ncew'(Name, constructor, _), _, fail), !, cpp_copies_call(call(id(Name), [This|Args]), C), ( cpp_consteval_ctor(C, E0) -> E = E0 ; E = C ).   % a consteval constructor's (1.6.196)
 cpp_copies(E0, E) :- cpp_copies_call(E0, E).
-cpp_copies_call(call(id(Name), Args), call(id(Name), Args1)) :- ccl_declared(Name, fn(_, Ps, _)), !, ( Args == [] -> Args1 = [] ; cpp_ambig_arg(Name, Ps, Args, cpp_copies_(Ps, Args, Args1)) ).
+cpp_copies_call(call(id(Name), Args), call(id(Name), Args1)) :- ccl_declared(Name, fn(_, Ps, _)), !, ( Args == [] -> Args1 = [] ; nb_getval('$cpp_in_lib', no), cpp_listed_arg(Args) -> cpp_il_fn_class(Ps, C), cpp_il_of(C, cpp_ambig_arg(Name, Ps, Args, cpp_copies_(Ps, Args, Args1))) ; cpp_ambig_arg(Name, Ps, Args, cpp_copies_(Ps, Args, Args1)) ).
 cpp_copies_call(call(F, Args), call(F, Args1)) :- Args \== [], cpp_callee_params(F, Ps), !, cpp_copies_(Ps, Args, Args1).   % a call through a pointer or a reference to function takes the copy pass by the FUNCTION TYPE (cpp_callee_params)
 cpp_copies_call(E, E).
 %% ... AN ARGUMENT OF ANOTHER CLASS THAT THE PARAMETER'S CLASS CONVERTS IS CONVERTED FIRST (1.6.290; [dcl.init.ref]/5.4): `f(mk())' over `int f(const V &)', a V(const std::string &) and a mk() that gives a
@@ -3433,7 +3433,7 @@ cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param
     findall(E, member(item(_, E), Items), Es),
     (   cpp_designated(Items), catch(cpp_aggregate_class(C), _, fail), cpp_class_l(C, cls(_, Data9, _, _, _)) -> cpp_agg_values(Data9, Items, Vs9), cpp_agg_temp(base([], [typedef(C)]), C, Data9, Vs9, A10)   % a designated one by its members (1.6.283): `f({.a = 1, .b = 4})' over `struct P { int a; int m = 1; int b; };' gave m the 4, with no word
     ;   '$cpp_inst'(C, inst(initializer_list, [ET])) -> cpp_init_list(ET, Items, A10)
-    ;   cpp_il_braced(C, Items, ET2) -> cpp_init_list(ET2, Items, IL), cpp_temporary(base([], [typedef(C)]), C, [IL], A10)   % a class WITH an initializer_list constructor takes the braced argument through it first ([over.match.list]; 0.117): `f({"a", "b"})' over a vector<string>
+    ;   cpp_il_braced(C, Items, ET2) -> cpp_il_of(C, cpp_init_list(ET2, Items, IL)), cpp_temporary(base([], [typedef(C)]), C, [IL], A10)   % a class WITH an initializer_list constructor takes the braced argument through it first ([over.match.list]; 0.117): `f({"a", "b"})' over a vector<string>
     ;   cpp_list_temporary(base([], [typedef(C)]), C, Es, A10) ),
     ( cpp_param_ref(PT, PTr), PTr \= ref(_, _), PTr \= rref(_, _) -> cpp_byval_arg(C, A10, A1) ; A1 = A10 ),   % BY VALUE THE TEMPORARY IS THE PARAMETER (0.206), the caller's to destroy (0.207, cpp_byval_arg/3): `g({5, 6})' over `int g(std::vector<int>)' freed the buffer twice when the callee destroyed it too
     cpp_copies_(Ps, As, Bs).
@@ -3606,9 +3606,19 @@ cpp_init_list(Ctx, ET, Items, stmt_expr(block(Ss))) :- cpp_elem_class(ET, EC), c
     cpp_instantiate_type(initializer_list, [ET], ILT), cpp_class_of_type(ILT, ILC), cpp_temporary(ILT, ILC, [id(Arr), int(N)], IL),
     append(Ss0, [expr(0, IL)], Ss).
 cpp_init_list(Ctx, ET, Items, stmt_expr(block([declaration(0, none, ET, [var(Arr, arr(int(N), ET), init(Items1))]), expr(0, IL)]))) :-
-    findall(item(D, E2), ( member(item(D, E0), Items), once(( cpp_expr(Ctx, E0, E1), cpp_il_item(ET, E1, E2a), cpp_list_sans_empty(drop, ET, E2a, E2) )) ), Items1), length(Items1, N),   % ONCE: a second answer would register a second temporary (nb_setval survives backtracking) and the array would hold both
+    findall(item(D, E2), ( member(item(D, E0), Items), once(( cpp_expr(Ctx, E0, E1), cpp_il_item(ET, E1, E2a), cpp_list_sans_empty(drop, ET, E2a, E2) )) ), Items1), cpp_il_typed(ET, Items, ETw), cpp_il_narrow(ETw, Items1), length(Items1, N),   % ONCE: a second answer would register a second temporary (nb_setval survives backtracking) and the array would hold both
     ccl_gensym('$il', Arr), ccl_declare(Arr, arr(int(N), ET)),
     cpp_instantiate_type(initializer_list, [ET], ILT), cpp_class_of_type(ILT, ILC), cpp_temporary(ILT, ILC, [id(Arr), int(N)], IL).
+%% ... AN ITEM THAT NARROWS IS AN ERROR THERE TOO ([dcl.init.list]/5 and /7; 1.6.291): `std::vector<int> v{1.5};', `v = {1, k}' over a long k and `f({1, 2.5})' over `f(std::initializer_list<int>)' were built, the value cut to an int. A list of items that an int's literal
+%% is asks nothing. The element is clang++'s `value_type' where a container's own function takes the list (cpp_il_named/2), in the words alone
+cpp_il_typed(ET0, Items, ET) :- ( nb_getval('$cpp_in_lib', no), \+ ( cpp_arith_elem(ET0), \+ ( member(item(_, X), Items), \+ cpp_il_plain(X) ) ), cpp_arith_elem(ET0) -> ( cpp_il_named(ET0, ET1) -> true ; ET1 = ET0 ), ET = ET1 ; ET = ET0 ).
+cpp_il_plain(int(V)) :- integer(V), V >= 0, V < 128.
+cpp_il_plain(X) :- nonvar(X), functor(X, F, 1), memberchk(F, [chr, bool]).
+cpp_il_named(ET, base(Q, [typedef(K)])) :- nb_current('$cpp_il_for', C), atom(C), cpp_lib_class(C), \+ catch('$cpp_inst'(C, inst(basic_string, _)), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)), once(( member(typedef(_, Vs), Ms), is_list(Vs), memberchk(var(value_type, _, _), Vs) )), ( ET = base(Q, S) -> T = base([], S) ; Q = [], T = ET ), cpp_src_key(value_type, T, value_type, K).
+%% the class whose function takes the list, `$cpp_il_for', while G makes it
+cpp_il_of(C, G) :- ( nb_current('$cpp_il_for', O) -> true ; O = none ), nb_setval('$cpp_il_for', C), ( catch(G, E, ( nb_setval('$cpp_il_for', O), throw(E) )) -> nb_setval('$cpp_il_for', O) ; nb_setval('$cpp_il_for', O), fail ).
+cpp_il_fn_class(Ps, C) :- ( Ps = [P|_], ( P = param(T, this) ; P = param(T, this, _) ), catch(ccl_resolve_type(T, ptr(_, X)), _, fail), catch(cpp_class_of_type(X, C0), _, fail) -> C = C0 ; C = none ).
+cpp_il_narrow(ET, Items) :- ( nb_getval('$cpp_in_lib', no), cpp_arith_elem(ET), member(item(_, Xo), Items), \+ cpp_il_plain(Xo) -> nb_setval('$cpp_il_last', il(ET, Items)), forall(( member(item(_, X), Items), \+ cpp_il_plain(X) ), cpp_item_at(X, cpp_narrow_item(ET, X))), nb_setval('$cpp_il_last', none) ; true ).   % (`$cpp_il_last', the list whose item was refused, for the recovery's words of each item)
 %% the temporary array of objects of the class ET from the element values Es, `$il': its statements, the elements built in place
 %% in order and, where the class has a destructor, the array registered with the statement, flagged once the elements are built
 cpp_obj_array(ET, Es, Arr, N, Ss) :- cpp_elem_class(ET, EC), length(Es, N), ccl_gensym('$il', Arr), AT = arr(int(N), ET), ccl_declare(Arr, AT), K1 is N - 1,
@@ -3626,7 +3636,7 @@ cpp_obj_array(ET, Es, Arr, N, Ss) :- cpp_elem_class(ET, EC), length(Es, N), ccl_
 %% taken raw the lowering cast a pointer to a string. The temporary dies with the statement, as the array does in C++.
 cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), '$cpp_inst'(C, inst(initializer_list, [ET2])), !, ( Items == [] -> cpp_temporary(ET, C, [], E2) ; cpp_init_list(ET2, Items, E2) ).   % A LIST OF LISTS (1.6.214; [dcl.init.list]/3.6): `Mat a{{1, 2}, {3, 4}};' over `Mat(std::initializer_list<std::initializer_list<T>>)' was `no matching constructor for initialization of 'std::initializer_list<int>''
 cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), cpp_has_ctors(C), cpp_il_braced(C, Items, ET2), !,   % ... through its initializer_list constructor where it has one (0.117): `std::vector<std::vector<int>> v = {{1, 2}, {3}}'
-    cpp_init_list(ET2, Items, IL), cpp_temporary(ET, C, [IL], E2).
+    cpp_il_of(C, cpp_init_list(ET2, Items, IL)), cpp_temporary(ET, C, [IL], E2).
 cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), cpp_has_ctors(C), !,   % a BRACED item of a class with constructors list-initializes a temporary through them ([dcl.init.list]): `std::map<std::string, int> m = {{"a", 1}, {"b", 2}}' builds each `pair<const string, int>' from `{"a", 1}', which as an aggregate of the backing array stored the literal's pointer into the string
     findall(V, member(item(_, V), Items), Vs), cpp_list_temporary(ET, C, Vs, E2).
 cpp_il_item(ET, E1, E2) :- cpp_class_of_type(ET, C), ccl_type_of(E1, AT), AT \== unknown, \+ cpp_class_of_type_of(E1, C), cpp_converting_ctor(C, E1), !, cpp_implicit_temp(ET, C, E1, E2).

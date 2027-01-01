@@ -1912,7 +1912,7 @@ cpp_listed_note(N, Vs) :- ( nb_current('$cpp_listed', Ls) -> true ; Ls = [] ), n
 cpp_listed_narrow(L, N, MC, As) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_listed', Ls), member(N1-Vs, Ls), N1 == N, Vs == As, \+ cpp_lib_class(MC) -> cpp_at_line(L, cpp_braced_ctor_narrow(MC, As)) ; true ).
 cpp_il_target(C, N, T) :- cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), !, cpp_class_of_type(MT, T).
 cpp_il_target(C, N, B) :- cpp_direct_bases(C, Bs), ( member(B, Bs), B == N -> true ; member(B, Bs), cpp_alias_base_init(C, B, [init(N, [])], _) -> true ).
-cpp_il_args(T, Vs, [IL]) :- cpp_il_items(T, Vs, Items, ET), !, cpp_init_list(ET, Items, IL).
+cpp_il_args(T, Vs, [IL]) :- cpp_il_items(T, Vs, Items, ET), !, ( atom(T) -> C = T ; catch(cpp_class_of_type(T, C), _, fail) -> true ; C = none ), cpp_il_of(C, cpp_init_list(ET, Items, IL)).
 cpp_il_args(_, Vs, Vs).
 cpp_il_items(T, Vs, Items, ET) :- T \== none, cpp_has_ctors(T), findall(item([], V), member(V, Vs), Items), cpp_il_braced(T, Items, ET).
 %% AN AGGREGATE'S BRACES IN A MEM-INITIALIZER, A MEMBER'S OR A BASE'S (group F; [class.base.init]/7, [dcl.init.list]/3.4): `: n{3, 5}' and

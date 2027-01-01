@@ -671,7 +671,7 @@ cpp_fwd_member(Base, N, Ms0, L, F) :-
     \+ ccl_deleted_body(Body0, _), Body0 \== default, \+ memberchk(requires(_), Qs0), \+ memberchk(explicit_this(_, _), Qs0),
     \+ cpp_fwd_hidden(Base, Ms0, N, Qs0, V, Ps0), ( TPs == none, cpp_fwd_virtual(Base, N, Qs0, Ps0, V) -> Virt = yes ; Virt = no ),
     findall(Q, ( member(Q, Qs0), ( Q == const ; Q == 'volatile' ; Q == 'static' ; Q == noexcept ; Q = noexcept(_) ; Q = refq(_) ; Q = trailing(_) ) ), Qs1),
-    ( memberchk(closure, Qs0), \+ memberchk(const, Qs1) -> Qs = [const|Qs1] ; Virt == yes -> Qs = [forwarded|Qs1] ; Qs = Qs1 ),   % a lambda's operator() is const unless mutable, which the closure mark stands for
+    ( Virt == yes -> Qs = [forwarded|Qs1] ; Qs = Qs1 ),
     cpp_fwd_params(Ps0, TNs, 1, Ps, As),
     ( memberchk(static, Qs) -> Call = call(scoped([Base], N), As) ; Virt == yes -> findall(X, ( member(X, [const, volatile]), memberchk(X, Qs) ), Cv), Call = call(arrow(cast(ptr([], base(Cv, [typedef(Base)])), this), N), As) ; memberchk(refq(rvalue), Qs) -> Call = call(member(move(deref(this)), scoped([Base], N)), As) ; Call = call(arrow(this, scoped([Base], N)), As) ),   % (a `&&' one on an rvalue, 1.6.281)
     ( Ret = base(_, [void]) -> Stmt = expr(L, Call) ; Stmt = return(L, Call) ),

@@ -9,7 +9,7 @@
 %% constant expression that is not 0; a trait of libc++'s has no body here and is refused
 cpp_satisfied(bin('&&', A, B)) :- !, cpp_satisfied(A), cpp_satisfied(B).
 cpp_satisfied(bin('||', A, B)) :- !, ( cpp_satisfied(A) -> true ; cpp_satisfied(B) ).
-cpp_satisfied(not(E)) :- !, \+ cpp_satisfied(E).
+cpp_satisfied(not(E)) :- !, \+ ( b_setval('$cpp_atom_off', yes), cpp_satisfied(E) ).
 cpp_satisfied(bool(true)) :- !.
 cpp_satisfied(bool(false)) :- !, fail.
 cpp_satisfied(tmpl(N, Args0)) :- atom(N), cpp_nested_template(N, MN), cpp_variable_template(MN), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(MN, Args, E), ( ccl_const_eval(E, V) -> V =\= 0 ; cpp_refuse(0, constraint_unknown(tmpl(N, Args))) ).   % ... and the class's own member's, `requires ok<T>' (1.6.196)
@@ -20,6 +20,8 @@ cpp_satisfied(id(C)) :- atom(C), '$cpp_concept'(C, _), !, cpp_concept_holds(C, [
 cpp_satisfied(requires_expr(Ps0, Reqs)) :- !,
     cpp_plain_params(Ps0, Ps), cpp_in_frame(( ccl_declare_params(Ps), catch(cpp_requirements_hold(Reqs), error(not_lowered(_), _), fail) )).   % a refusal inside a requirement is the requirement not met (SFINAE), never the program's error
 cpp_satisfied(E) :- nb_getval('$cpp_in_lib', no), cpp_void_sized(E, _), !, fail.   % a void's or a function's size (1.6.219): `sizeof(T) <= 4' of a void was GNU's 1, and the concept held
+%% ... AN ATOM OF ANOTHER TYPE THAN bool IS ILL-FORMED, NO ANSWER ([temp.constr.atomic]/3; 1.6.291): `concept E = T::v;' over a `static constexpr int v = 1' held
+cpp_satisfied(E) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_atom_off', yes), catch(cpp_atom_unbool(E, T), _, fail), !, throw(error(not_lowered(atomic_not_bool(T)), _)).
 cpp_satisfied(E) :- ( ccl_const_eval(E, V) -> V =\= 0 ; cpp_req_ctx(X), catch(cpp_expr(X, E, E1), _, fail), cpp_with_ce(cpp_const_bool(E1, V1)) -> V1 == true ; nb_getval('$cpp_in_lib', no), catch(cpp_req_fault(expr(E), _), _, fail) -> fail ; cpp_refuse(0, constraint_unknown(E)) ).   % a nested requirement `requires _IsSame<...>::value;' is a static's value, folded through the desugaring (0.44's `X<T>::value')
 %% ... AND A CONSTEXPR CALL IN IT through the evaluator (0.200; [temp.constr.atomic]/3, an atomic constraint is a constant
 %% expression, and its evaluation is manifestly constant-evaluated, [expr.const]/20): libc++ 18's chrono inserter of a
@@ -32,9 +34,13 @@ cpp_concept_holds(C, Args) :-
     cpp_types(Args, Args1),
     (   ground(Args1), '$cpp_ccm'(C, A0, R0), A0 == Args1 -> R0 == yes                              % A CONCEPT'S SATISFACTION IS REMEMBERED (0.112), as C++ caches it ([temp.constr.atomic]: one answer per arguments, a second one ill-formed): libc++'s ranges asked 3463 concept-ids of 97 kinds in one build -- `same_as<I &, I &>' 552 times
     ;   once('$cpp_concept'(C, concept(TPs, E))), cpp_bind_targs(TPs, Args1, B), cpp_subst(E, B, E1),
-        ( cpp_with_req_ctx(none, cpp_isolated(cpp_satisfied(E1))) -> R = yes ; cpp_trace(concept_unsatisfied(C, Args1)), R = no ),   % a concept's body is at namespace scope, never the asking class's -- nor the asking function's (0.182, above)
+        ( cpp_concept_asked(C, Args1, E1) -> R = yes ; cpp_trace(concept_unsatisfied(C, Args1)), R = no ),   % a concept's body is at namespace scope, never the asking class's -- nor the asking function's (0.182, above)
         ( ground(Args1) -> assertz('$cpp_ccm'(C, Args1, R)) ; true ),
         R == yes ).   % the concept that failed is named under the trace (0.109)
+cpp_concept_asked(C, Args, E) :- ( nb_current('$cpp_atom_off', O) -> true ; O = no ), b_setval('$cpp_atom_off', no), cpp_concept_asked_(C, Args, E), b_setval('$cpp_atom_off', O).
+cpp_concept_asked_(C, Args, E) :- catch(cpp_with_req_ctx(none, cpp_isolated(cpp_satisfied(E))), error(not_lowered(atomic_not_bool(T)), P), ( var(P), nb_current('$ccl_src_file', F), catch(dr_en_part_line(ctok(concept(C), none, 0), F, CL), _, fail), nb_getval('$cpp_line', L), integer(L), findall(AT, ( member(A, Args), catch(dr_ci_arg(A, AT), _, fail) ), ATs), atomic_list_concat(ATs, ', ', AS), atomic_list_concat([C, '<', AS, '>'], S)
+    -> ( nb_current('$ccl_constr_bad', Bs), memberchk(CL, Bs) -> true ; Er = with_notes(fault(['atomic constraint must be of type \'bool\' (found \'', T, '\')']), [n(L, ['while checking the satisfaction of concept \'', S, '\' requested here'])]), nb_setval('$cpp_atom_err', e(CL, Er)), cpp_refuse(CL, Er) ) ; throw(error(not_lowered(atomic_not_bool(T)), P)) )).
+cpp_atom_unbool(E, S) :- compound(E), E \= requires_expr(_, _), E \= tmpl(_, _), cpp_req_ctx(X), ( catch(cpp_expr(X, E, E1), _, fail) -> true ; E1 = E ), catch(ccl_type_of(E1, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, R), ccl_is_arith(R), \+ ccl_is_bool_type(R), ir_type_aka(T, S0), ( ( E = scoped(_, _) ; E = id(_) ), \+ sub_atom(S0, 0, _, _, 'const ') -> atom_concat('const ', S0, S) ; S = S0 ).
 %% OF TWO TEMPLATES OF ONE SIGNATURE THE MORE CONSTRAINED IS THE BETTER ([temp.constr.order], [temp.func.order]/6.4; 1.6.214): `int pick(auto)', `int pick(Integral auto)' and
 %% `int pick(Signed auto)' over `concept Signed = Integral<T> && ...' answered the first declared, with no word, and so did two partial specializations of one pattern. A
 %% constraint is its normal form ([temp.constr.normal]): the conjunctions and the disjunctions of its atoms, each concept-id its concept's own expression, an atom known by the

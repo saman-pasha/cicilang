@@ -170,7 +170,7 @@ cpp_expr(Ctx, addr(scoped(Path, N)), '$staticfn'(C, N)) :- atom(N), cpp_scope_cl
 %% that method, wrapped in a cast to the member-pointer type so the deduction and the traits read it for what it
 %% is (cpp_type's memptr clause). A method with several overloads has no target here to choose by, a VIRTUAL one
 %% would need a table index in the value, and a DATA member an offset: each is refused by name.
-cpp_expr(Ctx, addr(scoped(Path, N)), E) :- atom(N), cpp_scope_class(Path, C), \+ cpp_static_member(C, N, _), !, cpp_ptm_access(Ctx, C, N), cpp_member_address(C, N, E).   % the member's ACCESS where its address is taken (0.127)
+cpp_expr(Ctx, addr(scoped(Path, N)), E) :- atom(N), cpp_scope_class(Path, C), \+ cpp_static_member(C, N, _), !, cpp_ptm_access(Ctx, C, N), ( nb_getval('$cpp_in_lib', no), cpp_bits_member(C, N) -> cpp_refuse_stmt(address_of_bitfield) ; true ), cpp_member_address(C, N, E).   % the member's ACCESS where its address is taken (0.127)
 cpp_expr(Ctx, addr(scoped(Path, N)), E) :- N = operator(_), cpp_scope_class(Path, C), \+ cpp_static_method(C, N, _), !, cpp_check_access(Ctx, C, N), cpp_member_address(C, N, E).   % ... AN OPERATOR's (0.201): `&_Fp::operator()', which libc++'s std::function guide strips to the call's signature (`std::function g{[](int x) { ... }};'), raised a type error
 %% `&C::s' AND A BARE `&s' OF A STATIC DATA MEMBER ARE ITS OBJECT'S ADDRESS ([expr.unary.op]/3; 0.191): a static that folds to a
 %% constant is still an object, defined linkonce with its class (cpp_static_decls), a lazy class's where its address is taken
@@ -270,7 +270,7 @@ cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_ctad(F, TN, Args, F1), 
 cpp_expr(_, braced_temp(call(F, Vs)), _) :- Vs = [_|_], nb_getval('$cpp_in_lib', no), F = id(Nm), atom(Nm), findall(item([], V), member(V, Vs), Items), cpp_braces_barred(prog, base([], [typedef(Nm)]), init(Items)), !.   % (1.6.214)
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs \== [], cpp_braced_class(F, _, C), '$cpp_inst'(C, inst(initializer_list, [ET])), \+ ( Vs = [V], cpp_value_related(V, C) ), !, findall(item([], V1), member(V1, Vs), Items), cpp_init_list(Ctx, ET, Items, E).   % a written list, `std::initializer_list<int>{1, 2}' (1.6.214): `no matching constructor'
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_class(F, T, C), findall(item([], V), member(V, Vs), Items), cpp_il_braced(C, Items, ET), !,
-    cpp_init_list(Ctx, ET, Items, IL), cpp_temporary(T, C, [IL], E).
+    cpp_il_of(C, cpp_init_list(Ctx, ET, Items, IL)), cpp_temporary(T, C, [IL], E).
 cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- X \= init(_), X \= pack(_), nb_getval('$cpp_in_lib', no), cpp_braced_class(F, _, C), cpp_aggregate_class(C), cpp_arg_class_is(Ctx, X, C, K), !,   % `P{P{4, 5}}' and `P{p}' of an aggregate class: the one item of the class itself is the object, or its copy (1.6.196; [dcl.init.list]/3.2), where it was the first member's item
     ( K == prvalue -> cpp_expr(Ctx, X, E) ; cpp_expr(Ctx, call(F, [X]), E) ).
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_vector_named(F, T), !, findall(item([], V), member(V, Vs), Items), cpp_expr(Ctx, compound_lit(T, init(Items)), E).   % A BRACED VECTOR, `_VecT{x...}' (0.162): its lanes, the rest zero, as a C compound literal is
@@ -2380,6 +2380,7 @@ cpp_call(_, operator(Op), As, E) :- cpp_operator_new(Op, As, E), !.             
 cpp_call(_, scoped(_, operator(Op)), As, E) :- cpp_operator_new(Op, As, E), !.
 cpp_call(Ctx, scoped(P, operator(Op)), As, E) :- nb_getval('$cpp_in_lib', no), ( P == [global] -> true ; is_list(P), catch(cpp_ns_only(P), _, fail) ), \+ cpp_alloc_op(Op), cpp_free_operator(Op, As, N), !, cpp_call(Ctx, id(N), As, E).   % `n::operator+(a, b)', `::operator+(a, b)' (1.6.196; [over.match.oper]/2's function form): it was `undeclared(operator(+))'
 cpp_call(_, id(N), As, _) :- cpp_builtin_plain(N, As), fail.
+cpp_call(_, id(N), [_, _|_], _) :- atom(N), nb_getval('$cpp_in_lib', no), \+ cpp_local(N), catch(ccl_typedef_of(N, T0), _, fail), catch(ccl_resolve_type(T0, T), _, fail), ( ccl_is_arith(T) ; T = ptr(_, _) ), !, cpp_refuse_stmt(fault(['excess elements in scalar initializer'])).   % `I(1, 2)' of a typedef (1.6.291)
 cpp_call(_, id(N), As, E) :- cpp_builtin_named(N), cpp_builtin_call(N, As, E), !.                                   % the compiler's own builtins libc++ calls, answered as this compiler can
 cpp_call(Ctx, memptr_get(X0, F0), As, E) :- !, cpp_expr(Ctx, X0, X00), cpp_prvalue_temp(X00, X, Init, E1, E), ( var(Init) -> E1 = E, E10 = E1 ; true ), cpp_expr(Ctx, F0, F), cpp_pm_check('.*', X, F), cpp_pm_call_check(X, F, As),      % `(x.*pm)(args)' ([expr.mptr.oper]), written out by a program
     ( cpp_memptr_call(F, X, As, E10) -> ( var(Init) -> true ; cpp_copies(E10, E1) ) ; cpp_refuse(0, pointer_to_member_call) ).
@@ -2709,9 +2710,13 @@ cpp_object_call_words(X, As, W) :- catch(cpp_object_class_of(X, C), _, fail), at
 %% ... an operator() template's by the recovery's words of a template, `candidate template ignored: could not match 'T *' against 'int''
 cpp_object_tmpl_notes(C, P, As, Ns) :- length(As, N), findall(S-n(P, [T]), ( catch('$cpp_mt'(C, operator('()'), TPs, method(_, _, _, _, Ps, V, _)), _, fail), once(cpp_rc_tmpl_why(TPs, Ps, V, As, N, S, T)) ), Ks), keysort(Ks, Ks1), findall(X, member(_-X, Ks1), Ns).
 %% ... each operator() of the class a note, a closure's at the lambda with its conversion to a pointer to a function (1.6.214)
-cpp_object_call_notes(C, _, As, Ns) :- cpp_closure_class(C), !, cpp_closure_place(C, _, L, _), integer(L),
-    ( catch('$cpp_mt'(C, operator('()'), _, _), _, fail) -> cpp_object_tmpl_notes(C, L, As, Ns) ; cpp_object_closure_notes(C, L, As, Ns) ).
+cpp_object_call_notes(C, X, As, Ns) :- cpp_closure_class(C), !, cpp_closure_place(C, _, L, _), integer(L),
+    ( catch('$cpp_mt'(C, operator('()'), _, _), _, fail) -> cpp_object_tmpl_notes(C, L, As, Ns0), ( Ns0 == [], cpp_closure_this_note(C, X, As, 'candidate function template', L, Ns1) -> Ns = Ns1 ; Ns = Ns0 )
+    ; cpp_closure_this_note(C, X, As, 'candidate function', L, Ns1) -> Ns = Ns1 ; cpp_object_closure_notes(C, L, As, Ns) ).
 cpp_object_call_notes(_, X, As, Ns) :- cpp_op_notes('()', X, As, Ns).
+%% ... a mutable one's of a const object (1.6.291), whose count the call fits
+cpp_closure_this_note(C, X, As, K, L, [n(L, [K, ' not viable: \'this\' argument has type \'', S, '\', but method is not marked const'])]) :- cpp_obj_const(X, const), cpp_class(C, cls(_, _, Ms, _, _, _)),
+    ( member(method(_, Qs, _, operator('()'), Ps, V, _), Ms) ; member(template(_, _, method(_, Qs, _, operator('()'), Ps, V, _)), Ms) ), !, memberchk(mutcap, Qs), length(As, N), cpp_count_takes(Ps, V, N), cpp_src_words(cpp_arg_words(X, S0)), ( sub_atom(S0, 0, _, _, 'const ') -> S = S0 ; atom_concat('const ', S0, S) ).
 cpp_object_closure_notes(C, L, As, Ns) :-
     cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, R, operator('()'), Ps1, V, _), Ms), !, ( V == true -> V1 = true ; V1 = false ),
     cpp_cand_notes(call, C, [cand(L, 'candidate function', Ps1, V1, fn)], As, Ns1),
@@ -3420,7 +3425,7 @@ cpp_lref_words(lvalue, _, R, A, ref_lvalue_bind(R, A)).
 cpp_lref_words(drops(Ds), _, R, A, ref_drops_bind(R, A, Q, N)) :- atomic_list_concat(Ds, ' ', Q), ( Ds = [_] -> N = qualifier ; N = qualifiers ).
 cpp_lref_word(RT, V) :- ( catch(once(ccl_resolve_type(RT, R)), _, fail), cpp_cv_quals(R, Qs), memberchk(volatile, Qs) -> V = 'volatile' ; V = 'non-const' ).   % `volatile' is an operator: quoted
 cpp_null_aka(T, 'std::nullptr_t') :- ccl_nullptr_type(T), !.   % clang++ spells it `std::nullptr_t' (1.6.74)
-cpp_null_aka(T, S) :- T = base([], [typedef(C)]), atom(C), sub_atom(C, 0, 7, _, 'lambda.'), catch(cpp_closure_spelled(C, S0), _, fail), !, S = S0.   % a closure by its place (1.6.196): a candidate's note had `lambda.1_mj13gj'
+cpp_null_aka(T, S) :- T = base(Q, [typedef(C)]), ( Q == [] ; Q == [const] ), atom(C), sub_atom(C, 0, 7, _, 'lambda.'), catch(cpp_closure_spelled(C, S0), _, fail), !, ( Q == [] -> S = S0 ; atom_concat('const ', S0, S) ).   % a closure by its place (1.6.196): a candidate's note had `lambda.1_mj13gj'
 cpp_null_aka(T, S) :- ir_type_aka(T, S).
 %% ... AND A CALL THROUGH AN OBJECT'S operator() (1.6.56; [over.call.object]/1, [dcl.init.ref]/5): the operator that the call
 %% chose takes 1.6.49's rvalue and 1.6.51's lvalue of another type or of more qualifiers for its non-const lvalue reference
@@ -5778,7 +5783,7 @@ cpp_new_expr(_, _, _, N, _) :- ( cpp_new_valued(N, T0, _) ; N = new_default(T0) 
 %% 1.6.62), as a braced temporary does (cpp_il_braced/3): `new std::vector<int>{4, 5, 6}' is three elements, where the reader's
 %% `new T{args}' was `new T(args)' and the vector's constructors of three arguments were asked, `no_constructor(..., 3)'
 cpp_new_expr(Ctx, G, Ps, new_brace(T0, As), E) :- As \== [], cpp_type(T0, T), cpp_class_of_type(T, C), findall(item([], V), member(V, As), Items), cpp_il_braced(C, Items, ET), !,
-    cpp_check_access(Ctx, C, '$ctor'), cpp_init_list(Ctx, ET, Items, IL), cpp_new(aspec(new, G, Ps), T, [IL], E).
+    cpp_check_access(Ctx, C, '$ctor'), cpp_il_of(C, cpp_init_list(Ctx, ET, Items, IL)), cpp_new(aspec(new, G, Ps), T, [IL], E).
 cpp_new_expr(Ctx, G, Ps, new_brace(T0, [X]), E) :- \+ cpp_overload_marker(X), cpp_type(T0, T), cpp_braced_scalar_type(T), \+ cpp_class_of_type(T, _), !, cpp_new_expr(Ctx, G, Ps, new(T0, ['$narrow_checked'(T, X)]), E).   % a scalar's braced new, its narrowing asked (1.6.75)
 cpp_new_expr(Ctx, _, _, new(T0, [A0]), _) :- nb_getval('$cpp_in_lib', no), A0 \= init(_), catch(cpp_type(T0, T), _, fail), T = base(_, _), catch(cpp_new_one_word(Ctx, T, A0, C), _, fail), !, cpp_refuse_stmt(no_matching_ctor(C)).   % `new Al(1)' over a plain record before C++20 (1.6.214)
 cpp_new_expr(Ctx, G, Ps, N, E) :- cpp_new_valued(N, T0, As0), !, cpp_type(T0, T), ( As0 = [A0], nb_getval('$cpp_in_lib', no), cpp_overload_marker(A0) -> cpp_set_value(A0, T, A1), As = [A1] ; As = As0 ), cpp_exprs(Ctx, As, As10), ( As10 = [X0], nb_getval('$cpp_in_lib', no), catch(cpp_braced_scalar_type(T), _, fail) -> ( ( N = new_brace(_, _) ; As0 = ['$narrow_checked'(_, _)], once(ccl_resolve_type(T, RT0)), cpp_cast_kind(RT0, enum), \+ X0 = str(_) ) -> true ; cpp_int_ptr_check(new_value, T, X0) ), cpp_value_from(direct, T, X0, X9), As1 = [X9] ; N = new_brace(_, _), cpp_new_converted(T, As10, As1) -> true ; As1 = As10 ), ( N = new_brace(_, _) -> cpp_new_narrow(T, As1) ; nb_setval('$cpp_list_ctor', none) ), ( cpp_class_of_type(T, CN), \+ cpp_ctor_copies(CN, As1) -> cpp_check_access(Ctx, CN, '$ctor') ; true ), cpp_new(aspec(new, G, Ps), T, As1, E).
@@ -5797,8 +5802,8 @@ cpp_new_expr(Ctx, _, [], new_at([P], N0), _) :- nb_getval('$cpp_in_lib', no), cp
 cpp_new_expr(Ctx, G, [], new_at(Ps, N0), E) :- !, cpp_exprs(Ctx, Ps, Ps1),
     (   cpp_reserved_placement(G, Ps1, N0) -> cpp_new_placed(Ctx, Ps1, N0, E)
     ;   cpp_new_expr(Ctx, G, Ps1, N0, E) ).
-cpp_new_expr(Ctx, G, [], delete(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_delete_fault(X1), cpp_delete_rows(X1, X2), ( X2 \== X1 -> cpp_delete_rows_warn(X1), cpp_delete_array(G, X2, E) ; ( cpp_pointee_class_of(X1, DC), cpp_dtor(DC, _) -> cpp_delete_access(Ctx, DC) ; true ), cpp_delete(G, X1, E) ).   % ... and where one is deleted (0.127)
-cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X0), cpp_delete_fault(X0), cpp_delete_rows(X0, X1), cpp_delete_array(G, X1, E).
+cpp_new_expr(Ctx, G, [], delete(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_delete_fault(X1), cpp_dealloc_gone(G, X1, delete), cpp_delete_rows(X1, X2), ( X2 \== X1 -> cpp_delete_rows_warn(X1), cpp_delete_array(G, X2, E) ; ( cpp_pointee_class_of(X1, DC), cpp_dtor(DC, _) -> cpp_delete_access(Ctx, DC) ; true ), cpp_delete(G, X1, E) ).   % ... and where one is deleted (0.127)
+cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X0), cpp_delete_fault(X0), cpp_dealloc_gone(G, X0, 'delete[]'), cpp_delete_rows(X0, X1), cpp_delete_array(G, X1, E).
 %% THE PLACEMENT FUNCTION IS <new>'s (1.6.223; [expr.new]/9, [new.delete.placement]): `new (&a) int' in a file that includes no header and declares no `operator new' of its own names a function
 %% that nothing declares, clang++'s error with the header's name, and was built. A file that includes a header is asked nothing: which of them brings <new> is the library's
 cpp_placement_undeclared(Ctx, P, N0) :- nb_current('$ccl_src_file', F), ( catch(dr_inc_lines(F, []), _, fail) -> true ; catch(pp_defined('_LIBCPP_VERSION'), _, fail), \+ ( member(G, ['_LIBCPP_NEW', '_LIBCPP___NEW_PLACEMENT_NEW_DELETE_H']), catch(pp_defined(G), _, fail) ), \+ catch(pp_defined('_LIBCPP___CXX03_NEW'), _, fail) ),   % (or libc++'s headers that bring no <new>, by its guard, 1.6.284)
@@ -5835,6 +5840,10 @@ cpp_new_ref_item([member(MT0, _, _)|Ms], [V0|Vs], MT, V) :- ( ( MT0 = ref(_, _) 
 %% ... a plain struct's or union's too (1.6.214): `delete p' of a `union U { int i; D d; }' whose member's destructor is not trivial was left to the safe part
 cpp_deleted_record_gone(X) :- cpp_arg_type(X, T0), ccl_unref(T0, T1), ccl_resolve_type(T1, ptr(_, T)), cpp_object_class(T, _, object, Cls), Cls \= class(_), cpp_object_dtor_gone(Cls).
 cpp_delete_fault(X1) :- ( catch(cpp_pointee_class_of(X1, C), error(not_lowered(_), _), fail), cpp_dtor_fault(C, _) -> cpp_del_dtor(C), cpp_refuse_prog(deleted_use) ; catch(cpp_deleted_record_gone(X1), error(not_lowered(_), _), fail) -> cpp_refuse_prog(deleted_use) ; cpp_delete_nonptr(X1, A) -> cpp_refuse_stmt(delete_nonptr(A)) ; true ).
+%% ... and of an object whose class's own operator delete is deleted ([class.free]/5, [dcl.fct.def.delete]/2; 1.6.291): `delete p' over `void operator delete(void *) = delete;' called the library's. `::delete p' looks in no class
+cpp_bits_member(C, N) :- catch(ccl_members_of(base([], [typedef(C)]), Ms), _, fail), cpp_member_width(Ms, N, W), nonvar(W), W \== none, W \== no_unique_address, !.   % (`&A::v' of a bit-field, 1.6.291)
+cpp_dealloc_gone(G, X1, Op) :- ( nb_getval('$cpp_in_lib', no), G == no, catch(cpp_pointee_class_of(X1, C), error(not_lowered(_), _), fail), atom(C), cpp_dealloc_in(C, Op, 16, D), '$cpp_mem_del'(D, operator(Op), _, Ps, _) -> cpp_del_mark(use, D, operator(Op), Ps), cpp_refuse_prog(deleted_use) ; true ).
+cpp_dealloc_in(C, Op, K, D) :- K > 0, \+ cpp_lib_class(C), ( '$cpp_mem_del'(C, operator(Op), _, _, _) -> D = C ; catch(cpp_class_l(C, cls(_, _, _, _, _)), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ member(method(_, _, _, operator(Op), _, _, _), Ms), cpp_direct_bases(C, Bs), member(B, Bs), atom(B), K1 is K - 1, cpp_dealloc_in(B, Op, K1, D) ), !.
 %% ... AND A DELETE OF WHAT IS NO POINTER (1.6.76; [expr.delete]/1): clang++'s `cannot delete expression of type 'int'' -- a
 %% scalar, an enumeration, or a class with no conversion function; the lowering's test of the null pointer was LLVM's
 %% parser's error

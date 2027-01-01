@@ -5898,7 +5898,7 @@ ck_register_part(A, X) :- A =.. [F|As], \+ memberchk(F, [sizeof, alignof_expr, t
 ck_undeclared_label(Body) :- ck_undeclared_labels(Body, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
 ck_undeclared_label(_).
 ck_undeclared_labels(_, Us) :- nb_current('$ccl_cut_fn', fn(N)), atom(N), nb_current('$ck_fn', N), !, Us = [].   % a function whose end the run did not meet (1.6.218)
-ck_undeclared_labels(Body, Us) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), ( G = goto(Ln, PL) ; G = label_addr(Ln, PL) ), integer(Ln), atom(PL) ), Gs),   % a label's address too (1.6.79)
+ck_undeclared_labels(Body, Us) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), ( G = goto(Ln, PL) ; G = label_addr(Ln, PL) ), integer(Ln), atom(PL), \+ ( nb_current('$ccl_ifc_gos', Ig), memberchk(Ln-PL, Ig) ) ), Gs),   % a label's address too (1.6.79)
     (   Gs == [] -> Us = []
     ;   ccl_nm_open('$ck_lnames'), forall(( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), atom(PL0) ), ccl_nm_put('$ck_lnames', PL0, yes)),   % the body's labels in one walk (1.6.196): it was walked whole at every goto
         findall(Ln-PL, ( member(Ln-PL, Gs), \+ ccl_nm_get('$ck_lnames', PL, _) ), Us0), msort(Us0, Us) ).

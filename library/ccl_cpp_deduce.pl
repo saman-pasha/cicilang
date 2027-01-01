@@ -565,7 +565,10 @@ cpp_targs_params(N, TPs, in(class, S, L)) :- atom(N), '$cpp_nested_tmpl'(_, S, N
 cpp_targs_params(N, TPs, N) :- cpp_class_template(N, TPs, _).
 cpp_targs_faulty_([tparam(K, P, _)|TPs], N, [A|As]) :- \+ cpp_pack_kind(K), !, cpp_targ_faulty(K, P-N, A), cpp_targs_faulty_(TPs, N, As).
 cpp_targs_faulty_(_, _, _).
-cpp_targ_faulty(K, At, A) :- ( nb_current('$ccl_targ_faults', Fs), Fs \== [], K = base(_, _), member(f(E, V), Fs), E == A, catch(cpp_type(K, KT), _, fail), catch(ccl_is_integer(KT), _, fail) -> cpp_targ_faulty_(V, KT, At) ; true ).
+cpp_targ_faulty(K, _, A1) :- nb_current('$ccl_targ_faults', Fs), Fs \== [], ( A1 = '$tref'(A) -> true ; A = A1 ), ( ( K = ptr(_, _) ; K = base(_, [auto]) ) -> A = addr(id(_)), W = pointer ; ( K = ref(_, _) ; K = rref(_, _) ), A = id(_), W = reference ), findall(aut(N0, L0, DL0), ( member(f(E, aut(N0, L0, DL0)), Fs), E == A ), As), As = [_|_], ( nb_current('$cpp_line', CL), memberchk(aut(N, CL, DL), As) -> L = CL ; As = [aut(N, L, DL)|_] ), !,   % (1.6.291, ccl_targ_auto/4)
+    nb_getval('$ccl_src_file', F), ccl_ref_note(F, L, ['non-type template argument is not a constant expression'], [n(F, L, [W, ' to \'', N, '\' is not a constant expression']), n(F, DL, ['declared here'])]), cpp_refuse(0, targ_not_constant).
+cpp_targ_faulty(K, _, A) :- nb_current('$ccl_targ_faults', Fs), compound(K), member(f(E, und(N)), Fs), E == A, !, cpp_refuse(0, undeclared_use(N)).
+cpp_targ_faulty(K, At, A) :- ( nb_current('$ccl_targ_faults', Fs), Fs \== [], K = base(_, _), member(f(E, V), Fs), E == A, V \= aut(_, _, _), catch(cpp_type(K, KT), _, fail), catch(ccl_is_integer(KT), _, fail) -> cpp_targ_faulty_(V, KT, At) ; true ).
 cpp_targ_faulty_(none, _, _) :- !, cpp_refuse(0, targ_not_constant).
 cpp_targ_faulty_(fp(FA), KT, P-N) :- !, ir_type_aka(KT, A), cpp_refuse(0, targ_conversion(FA, A, P, N)).
 cpp_targ_faulty_(V, KT, _) :- ( ccl_resolve_type(KT, RT), ( ccl_is_bool_type(RT) -> true ; catch(ccl_cv_wrapped(RT, V, V1), _, fail), V1 \== V ) -> ir_type_aka(KT, A), cpp_refuse(0, targ_narrowed(V, A)) ; true ).
