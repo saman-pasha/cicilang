@@ -3056,10 +3056,15 @@ cpp_dmi_ends_([S|Ss], Xs, Js) :- findall(X, ( member(X, Xs), X = tmp(N, _, _), c
 cpp_agg_empty_made(C) :- atom(C), \+ '$cpp_union'(C), \+ '$cpp_vbase'(C), cpp_direct_bases(C, Bs), member(B, Bs), cpp_empty_class(B), \+ cpp_lib_class(B), \+ '$cpp_lvb'(C, B, _), cpp_has_ctors(B), \+ cpp_closure_class(B), !.
 cpp_agg_based(C) :- \+ '$cpp_union'(C), \+ '$cpp_vbase'(C), cpp_direct_bases(C, Bs), Bs \== [], \+ ( member(B, Bs), '$cpp_lvb'(C, B, _) ), !.
 cpp_agg_base_inits([], _, Es, Data, _, _, _, Data, Es, []).
-cpp_agg_base_inits([B|Bs], C, Es0, Data0, Defs, Obj, L, Data, Es, Inits) :- ( Es0 = [E|Es1] -> true ; E = '$no_item', Es1 = [] ),
+cpp_agg_base_inits([B|Bs], C, Es00, Data0, Defs, Obj, L, Data, Es, Inits) :- cpp_base_elided(B, Es00, Es0), ( Es0 = [E|Es1] -> true ; E = '$no_item', Es1 = [] ),
     (   cpp_empty_class(B) -> Data1 = Data0, ( cpp_has_ctors(B), \+ cpp_lib_class(B) -> cpp_agg_empty_init(C, B, E, Obj, L, Is1) ; Is1 = [] )
     ;   Data0 = [D|Data1], ( E == '$no_item' -> Ds1 = [] ; Ds1 = [E] ), cpp_agg_inits([D], Ds1, Defs, Obj, L, Is1) ),
     cpp_agg_base_inits(Bs, C, Es1, Data1, Defs, Obj, L, Data, Es, Is2), append(Is1, Is2, Inits).
+%% ... a base given no braces of its own takes the items that its members need (1.6.295; [dcl.init.aggr]/16): `D d[2] = {{1, 2, 3}, {4, 5, 6}};' over `struct B { int a = 0, b = 0; }; struct D : B { int c; };' was `excess
+%% elements in struct initializer', a valid program refused, the first item alone the base's
+cpp_base_elided(B, [E|Es], Es1) :- nb_getval('$cpp_in_lib', no), E \= init(_), E \== '$no_item', E \= '$anon_item'(_, _), \+ ( member(X, Es), ( X == '$no_item' ; X = '$anon_item'(_, _) ) ), T = base([], [typedef(B)]), \+ cpp_empty_class(B), cpp_aggregate_class(B), cpp_val_elided(T, E),
+    findall(item([], V), member(V, [E|Es]), Its), catch(ccl_elide_record(T, Its, Sub, Rest0), _, fail), !, findall(V1, member(item(_, V1), Rest0), Rest), Es1 = [init(Sub)|Rest].
+cpp_base_elided(_, Es, Es).
 cpp_agg_empty_init(_, B, E, _, _, []) :- ( E == '$no_item' ; E == init([]) ), cpp_trivial_default(B), !.   % `Z() = default;' beside another constructor has nothing to do (1.6.294): `C x{};' over `struct C : Z { };' was `no matching constructor for initialization of 'Z''
 cpp_agg_empty_init(C, B, E, Obj, L, [expr(L, call(id(Name), [P|As1]))]) :-
     ( ( E == '$no_item' ; E == init([]) ) -> As = [] ; E = init(Is) -> findall(V, member(item(_, V), Is), As) ; As = [E] ),

@@ -74,7 +74,7 @@ cpp_ics_ctor_go(none, C, As, _) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no
 cpp_ics_ctor_go(tie(Ws), C, As, _) :- ( nb_current('$cpp_copy_init', C) -> How = copy ; How = direct ), cpp_as_callee(C, cpp_ics_tied(ctor(C, How), Ws, As)).
 cpp_ics_method(best(m(Qs, Ps)), C, M, As, Name) :- cpp_as_callee(C, cpp_ics_listed(member(C, M, Qs), m(Qs, Ps), As)), cpp_mangle_q(C, M, Qs, Ps, Name), cpp_use_member(C, Name).
 cpp_ics_method(best(t(H)), C, M, As, Name) :- cpp_where(member(C, M), cpp_member_held(H, C, As, Name)).
-cpp_ics_method(ellist, _, _, _, _) :- cpp_refuse_prog(fault(['cannot pass initializer list to variadic function'])).
+cpp_ics_method(ellist, C, M, _, _) :- ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, M, _, _, _), Ms), memberchk(static, Qs) -> K = function ; K = method ), cpp_refuse_prog(fault(['cannot pass initializer list to variadic ', K])).
 cpp_ics_method(amb(_), _, M, _, _) :- cpp_refuse_prog(ambiguous_call(M)).
 cpp_ics_method(none, C, M, As, _) :- cpp_class(C, cls(_, _, Ms, _, _, _)), ( member(method(_, Qs, _, M, _, _, _), Ms), memberchk(static, Qs), \+ cpp_obj_expr_now(_) -> Obj = no ; Obj = yes ), cpp_refuse_nomember(C, M, As, Obj).
 cpp_ics_method(tie(Ws), C, M, As, _) :- ( member(w(m(Qs, _), _, _), Ws) -> true ; member(w(t(H), _, _), Ws), H = h(_, _, method(_, Qs, _, _, _, _, _), _, _) ), cpp_as_callee(C, cpp_ics_tied(member(C, M, Qs), Ws, As)).
@@ -1604,6 +1604,7 @@ cpp_cand_arg(_, _, PT, init(Items), list(BS), 9) :- catch(cpp_param_ref(PT, RT),
 cpp_cand_arg(_, _, PT, A, set(F, BS), 9) :- compound(A), nb_getval('$cpp_in_lib', no), ( cpp_fn_set_src(A) -> true ; cpp_overload_marker(A) ), !, \+ cpp_set_takes(A, PT), ( A = addr(A1) -> true ; A1 = A ), ( A1 = id(F) -> true ; A1 = scoped(_, F) -> true ; arg(2, A1, F) ), ccl_unref(PT, PT1), ( cpp_class_of_type(PT1, _) -> ir_type_aka(PT1, BS) ; ir_type_aka(PT, BS) ).
 cpp_cand_arg(M, K, PT, init([item([], X)]), W, F) :- cpp_braced_lvalue(PT, X), !, cpp_cand_arg(M, K, PT, X, W, F).
 cpp_cand_arg(M, K, PT, A, W, F) :- cpp_braced_scalar_arg(param(PT, none), A, X), !, cpp_cand_arg(M, K, PT, X, W, F).   % a scalar's one value in braces, as the value (1.6.214)
+cpp_cand_arg(_, _, PT, A, list(BS), 9) :- nonvar(A), A = init([_|_]), nb_getval('$cpp_in_lib', no), ccl_unref(PT, B), cpp_rec_tag(B, _), cpp_ics_arg(A, V), cpp_ics(B, V, S), S == none, !, ir_type_aka(B, BS).   % a list that makes no object of the class (1.6.295)
 cpp_cand_arg(_, _, PT, A, list(BS), 9) :- A == init([]), nb_getval('$cpp_in_lib', no), ccl_unref(PT, B), catch(cpp_default_ctor_fault(B, A, _), _, fail), !, ir_type_aka(B, BS).   % ... empty braces of a class that they do not make, `h({})' over `struct R { int &r; }' (1.6.214)
 cpp_cand_arg(_, _, PT, init(Is), W, 9) :- nb_getval('$cpp_in_lib', no), is_list(Is), cpp_list_rank(PT, Is, K), !, K == bad, cpp_type_or_self(PT, T1), ccl_unref(T1, B),   % ... by its rank (1.6.248)
     (   catch(ccl_resolve_type(T1, ref(_, Y)), _, fail), \+ cpp_type_const(Y), cpp_list_rank(Y, Is, KY), KY \== bad -> W = lvalue   % (a list that makes the type, 1.6.250)

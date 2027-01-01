@@ -1894,6 +1894,7 @@ cpp_tmpl_tied(Who, As, H0, Hs0) :-
     ;   true ).
 cpp_tmpl_with(h(_, TPs, _, B, _), BS) :- findall(W, ( member(tparam(_, P, _), TPs), memberchk(P-T, B), cpp_with_text(T, S), atomic_list_concat([P, ' = ', S], W) ), Bs), atomic_list_concat(Bs, ', ', BS).
 cpp_with_text(pack(Ts), S) :- !, is_list(Ts), findall(S1, ( member(T, Ts), cpp_with_text(T, S1) ), Ss), atomic_list_concat(Ss, ', ', S0), atomic_list_concat(['<', S0, '>'], S).   % a pack's, `T = <int, char>' (1.6.295)
+cpp_with_text(T0, S) :- ( T0 = ref(_, T), F = ' &' ; T0 = rref(_, T), F = ' &&' ; T = T0, F = '' ), catch(cpp_class_of_type(T, C), _, fail), atom(C), catch(cpp_closure_spelled(C, S0), _, fail), !, ( T = base(Q, _), is_list(Q), memberchk(const, Q) -> atomic_list_concat(['const ', S0, F], S) ; atom_concat(S0, F, S) ).
 cpp_with_text(T, S) :- ( cpp_is_type(T) -> ir_type_text(T, S) ; ccl_const_eval(T, S) ).
 cpp_tie_fn(h(Z, TPs, F, B, Cv), h(Z, TPs, G, B, Cv)) :- ( F = function(_, _, _, _, _, _, _) -> G = F ; F = method(L, Q, R, M, Ps, V, Bd) -> G = function(L, Q, R, M, Ps, V, Bd) ; F = ctor(L, Q, Ps, _, Bd), G = function(L, Q, none, ctor, Ps, false, Bd) ).
 cpp_tie_plain(h(_, TPs, function(_, _, _, _, Ps, Va, _), B, _), Ps) :- TPs = [_|_], memberchk(Va, [false, true]),   % (an ellipsis that no argument reaches orders nothing, 1.6.223: `g(1)' over `g(T)' and `g(T, ...)')
