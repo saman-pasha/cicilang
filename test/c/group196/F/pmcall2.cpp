@@ -1,0 +1,9 @@
+extern "C" int printf(const char *, ...);
+struct D { int v; D(int k) : v(k) { printf("+%d ", v); } D(const D &o) : v(o.v + 100) { printf("c%d ", v); } ~D() { printf("~%d ", v); } int get() const { return v; } operator bool() const { return v > 0; } D operator+(const D &o) const { return D(v + o.v); } };
+struct F { int k; D g(int j) const { return D(k + j); } D h(int j) { return D(k - j); } }; D fr(const D &a, D b) { return D(a.v * b.v); } int by(D d) { return d.v; } int rf(const D &d) { return d.v; } int rr(D &&d) { return d.v; }
+struct Z { D (F::*m)(int) const = &F::g; D d; Z(F &f) : d((f.*m)(1)) {} Z(F *f, int) : d((f->*m)(2).v) {} }; D ret(F &f, D (F::*m)(int) const) { return (f.*m)(7); } int reti(F &f, D (F::*m)(int) const) { return (f.*m)(7).get(); }
+template <class T, class R> R tm(T &t, R (T::*m)(int) const) { (t.*m)(8); return (t.*m)(9); }
+int main() { F f{5}; F *p = &f; D (F::*m)(int) const = &F::g; D (F::*n)(int) = &F::h; printf("%d|", by((f.*m)(1))); printf("%d|", rf((f.*m)(2))); printf("%d|", rr((p->*n)(3))); fr((f.*m)(1), (p->*n)(1)); printf("|\n");
+  Z z(f); printf("%d|", z.d.v); Z z2(p, 0); printf("%d|", z2.d.v); D r = ret(f, m); printf("%d|", r.v); printf("%d|", reti(f, m)); D t = tm(f, &F::g); printf("%d|\n", t.v);
+  D s = (f.*m)(1) + (f.*n)(2); printf("%d|", s.v); if ((f.*m)(3)) printf("y|"); if (D q = (f.*m)(4)) printf("q%d|", q.v); while ((f.*n)(f.k)) ; printf("|"); switch ((f.*m)(1).v) { case 6: printf("six|"); } D ar[2] = {(f.*m)(1), (f.*n)(1)}; printf("%d|\n", ar[1].v);
+  D *h = new D((f.*m)(2)); printf("%d|", h->v); delete h; auto l = [&](int k) { return (f.*m)(k); }; l(5); printf("|"); l(6).get(); printf("|"); (void)((f.*m)(1), 5); int i = ((f.*m)(1), 6); printf("%d|", i); bool b = (f.*m)(1) && (f.*n)(9); printf("%d|", b); r = (f.*m)(4); printf("%d\n", r.v); static D st = (f.*m)(33); return 0; }

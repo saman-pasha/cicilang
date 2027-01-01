@@ -1,0 +1,2 @@
+fmtbad1.cpp:3: error: call to consteval function 'std::basic_format_string<char, int>::basic_format_string<char[5]>' is not a constant expression
+fmtbad1.cpp:3: error: call to consteval function 'std::basic_format_string<char, double, const char (&)[2]>::basic_format_string<char[7]>' is not a constant expression

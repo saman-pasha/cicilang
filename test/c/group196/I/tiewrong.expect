@@ -1,0 +1,1 @@
+tiewrong.c:4: error: value not within its tie: 't->b' in arrow(id(t),b) (function getb)

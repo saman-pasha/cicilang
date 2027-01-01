@@ -1,0 +1,1 @@
+ownrealloc_bad1.c:7: error: owner leaked: 'g->a' in call(id(free),[id(g)]) (function main)

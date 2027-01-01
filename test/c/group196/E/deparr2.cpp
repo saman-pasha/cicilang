@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+struct P { int x, y; }; struct Q { P p; int z; ~Q() { printf("~%d ", z); } }; struct A { template <class T> struct In { T f() { return 1; } static int s; }; }; struct B { template <class T> struct In { T f() { return 2; } static int s; }; }; template <class T> int A::In<T>::s = 3; template <class T> int B::In<T>::s = 4;
+template <class T> int n() { T a[] = {1, 2, 3, 4}; return (int)(sizeof(a) / sizeof(T)); } template <class T, class... U> int m(U... u) { T a[] = {u...}; return (int)(sizeof(a) / sizeof(T)); }
+int take(const Q &q) { return q.p.y; } int ov(Q q) { return q.z; } int ov(const char *) { return 0; }
+int main() { printf("%d %d\n", A::In<int>().f(), B::In<int>().f()); printf("%d %d\n", A::In<int>::s, B::In<int>::s); printf("%d %d %d\n", n<P>(), n<int>(), m<P>(1, 2, 3, 4)); printf("%d\n", take(Q{1, 2, 3})); printf("%d\n", ov({4, 5, 6})); Q q{7, 8, 9}; Q *r = new Q{1, 2, 4}; delete r; const Q &s = Q{3, 2, 1}; printf("%d %d\n", q.p.y, s.p.x); }

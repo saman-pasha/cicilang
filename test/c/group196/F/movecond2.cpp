@@ -1,0 +1,3 @@
+struct Tr { int id; Tr(int i = 0) : id(i) { } Tr(const Tr &o) : id(o.id + 100) { } Tr(Tr &&o) noexcept : id(o.id) { o.id = -1; } ~Tr() { } };
+namespace std { template <class T> struct rr { typedef T type; }; template <class T> struct rr<T &> { typedef T type; }; template <class T> constexpr typename rr<T>::type &&move(T &&t) noexcept { return static_cast<typename rr<T>::type &&>(t); } }
+int main() { Tr c(1), d(2); bool b = c.id == 1; const Tr &r = b ? std::move(d) : std::move(c); Tr &&s = b ? std::move(d) : std::move(c); Tr &&u = (b, std::move(d)); auto &&v = b ? std::move(d) : std::move(c); return r.id + s.id + u.id + v.id - 8 + (&r != &d) + (&v != &d); }

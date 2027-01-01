@@ -1,0 +1,2 @@
+// ... in a block and beside named ones, one of a name (1.6.219)
+extern "C" int printf(const char *, ...); enum : char { Fa = 'a' }; enum Fn : short { Fb = 2 }; enum { Fc }; enum : unsigned long { Fd = 1 }; int f() { enum : char { La = 'a' }; enum Ln : short { Lb = 2 }; enum { Lc }; return sizeof(La) * 100 + sizeof(Lb) * 10 + sizeof(Lc); } int main() { printf("%d %d %d %d %d\n", (int)sizeof(Fa), (int)sizeof(Fb), (int)sizeof(Fc), (int)sizeof(Fd), f()); }

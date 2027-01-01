@@ -1,0 +1,1 @@
+trythrow_bad1.cpp:2: error: plain pointer not consumed: 'p' in return(id(e)) (function f)

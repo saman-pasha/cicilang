@@ -1,0 +1,1 @@
+sstat_bad5.c:7: error: an own pointer of static storage given to an owner with no move, which holds it still -- write move() around it, which empties it: 'g.data' in var(u,id(g)) (function main)

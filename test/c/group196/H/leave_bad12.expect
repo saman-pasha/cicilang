@@ -1,0 +1,1 @@
+leave_bad12.c:8: error: owner leaked: 's.a' in return(member(id(s),k)) (function main)

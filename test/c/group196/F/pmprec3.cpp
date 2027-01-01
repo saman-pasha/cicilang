@@ -1,0 +1,2 @@
+extern "C" int printf(const char *, ...); struct D { int v, w; int f(int k) const { return v + k; } }; typedef int D::*PM; typedef int (D::*PF)(int) const; long raw(PM p) { union { PM m; long l; } u{p}; return u.l; }
+int main() { D d{3, 4}, *p = &d; const void *q = &d.w; const int D::*c = &D::w; printf("%d %d\n", d.*(PM)&D::v, p->*(int D::*)c); printf("%d %d %d\n", d.*&D::w, p->*&D::v, (d.*(PF)&D::f)(2)); int k = d.*(PM)&D::v * 2 + 1; printf("%d %ld %d\n", k, raw((PM)&D::w), q != 0); return 0; }

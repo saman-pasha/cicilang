@@ -1,0 +1,1 @@
+struct S { int f() const & { return 1; } int f() && { return 2; } }; struct U { int f() const & { return 1; } int f() & { return 3; } }; S ms() { return S(); } const S cs() { return S(); } int main() { S s; const S c; U u; return s.f() * 100000 + ms().f() * 10000 + cs().f() * 1000 + U().f() * 100 + u.f() * 10 + c.f() - 121131; }

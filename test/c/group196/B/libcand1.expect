@@ -1,0 +1,2 @@
+libcand1.cpp:3: error: no matching member function for call to 'find'
+libcand1.cpp:4: error: no matching member function for call to 'push_back'

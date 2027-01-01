@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+template <class T> struct Bx { T t; Bx(T x) : t(x) { printf("v "); } template <class U> Bx(const Bx<U> &o) : t(o.t + 1) { printf("t "); } operator T() const { printf("o "); return t; } }; struct Any { int k; Any(int x) : k(x) { printf("i "); } template <class T> Any(const T &) : k(-1) { printf("T "); } }; struct Conv { operator int() const { return 5; } };
+struct W { int k; W(double d) : k((int)d) { printf("d "); } explicit W(const Conv &) : k(9) { printf("c "); } }; void take(Bx<double> b) { printf("%g\n", b.t); }
+int main() { Bx<int> b(4); Bx<double> d1 = b; Bx<double> d2(b); Bx<double> d3{b}; printf("%g %g %g\n", d1.t, d2.t, d3.t); take(b); Any a = Conv(); Any a2{Conv{}}; printf("%d %d\n", a.k, a2.k); W w{Conv{}}; printf("%d\n", w.k); Bx<int> c = 3.5; Bx<int> e = b; printf("%d %d\n", c.t, e.t); }

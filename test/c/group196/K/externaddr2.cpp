@@ -1,0 +1,14 @@
+struct S { int a, b[3]; };
+extern S s;
+int *p = &s.b[1];
+int *p1 = &s.a;
+int *p2 = s.b;
+extern S as[3];
+int *p3 = &as[1].b[2];
+extern const char *names[];
+const char **pn = names;
+struct V { virtual void f(); virtual ~V(); int k; };
+extern V v;
+V *pv = &v;
+int *pk = &v.k;
+extern V &rv;

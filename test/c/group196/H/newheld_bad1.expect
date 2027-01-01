@@ -1,0 +1,1 @@
+newheld_bad1.c:7: error: a borrow leaves the function: 'x' in call(id(push),[addr(id(x)),int(1)]) (function bad)

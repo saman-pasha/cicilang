@@ -1,0 +1,1 @@
+union_bad8.c:6: error: a borrowed struct's own field not whole at the return: 'v->u.s' in function_end (function rel)

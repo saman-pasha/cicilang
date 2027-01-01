@@ -1,0 +1,1 @@
+alloc_bad3.c:5: error: owner leaked: '*out' in function_end (function make)

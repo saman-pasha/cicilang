@@ -1,0 +1,1 @@
+stepval_bad2.c:4: error: a borrow stored where it cannot be followed: 'w' in assign(=,arrow(id(l),p),preinc(id(q))) (function f)

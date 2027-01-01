@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct foo { int v; foo(int v) : v(v) {} int get() const { return v; } static int s; }; int foo::s = 2; namespace n { struct Q { int foo; }; int foo(int a, struct ::foo b) { return a + b.v; } } template<class foo> foo idt(foo a) { return a; } class K { int foo = 6; public: int g() { return foo; } auto l() { return [foo = 1, this] { return foo + this->foo; }; } };
+int main() { foo a(3); struct { int x, y; } foo = { 4, 5 }; auto [p, q] = foo; n::Q w{ 7 }; printf("%d %d %d %d %d %d %d %d\n", a.get(), p + q, n::foo(1, a), w.foo, ::foo::s, idt(9), K().g(), K().l()()); printf("%s\n", __func__); return 0; }

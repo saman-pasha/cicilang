@@ -1,0 +1,10 @@
+const char *a = "\u";
+const char *b = "\U1";
+const char *c = "\ud800";
+const char *d = "x\xq\x";
+int e = '\x';
+int f = L'\xzz';
+int g = u'ab' + U'cd';
+int h = L'';
+const char *i = "\u00e9 \x41 \101 \q";
+int j = u9;

@@ -1,0 +1,1 @@
+init_bad7.c:8: error: owner used before it was given anything: 's.c' in call(clear) (function main)

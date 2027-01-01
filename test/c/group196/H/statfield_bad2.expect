@@ -1,0 +1,2 @@
+statfield_bad2.c:7: error: a borrow handed to a call that may replace its owner: 'g.v.data' in call(twice) (function main)
+statfield_bad2.c:7: note: expanded from macro 'vector' on int

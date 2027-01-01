@@ -1,0 +1,6 @@
+#include <cstdio>
+struct S { int m; int k; double d; int g() { return k; } int h() const { return m; } }; struct D : S { int z; };
+template<int S::*M> int m(S s) { return s.*M; } template<int S::*M> int mp(S *s) { return s->*M; } template<int (S::*F)()> int cf(S &s) { return (s.*F)(); } template<int (S::*F)() const> int cc(const S *s) { return (s->*F)(); }
+template<double S::*M> struct Get { static double of(const S &s) { return s.*M; } double S::*p() const { return M; } }; template<auto M> int au(S &s) { return s.*M; } template<class C, class T, T C::*M> T gen(C &c) { return c.*M; } template<int S::*M = &S::k> int df(S &s) { s.*M += 1; return s.*M; }
+template<int S::*A, int S::*B> constexpr bool same = A == B; template<int S::*M> int nul() { return M == nullptr; } template<class T> struct tr; template<class C, class T> struct tr<T C::*> { using type = T; }; template<auto M> using mt = typename tr<decltype(M)>::type;
+int main() { S s{7, 9, 1.5}; printf("%d %d %d %d\n", m<&S::m>(s), mp<&S::k>(&s), cf<&S::g>(s), cc<&S::h>(&s)); double S::*q = Get<&S::d>().p(); printf("%g %g %d %d %d %d\n", Get<&S::d>::of(s), s.*q, au<&S::k>(s), gen<S, int, &S::k>(s), df(s), df<&S::m>(s)); printf("%d %d %d %d %d\n", same<&S::m, &S::m>, same<&S::m, &S::k>, nul<nullptr>(), nul<&S::m>(), (int) sizeof(mt<&S::d>)); }

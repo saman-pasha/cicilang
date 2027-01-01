@@ -1,0 +1,30 @@
+struct S { int *p; S(int); S(const S &); ~S(); }; struct U { int a; }; struct D : S { D(); };
+void tr(S &); void ti(int &); void td(double &); void tp(int *&); void ta(int (&)[3]); void tc(char &); void tv(int &a, const S &b, S &c); void tcp(const char *&); void tvol(volatile int &);
+S mks(); int mki(); const volatile int cv = 1; volatile int vi; volatile S *vs;
+void f(int i, long l, double d, U u, const int *cp, int *p, const int ca[3], const char *s) {
+  ti(3);
+  ti(l);
+  ti(mki());
+  ti(i + 1);
+  ti(d);
+  td(i);
+  td(3);
+  tr(mks());
+  tr(u);
+  tr(5);
+  tr(i);
+  tp(cp);
+  tp(&i);
+  ta(p);
+  int a4[4]; ta(a4);
+  tc("a");
+  tcp(s);
+  tv(i, S(1), S(2));
+  tv(i, S(1), u);
+  ti(cv);
+  ti(vi);
+  tvol(cv);
+  tr(*vs);
+  tr(D());
+  tr(p);
+}

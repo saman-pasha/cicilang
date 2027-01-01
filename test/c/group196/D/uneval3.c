@@ -1,0 +1,30 @@
+int a[3]; int abs(int); int printf(const char *, ...); void vf(void);
+int f(int i, unsigned u, char c, int *p, long *lp) {
+  int r = _Generic(i, int : 1, default : (c = 300));
+  r += _Generic(i, int : 1, default : (i << 40));
+  r += _Generic(i, int : 1, default : (i / 0));
+  r += _Generic(i, int : 1, default : (i & 1 == 2));
+  r += _Generic(i, int : 1, default : (p == 1));
+  r += _Generic(i, int : 1, default : (p == lp));
+  r += _Generic(i, int : 1, default : (i == i));
+  r += _Generic(i, int : 1, default : (1, 2));
+  r += _Generic(i, int : 1, default : (u < 0));
+  r += _Generic(i, int : 1, default : (c == 300));
+  r += _Generic(i, int : 1, default : (i || 2));
+  r += _Generic(i, int : 1, default : a[7]);
+  r += _Generic(i, int : 1, default : abs(2.5));
+  r += _Generic(i, int : 1, default : printf("%d", 2.5));
+  r += _Generic(i, int : 1, default : sizeof(i++));
+  r += _Generic(i, int : 1, default : 2147483647 + 1);
+  r += _Generic(i, int : 1, default : (i++, i++) + i++);
+  r += _Generic(i, int : 1, default : ("a" == "b"));
+  r += _Generic(i, int : 1, default : 1e400);
+  r += _Generic(i, int : 1, default : ("ab" + 1));
+  r += _Generic(i, int : 1, default : (u == -1 ? 300 : 2.5));
+  r += _Generic(i, int : 1, default : (i == 1, i));
+  r += _Generic(i, int : 1, default : ({ i == 1; i; }));
+  return r;
+}
+int k = _Generic(1, int : 1, default : (1 << 40));
+int m = _Generic(1, int : 1, default : (1, 2));
+int w[_Generic(1, int : 1, default : (1 << 40))];

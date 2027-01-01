@@ -1,0 +1,1 @@
+placeof_bad2.c:5: error: a borrow consumed: 'q' in call(id(free),[id(q)]) (function main)

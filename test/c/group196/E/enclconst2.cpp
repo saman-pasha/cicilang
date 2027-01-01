@@ -1,0 +1,7 @@
+// ... through a constexpr pointer to a record, in templates and nested closures, beside what hides the names (1.6.219)
+extern "C" int printf(const char *, ...); struct N { int v; const N *next; int t[2]; }; constexpr N n3{3, nullptr, {30, 31}}; constexpr N n2{2, &n3, {20, 21}}; constexpr N n1{1, &n2, {10, 11}};
+template <class T> T f1(T x) { constexpr T a[3] = {1, 2, 3}; constexpr const N *p = &n1; auto l = [](T y) { return y + a[2] + p->v; }; struct L { T m = a[1]; int g() { return p->next->v + p->t[1]; } }; return l(x) + L().m + L().g(); }
+int f2() { constexpr const N *p = &n1; constexpr const N &r = n2; return [] { struct L { int v = p->next->next->v; int w = r.t[1]; int h() { return [] { return (*p).t[0] + p->next->t[0]; }(); } }; return L().v + L().w + L().h(); }(); }
+int f3() { constexpr int a[2] = {4, 5}; struct L { int a = 7; int g() { return a; } int h() { int a[2] = {8, 9}; return a[1]; } int k(const int *a) { return a[0]; } static int s() { return L{}.a; } }; int z[1] = {6}; auto l = [](const int *a) { return a[0]; }; return L().g() * 1000 + L().h() * 100 + L().k(z) * 10 + l(z) + a[1] + L::s(); }
+int f4() { constexpr int a[2] = {4, 5}; int s = 0; for (int i = 0; i < 2; ++i) s += [i] { constexpr int b[2] = {1, 2}; return a[0] * i + b[1]; }(); switch (s) { case a[0] + 4: return [] { return a[1]; }(); } return s; }
+int main() { printf("%d %.1f %d %d %d\n", f1(1), f1(1.5), f2(), f3(), f4()); }

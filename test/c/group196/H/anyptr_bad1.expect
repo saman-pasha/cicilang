@@ -1,0 +1,2 @@
+anyptr_bad1.c:4: error: use of a borrow after its owner was consumed: 'a' in borrowed_from(n) (function main)
+anyptr_bad1.c:4: note: expanded from macro 'any' on 

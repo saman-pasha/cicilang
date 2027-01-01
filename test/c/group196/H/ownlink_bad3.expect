@@ -1,0 +1,1 @@
+ownlink_bad3.c:9: error: owner overwritten while live: 'argument 2 of push' in call(push) (function main)

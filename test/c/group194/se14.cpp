@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); enum class E { t = 5 }; enum { t = 11 }; static_assert((int)E::t == 5, ""); int a[(int)E::t]; struct S { int b : (int)E::t; }; const int k = (int)E::t; int main() { switch (E::t) { case E::t: printf("ok "); } printf("%d %d %d\n", (int)sizeof a, k, t); }

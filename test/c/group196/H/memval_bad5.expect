@@ -1,0 +1,1 @@
+memval_bad5.c:7: error: a borrow stored where it cannot be followed: 'w' in assign(=,arrow(id(b),q),index(id(v),int(0))) (function out)

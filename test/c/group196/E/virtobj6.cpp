@@ -1,0 +1,2 @@
+struct S { int n = 0; S &p(int k) { n += k; return *this; } virtual S &v(int k) { n += k; return *this; } }; S &g(S &s) { return s; }
+int main() { S s, t; int i = 1; (i ? g(s) : t).p(1); (i ? s.p(1) : t).p(1); S &r = i ? s.p(1) : t; r.n++; if (s.n != 5) return 1; (i ? s.v(1) : t).p(1); if (s.n != 7) return 2; S &q = i ? s.v(1) : t; q.n++; if (s.n != 9) return 3; (i ? g(s) : t).v(1); if (s.n != 10) return 4; S *a = &s; (i ? a->v(1) : t).v(1); return s.n; }

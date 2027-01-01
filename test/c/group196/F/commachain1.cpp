@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct W { int v; W operator,(const W &o) const { printf("(%d,%d) ", v, o.v); return W{v * 10 + o.v}; } }; struct X { int k; }; int operator,(const X &a, int b) { return a.k + b; } W mk(int k) { printf("m%d ", k); return W{k}; } int s = 0; int st(int k) { s = s * 10 + k; return k; }
+int main() { W a{1}, b{2}, c{3}; printf("%d\n", (a, b, c).v); printf("%d\n", (st(1), a, st(2), b, c).v); printf("%d\n", (mk(4), st(3), mk(5)).v); X x{7}; int r = (st(4), x, 5); printf("%d %d\n", r, (x, 1, 2)); int i = 0; i = (i++, i++, i + 5); printf("%d %d\n", i, s); for (int p = 0, q = 9; p < q; ++p, --q, st(p)) ; printf("%d\n", s); (void)(a, b), (void)st(1); int ar[2] = {(st(6), 1), (a, b).v}; printf("%d %d\n", ar[0], ar[1]); return 0; }

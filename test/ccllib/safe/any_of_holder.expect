@@ -1,0 +1,1 @@
+a type 'bag': an any's value that owns is an instance's object, whose clone the any calls, and a struct that holds instances has none

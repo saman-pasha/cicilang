@@ -1,0 +1,1 @@
+memhold_bad26.c:9: error: a borrow stored where it cannot be followed: 'w' in assign(=,member(id(b),subs),call(id(mk),[id(w)])) (function keep)

@@ -1,0 +1,1 @@
+same_bad6.c:10: error: a borrow consumed: 'q' in call(id(free),[id(q)]) (function main)

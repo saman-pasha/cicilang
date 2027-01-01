@@ -1,0 +1,1 @@
+a part of type ptr_own_char owns what it points to and has no copy: clone is no function of this instance

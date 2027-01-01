@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct M { int id; M(int i) : id(i) {} M(const M &o) : id(o.id + 100) {} M(M &&o) : id(o.id + 1000) { o.id = 0; } };
+M pick(bool b) { M x(1), y(2); return b ? x : y; } M pk2(bool b, M &x, M &y) { return b ? x : y; } M pk3(M &x, M &y) { return (x.id++, y); } int by(M m) { return m.id; } M gl(5); M pk4() { return gl; } M pk5(M &x) { return (x); } M pk6(M x) { return (x); } M pk7(M x) { return x.id += 1, x; }
+int main() { M a(3), b(4); bool t = true; M z = t ? a : b; M w(t ? a : b); printf("%d %d %d %d %d\n", pick(true).id, pk2(false, a, b).id, pk3(a, b).id, z.id, w.id); printf("%d %d %d %d %d %d\n", by(t ? a : b), by((a.id++, b)), pk4().id, pk5(a).id, pk6(a).id, pk7(a).id); M *p = new M[3]{M(30), 31, a}; printf("%d %d %d\n", p[0].id, p[1].id, p[2].id); delete[] p; M *q = &a; printf("%d %d\n", by(*q), by(t ? *q : M(7))); M arr[2] = {1, 2}; printf("%d %d\n", by(arr[1]), by(static_cast<M &&>(arr[1]))); }

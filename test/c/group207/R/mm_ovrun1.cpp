@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...); struct S { int s = 2; S() {} }; struct C2 { int v = 4; operator int() const { return v; } };
+int f1(S &&) { return 1; } int f1(C2) { return 2; } template <class T> int f1(T &&) { return 3; } int f2(S &&) { return 1; } template <class T> int f2(T &&) { return 3; } int f3(S &&) { return 1; } int f3(...) { return 3; } int f4(S &) { return 1; } template <class T> int f4(T &&) { return 3; } int f5(S &) { return 1; } template <class T> int f5(const T &) { return 3; }
+int main() { const S cs; S s; printf("%d%d%d%d%d %d%d%d%d%d\n", f1(cs), f2(cs), f3(cs), f4(cs), f5(cs), f1(s), f2(s), f3(s), f4(s), f5(s)); }

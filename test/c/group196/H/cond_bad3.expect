@@ -1,0 +1,1 @@
+cond_bad3.c:5: error: use after free of 'q' in id(q) (function main)

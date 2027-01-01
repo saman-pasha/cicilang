@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+template <class T> T gv = T(5); template <class T> constexpr T pi = T(3.25); template <int N> constexpr int arr[2] = {N, N + 1}; template <class T> const char *nm = "none"; template <> const char *nm<int> = "int"; template <class T, int K = 2> inline T sc = T(K); struct Q { int a, b; constexpr Q(int x) : a(x), b(x) {} }; template <int N> constexpr Q qv{N}; template <int N> int cnt = N;
+int main() { gv<int> = 7; gv<double> += 1.5; printf("%d %g %g %d %d\n", gv<int>, gv<double>, pi<double>, (int)pi<int>, arr<4>[1]); printf("%s %s %d %d\n", nm<int>, nm<char>, sc<int>, sc<long, 9> == 9); printf("%d ", qv<6>.b); cnt<3>++; ++cnt<3>; int *p = &cnt<3>; *p += 10; printf("%d %d\n", cnt<3>, cnt<4>); }

@@ -1,0 +1,8 @@
+extern "C" int printf(const char *, ...);
+template <class T, class F> auto one(F f, decltype(f(T{}, T{})) z = {}) { return f(z, T(2)); }
+template <class T> struct R { T d = 3; template <class F> auto fold(F f, decltype(f(T{}, T{})) z = {}) const { return f(z, d); } template <class F> auto g(F f, decltype(f(1)) z) const -> decltype(f(z)) { return f(z); } template <class U> int t(U a, decltype(a) b) { return sizeof(b) * 10 + sizeof(T); } template <class U> int o(U a, decltype(a) b, const decltype(a + b) &c); int k(T a, decltype(a) *p) { return *p + a; } int e(T a, decltype(a + d) b) { return sizeof(b) + a; } int h(T a, decltype(a) b); };
+template <class T> template <class U> int R<T>::o(U a, decltype(a) b, const decltype(a + b) &c) { return a + b + c; } template <class T> int R<T>::h(T a, decltype(a) b) { return a + b + d; }
+template <class T> void sw(T &a, decltype(a) b) { T t = a; a = b; b = t; }
+int f(int a, decltype(a) b) { return a + b; } long g(short a, decltype(a + 1L) b = 4) { return a * b; } int fwd(int a, decltype(a) b); int fwd(int a, int b) { return a * 10 + b; }
+int main() { auto add = [](int a, int b) { return a + b; }; printf("%d\n", one<int>(add)); R<int> r; printf("%d %d %g\n", r.fold(add), r.fold([](int a, int b) { return a * b; }, 5), r.g([](double x) { return x / 2; }, 5)); int c = 3; printf("%d %d %d %d %d\n", r.t('a', 'b'), r.o(1, 'a', 2), r.k(4, &c), r.e(1, 2), r.h(1, 2)); int x = 1, y = 2; sw(x, y);
+  auto l = [](auto p1, decltype(p1) p2) { return p1 - p2; }; auto m = [](int q1, decltype(q1) *q2) { return q1 + *q2; }; printf("%d %d %d %ld %d %g %d\n", x, y, f(1, 2), g(3), fwd(1, 2), l(2.5, 1), m(1, &c)); }

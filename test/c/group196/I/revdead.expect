@@ -1,0 +1,2 @@
+revdead.c:4: error: use of a borrow after a call that may replace its owner: 'r' in borrowed_from('v.data') (function main)
+revdead.c:4: note: expanded from macro 'vector' on int

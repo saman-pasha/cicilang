@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+struct S { int v; S(int x) : v(x) {} S(const S &o) : v(o.v) { printf("c%d ", v); } S(S &&o) : v(o.v) { printf("m%d ", v); o.v = -1; } ~S() { printf("~%d ", v); } }; struct D : S { int w = 8; using S::S; };
+S mk(int x) { return S(x); } D md(int x) { return D(x); } S gq(1); int k(const S &) { return 1; } int k(S &) { return 2; } int k(S &&) { return 3; }
+S &&g1 = static_cast<S &&>(gq); const S &g2 = static_cast<const S &>(gq); auto &&g3 = static_cast<S &&>(mk(3)); const auto &g4 = static_cast<S &&>(mk(4)); auto &&g5 = static_cast<const S &>(md(5)); S &&g6 = (S &&)mk(6), &&g7 = (S &&)md(7); auto &&g8 = static_cast<S &&>(gq);
+int main() { printf("%d%d%d%d%d%d%d%d %d%d%d%d%d\n", g1.v, g2.v, g3.v, g4.v, g5.v, g6.v, g7.v, g8.v, k(g1), k(g2), k(g3), k(g4), k(g5)); static const S &s1 = static_cast<const S &>(mk(8)); static auto &&s2 = static_cast<S &&>(mk(9)); printf("%d%d ", s1.v, s2.v); auto &&a = static_cast<S &&>(md(2)); const auto &b = static_cast<const S &>(mk(1)); printf("%d%d\n", a.v, b.v); }

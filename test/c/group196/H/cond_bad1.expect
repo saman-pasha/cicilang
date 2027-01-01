@@ -1,0 +1,1 @@
+cond_bad1.c:5: error: plain pointer not consumed: 'q' in return(int(0)) (function main)

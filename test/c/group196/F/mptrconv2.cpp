@@ -1,0 +1,14 @@
+struct A { int j; void m(); double d; int j2; }; struct B { int *z; int j; B(int, int); void m(); }; struct D : A { int k; void n(); }; struct D2 : D { }; struct VB : virtual A {}; void ta(int A::*); void tf(void (A::*)()); typedef int I;
+int A::*p1 = &B::z;
+int A::*p2 = &B::j;
+int A::*p3 = &A::d;
+int A::*p4 = &D::k;
+int D::*p5 = &A::j;
+int A::*p6 = &D::j;
+void (A::*p7)() = &D::n;
+void (D::*p8)() = &A::m;
+void (A::*p9)(int) = &A::m;
+void (B::*q1)() = &A::m;
+int (A::*q2)() = &A::m;
+int A::*q3 = 0; int A::*q4 = nullptr; int A::*q5 = 1;
+int VB::*v1 = &A::j;

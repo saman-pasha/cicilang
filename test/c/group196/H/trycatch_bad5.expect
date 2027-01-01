@@ -1,0 +1,1 @@
+trycatch_bad5.c:11: error: plain pointer not consumed: 'p' in longjmp (function f)

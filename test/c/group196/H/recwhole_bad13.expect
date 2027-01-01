@@ -1,0 +1,1 @@
+recwhole_bad13.c:6: error: owner leaked: 'a[0].name' in call(id(free),[id(a)]) (function main)

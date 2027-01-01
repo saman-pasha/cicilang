@@ -1,0 +1,2 @@
+anyptr_bad3.c:4: error: a borrow leaves the function: 'a' in borrowed_from(p) (function f)
+anyptr_bad3.c:4: note: expanded from macro 'any' on 

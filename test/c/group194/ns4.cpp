@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); namespace n { struct { struct { int a; int f() { return a; } } in; } nest = {{44}}; int g() { return nest.in.f(); } } int main() { int nest = 1; printf("%d %d\n", n::nest.in.f() + nest, n::g()); }

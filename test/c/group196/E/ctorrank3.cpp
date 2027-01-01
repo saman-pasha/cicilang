@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct S { int k; explicit S(int) : k(1) {} S(double) : k(2) {} }; struct B { int k; B(int) : k(1) {} template <class T> explicit B(T) : k(2) {} }; int f(B b) { return b.k; } int g(S s) { return s.k; } B h() { return 'a'; } struct P { B b; S s; };
+int main() { S a = 1, b(1), c{1}; B d = 'a', e('a'), i = 1; P p = {'a', 1}; B arr[] = {'a', 1}; printf("%d %d %d %d %d %d %d %d %d %d %d %d %d\n", a.k, b.k, c.k, d.k, e.k, i.k, f('a'), g(1), h().k, p.b.k, p.s.k, arr[0].k, arr[1].k); }
+S gs = 1; B gb = 'a'; static const S gc = 'a'; struct Q { S s = 3; B b = 'b'; } gq; S garr[2] = {1, 2.0}; struct R { S s; R(int x) : s(x) {} }; struct V { static S vs; }; S V::vs = 4; int w() { static S ls = 1; S s(1); s = 2; R r(1); return ls.k * 100 + s.k * 10 + r.s.k; } struct Pr { Pr() { printf("%d %d %d %d %d %d %d %d %d\n", gs.k, gb.k, gc.k, gq.s.k, gq.b.k, garr[0].k, garr[1].k, V::vs.k, w()); } } pr;

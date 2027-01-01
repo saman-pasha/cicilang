@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct X { int k; X(int k) : k(k) {} virtual X &r() { return *this; } virtual void v() { k++; } virtual ~X() {} }; struct A { X *p; X *get() const { return p; } }; X &fr(X &x) { return x; }
+int main() { X x(1); X *p = &x; X &s = fr(x); A a{ p }; X &r1 = p->r(); r1.v(); printf("%d ", x.k); X &r2 = a.get()->r(); r2.v(); printf("%d ", x.k); X &r3 = s.r(); r3.v(); printf("%d ", x.k); auto &r4 = a.get()->r(); r4.k += 5; printf("%d ", x.k); a.get()->r().k++; printf("%d ", x.k); a.get()->r().v(); printf("%d ", x.k); X &r5 = a.get()->r().r(); r5.k++; printf("%d\n", x.k); return 0; }

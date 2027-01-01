@@ -1,0 +1,1 @@
+memhold_bad5.c:8: error: a borrow stored where it cannot be followed: 'w' in assign(=,index(id(g),int(0)),move(id(s))) (function mk)

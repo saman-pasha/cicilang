@@ -1,0 +1,1 @@
+litover_bad3.c:6: error: owner overwritten while live: 'm.a' in assign(=,id(m),compound_lit(base([],[struct(mat,none)]),init([item([field(name)],move(member(id(m),name))),item([field(n)],int(2))]))) (function main)

@@ -1,0 +1,21 @@
+int x;
+int main(void) { double d = 1; float f = 1;
+ if (0.5) x++;
+ if (1.0) x++;
+ if (0.0) x++;
+ if (2.0f) x++;
+ if (-0.5) x++;
+ if (1.5 + 1) x++;
+ if ((0.5)) x++;
+ if (0.5L) x++;
+ if (1e-3) x++;
+ _Bool b = 0.5; b = 1.0; b = 3.0; b = 0.0; b = 1.0 + 1.0;
+ x = !2.5; x = !1.0; x = !0.0;
+ x = 0.25 ? 1 : 2; x = 0.25 && x; x = x || 0.25;
+ while (0.75) break;
+ for (; 0.75;) break;
+ do x++; while (0.0);
+ const double k = 0.5; if (k) x++;
+ b = d; if (d) x++;
+ return x; }
+_Bool g1 = 0.5; int g2 = !0.5; _Bool g3 = 1.0; _Bool g4 = 0.5 + 1;

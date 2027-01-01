@@ -1,0 +1,10 @@
+template <int N> constexpr int arr[2] = {N, N + 1}; template <class T> constexpr T ta[] = {1, 2, 3}; template <class T> constexpr T tb[3] = {1, 2, 3}; constexpr char cc[] = {1, 2, 3}; struct K { int a; constexpr K(int x) : a(x * 2) {} }; template <int N> constexpr K kk = N; template <int N> constexpr K kl{N}; template <int N> constexpr K km = K(N);
+static_assert(sizeof(arr<1>) == 8);
+static_assert(ta<int>[1] == 2);
+static_assert(tb<char>[1] == 2);
+static_assert(cc[1] == 2);
+static_assert(sizeof(ta<int>) == 12);
+static_assert(sizeof(tb<char>) == 3);
+static_assert(kk<3>.a == 6);
+static_assert(kl<3>.a == 6);
+static_assert(km<3>.a == 6);

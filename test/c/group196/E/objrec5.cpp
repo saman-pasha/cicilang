@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...); static int uu; struct T { int v; T(int x = 0) : v(x) { ++uu; } T(const T &o) : v(o.v) { ++uu; } ~T() { } };
+struct H { struct In { T x; int y; }; In mk(int k) { In r = {T(k), k}; return r; } }; struct H2 { typedef struct { T x; int y; } In; In mk(int k) { In r = {T(k), k}; return r; } }; struct H3 { typedef struct Ip { T x; int y; } In; In mk(int k) { In r = {T(k), k}; return r; } };
+int main() { H h; H2 h2; H3 h3; printf("%d ", h.mk(1).x.v); printf("%d\n", uu); uu = 0; printf("%d ", h2.mk(1).x.v); printf("%d\n", uu); uu = 0; printf("%d ", h3.mk(1).x.v); printf("%d\n", uu); return 0; }

@@ -1,0 +1,1 @@
+mm_on2.c:4: error: owner overwritten while live: 'q' in assign(=,id(q),move(id(n))) (function f)

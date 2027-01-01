@@ -1,0 +1,1 @@
+alloc_bad7.c:5: error: plain pointer not consumed: 'old' in scope_end (function append)

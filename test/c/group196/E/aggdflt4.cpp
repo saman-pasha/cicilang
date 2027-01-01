@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+struct T { int a; T(int x) : a(x) { printf("+%d ", x); } T(const T &o) : a(o.a) { printf("c%d ", a); } ~T() { printf("-%d ", a); } }; int two() { return 2; }
+struct B { int x; }; struct D : B { int y = 5; int z = y + x; }; struct P { D d; int k = d.z * 2; }; struct M { int n; T t = T(n + 1); T u = n + 2; }; struct N { M m; int q = m.t.a; }; union U { int i = 7; float f; }; struct V { U u; int w = u.i + 1; }; struct R { int &r; int v = r + 1; }; struct S { int g = 3; struct { int in = 4; } an; int s2 = an.in + g; };
+P gp{}; P gq = {{{1}, 2}}; V gv{}; int gi = 40; R gr{gi}; S gs{}; N gn{{3}}; M gm[2] = {{1}, {5}};
+int main() { printf("|\n"); { P p{}; P q = {{{1}, 2}}; P r = {{{1}, 2, 3}, 4}; printf("%d %d %d %d %d\n", p.d.z, p.k, q.d.z, q.k, r.k); } { N n{{1}}; N m = {{1, 2}, 5}; printf("%d %d\n", n.q, m.q); } printf("\n"); V v{}; int i = 9; R r{i}; S s{}; printf("%d %d %d\n", v.w, r.v, s.s2); printf("%d %d %d %d %d %d %d\n", gp.k, gq.k, gv.w, gr.v, gs.s2, gn.q, gm[1].u.a); }

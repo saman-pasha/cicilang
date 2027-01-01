@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); namespace n { enum { t = 11 }; } struct S { enum class E { t = 5 }; int a[n::t]; int f() { return n::t; } }; template <class T> int h() { enum class E { t = 6 }; return n::t + (int)E::t; } int main() { printf("%d %d %d\n", (int)sizeof(S), S().f(), h<int>()); }

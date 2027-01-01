@@ -1,0 +1,1 @@
+recwhole_bad18.cpp:7: error: use of a borrow after a call that may replace its owner: 'b' in borrowed_from('x[0].a') (function f)

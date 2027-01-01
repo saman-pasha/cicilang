@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct T { int v; T *me; T(int x) : v(x), me(this) {} T(const T &o) : v(o.v), me(this) { printf("c "); } ~T() { printf("~%d%s ", v, me == this ? "" : "!"); } }; T mk(int x) { return T(x); } int g() { return 1; } int val(T t) { return t.v; } int use(const T &t) { return t.me == &t; }
+T r1(bool c) { return c ? T(42) : mk(58); } struct Q { T a; T b = (g(), mk(5)); Q() : a((g(), mk(3))) {} };
+int main() { bool c = true; { val((g(), mk(4))); val((g(), T(4))); val((g(), c ? mk(4) : T(5))); } printf("a\n"); { T u = r1(c), w = r1(!c); } printf("b\n"); { Q q; } printf("c\n"); { T *p = new T((g(), mk(6))); delete p; } printf("d\n"); { int k = use((g(), mk(7))) + use(c ? mk(1) : T(2)); printf("%d ", k); } printf("e\n"); { static T s = (g(), mk(8)); } { auto l = [t = (g(), mk(9))] { return t.v; }; l(); } printf("f\n"); return 0; }

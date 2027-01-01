@@ -1,0 +1,1 @@
+growplace_bad1.c:4: error: owner leaked: 'c->t' in call(id(free),[id(c)]) (function add)

@@ -1,0 +1,1 @@
+libout_bad2.c:5: error: a borrow leaves the function: 'res' in borrowed_from(pw) (function who)

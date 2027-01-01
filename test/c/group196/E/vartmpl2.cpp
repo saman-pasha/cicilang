@@ -1,0 +1,10 @@
+extern "C" int printf(const char *, ...);
+template <int N> constexpr int arr[2] = {N, N + 1}; static_assert(arr<4>[1] == 5); constexpr int z = arr<7>[0] + 1; int q[arr<2>[1]]; template <class T> constexpr T ta[] = {1, 2, 3}; static_assert(sizeof(ta<char>) == 3); struct Q { int a, b; }; template <int N> constexpr Q qa[2] = {{N, 1}, {N + 1, 2}}; static_assert(qa<3>[1].a == 4);
+template <class T> auto au = T(3); template <class T, class U = T> U du = U(sizeof(T)); template <class T> T *np = nullptr; template <class T> T dz; template <class T> T *w = nullptr; struct D { int k; D(int i) : k(i) { printf("+%d ", k); } ~D() { printf("-%d ", k); } }; template <int N> D dv{N}; template <class T> int fnv(T t) { static int c; return ++c + (int)sizeof t; }
+namespace n { template <class T> T gv = T(1); template <class T> const int sz = sizeof(T); int f() { return gv<int> += 2; } } namespace { template <class T> T hid = T(9); }
+template <class T> struct Bx { template <class U> static constexpr bool same = __is_same(T, U); template <class U> static inline U st = U(sizeof(T)); template <class U> int ask() const { return same<U> ? 1 : st<U>; } static int bump() { return ++st<int>; } }; struct Der : Bx<char> { int v() { return same<char> + st<long>; } };
+template <class T> int use() { return Bx<T>::template same<int> * 10 + Bx<T>::template st<char>; } template <bool B> struct Bl { static constexpr int v = B; };
+int k = 4; int main() {
+    au<int>++; au<double> *= 2; printf("%d %g %g %d\n", au<int>, au<double>, du<int, double>, du<char>); np<int> = &k; *np<int> += 1; printf("%d %d %d\n", k, w<char> == nullptr, dz<int>); dz<int> = 5; printf("%d ", dz<int>); printf("%d %d %d\n", dv<1>.k, dv<2>.k, z);
+    printf("%d %d %d %d\n", n::f(), n::gv<int>, n::sz<long>, ++hid<int>); Bx<int> b; const Bx<int> *pb = &b; printf("%d %d %d %d %d\n", b.ask<int>(), pb->ask<long>(), b.same<int>, pb->same<char>, Bx<int>::bump()); printf("%d %d %d %d\n", Der().v(), use<int>(), use<char>(), Bl<Bx<int>::same<int>>::v); if constexpr (Bx<int>::same<char>) printf("no\n"); else printf("yes\n");
+}

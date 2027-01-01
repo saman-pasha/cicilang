@@ -1,0 +1,2 @@
+struct B { int b[3]; mutable long m[2]; const int (&cv() const volatile)[3] { return const_cast<const int (&)[3]>(b); } int (&mu() const)[3] { return const_cast<int (&)[3]>(b); } };
+int main() { B x{{1, 2, 3}, {4, 5}}; const B &r = x; x.mu()[1] = 7; int a[2][2] = {{1, 2}, {3, 4}}; const int (&ca)[2][2] = const_cast<const int (&)[2][2]>(a); int (&&ra)[3] = const_cast<int (&&)[3]>(r.b); const int *p = r.b; const_cast<int &>(p[0]) = 9; return r.cv()[1] + ca[1][1] + ra[2] + reinterpret_cast<int (&)[4]>(a)[3] + x.b[0]; }

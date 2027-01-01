@@ -1,0 +1,21 @@
+// why a constructor or a part of a class is not there: the notes of a base's and a member's, and of a declaration marked deleted
+struct K { K(int, int); int v; };
+struct D1 : K { D1() { } };
+struct D2 { K k;
+  D2() { } };
+struct D3 { const int c; D3() { } };
+struct D4 { int &r; D4() { } };
+struct F1 : K { };
+struct F2 { int a;
+  K k; };
+struct F3 { const int c; };
+struct F4 { int &r; };
+struct F5 { K k[2]; };
+struct F6 : F1 { };
+struct F7 { F1 f; };
+struct Q { Q() = delete; };
+struct F8 : Q { };
+struct R { ~R() = delete; };
+struct F9 { R r; };
+F1 f1; F2 f2; F3 f3; F4 f4; F5 f5; F6 f6; F7 f7;
+F8 f8; Q q; F9 f9;

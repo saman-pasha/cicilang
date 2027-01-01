@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+template <class T> struct A { struct B { int x; B(); B(int); ~B(); int m(); struct C { int y; C(); C(T); ~C(); int n(); static int s; operator int(); template <class U> int w(U); }; }; };
+template <class T> A<T>::B::B() : x(1) {} template <class T> A<T>::B::B(int k) : x(k) {} template <class T> A<T>::B::~B() { printf("~B%d ", x); } template <class T> int A<T>::B::m() { return x * 10; }
+template <class T> A<T>::B::C::C() : y(2) {} template <class T> A<T>::B::C::C(T k) : y(k * 2) {} template <class T> A<T>::B::C::~C() { printf("~C%d ", y); } template <class T> int A<T>::B::C::n() { return y * 100; } template <class T> int A<T>::B::C::s = 7; template <class T> A<T>::B::C::operator int() { return y + 1; } template <class T> template <class U> int A<T>::B::C::w(U u) { return y * u; }
+struct P { struct Q { struct R { int z; R(); R(int); ~R(); int k(); }; }; }; P::Q::R::R() : z(3) {} P::Q::R::R(int a) : z(a) {} P::Q::R::~R() { printf("~R%d ", z); } int P::Q::R::k() { return z; }
+int main() { A<int>::B b, d(5); A<int>::B::C c, e(4); P::Q::R r, t(8); printf("%d %d %d %d %d %d %d %d %d %d\n", b.x, d.m(), c.y, e.y, c.n(), A<int>::B::C::s, int(e), e.w(3), r.k(), t.k()); }

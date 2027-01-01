@@ -1,0 +1,1 @@
+libptr_bad1.cpp:3: error: a borrow leaves the function: 'p' in borrowed_from(m) (function f)

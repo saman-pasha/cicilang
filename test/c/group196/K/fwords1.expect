@@ -1,0 +1,9 @@
+cicilang: error: unknown argument '-fwrapw'; did you mean '-fwrapv'?
+cicilang: error: unknown argument: '-fxyzzy'
+cicilang: error: unknown argument: '-mfoo'
+cicilang: error: unsupported argument 'foo' to option '-ftrivial-auto-var-init='
+cicilang: error: unsupported argument 'foo' to option '-mcmodel=' for target 'x86_64-pc-linux-gnu'
+error: invalid value 'foo' in '-fcf-protection=foo'
+cicilang: error: invalid value 'latin1' in '-fexec-charset=latin1'
+cicilang: error: unsupported option '-mabi=' for target 'x86_64-pc-linux-gnu'
+cicilang: error: unsupported argument 'foo' to option '-fsanitize='

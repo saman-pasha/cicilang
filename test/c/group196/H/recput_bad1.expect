@@ -1,0 +1,1 @@
+recput_bad1.c:4: error: use after move of 'v->str' in call(id(free),[arrow(id(v),str)]) (function push)

@@ -1,0 +1,1 @@
+keeptemp_bad2.cpp:5: error: use of a borrow after its owner was consumed: 'e' in borrowed_from('$range_1') (function main)

@@ -1,0 +1,9 @@
+extern "C" int printf(const char *, ...);
+struct T1 { template <class T> static constexpr bool ok = sizeof(T) > 2; template <class T> requires ok<T> static int f(T) { return 1; } template <class T> static int f(T) { return 0; } template <class T, int N = 3> static constexpr int dim = N * sizeof(T); int a[dim<char>]; template <class... A> static constexpr int cnt = sizeof...(A); template <class T> using Arr = T[dim<T>]; };
+template <class T> concept Big = T1::ok<T>; template <Big T> int big(T) { return 2; } template <class T> int big(T) { return 3; } template <class T> struct En { template <class U> static constexpr U conv = U(T(7.9)); template <class U> static constexpr bool eq = false; };
+template <class T, bool = T1::ok<T>> struct Sel { static constexpr int v = 1; }; template <class T> struct Sel<T, false> { static constexpr int v = 0; }; struct Out { struct In { template <int N> static constexpr int sq = N * N; }; };
+template <class T> T tv = T(3); template <class T> T &rtv() { return tv<T>; } template <> double tv<double> = 9.5; template <class T> constexpr T cv = T(2.5); int plain = 0; template <int &R> int *addr = &R; template <class T> T total = T(); template <class T> void acc(T x) { total<T> += x; }
+int main() {
+    printf("%d %d %d %d %d\n", T1::f(1), T1::f('a'), (int)sizeof(T1), T1::cnt<int, char, long>, (int)sizeof(T1::Arr<char>)); printf("%d %d %d %d\n", big(1), big('c'), Sel<int>::v, Sel<char>::v); printf("%d %g %d\n", En<int>::conv<int>, En<double>::conv<float>, Out::In::sq<5>);
+    rtv<int>() = 8; printf("%d %g %g %d %d\n", tv<int>, rtv<double>(), cv<double>, cv<int>, addr<plain> == &plain); acc(1); acc(2); acc(1.5); acc('a'); printf("%d %g %d\n", total<int>, total<double>, total<char>); auto l = [](auto x) { return tv<decltype(x)> + x; }; printf("%d %d\n", l(1), l('a') > 0); switch (9) { case Out::In::sq<3>: printf("nine\n"); }
+}

@@ -1,0 +1,41 @@
+#include <stdatomic.h>
+static atomic_schar c; static signed char g; static int gi; static atomic_int ai; static int *gp; static _Atomic(int *) ap; struct S { int a, b, c, d, e; } gs; _Atomic struct S as; static atomic_size_t az;
+void a(char *s, struct S st, double d, long l) {
+  atomic_store(&c, 300);
+  atomic_exchange(&c, 301);
+  atomic_fetch_add(&c, 302);
+  atomic_fetch_add(&ai, 1.5);
+  atomic_init(&c, 303);
+  __atomic_store_n(&g, 304, 5);
+  __atomic_fetch_add(&g, 305, 5);
+  __atomic_exchange_n(&g, 306, 5);
+  __atomic_fetch_add(&gi, 2.5, 5);
+  __atomic_store_n(&gi, s, 5);
+  __atomic_store_n(&gp, 3, 5);
+  __atomic_store_n(&gp, l, 5);
+  __atomic_fetch_add(&gp, s, 5);
+  __atomic_store(&gi, 3, 5);
+  __atomic_store(&gi, s, 5);
+  __atomic_load(&gi, s, 5);
+  __atomic_exchange(&gi, s, 3, 5);
+  __atomic_compare_exchange_n(&gi, s, 3, 0, 5, 5);
+  __atomic_compare_exchange_n(&gi, &gi, s, 0, 5, 5);
+  __atomic_compare_exchange(&gi, &gi, s, 0, 5, 5);
+  __atomic_compare_exchange_n(&gi, 3, 3, s, 5, 5);
+  __atomic_store_n(&gi, 3, s);
+  __atomic_load_n(&gi, s);
+  __sync_fetch_and_add(&gi, s);
+  __sync_fetch_and_add(&gi, 1.5);
+  __sync_bool_compare_and_swap(&gi, s, 3);
+  __sync_lock_test_and_set(&gp, 3);
+  __sync_fetch_and_add(&g, 300);
+  atomic_store(&as, s);
+  atomic_store_explicit(&ai, 3, s);
+  atomic_load_explicit(&ai, s);
+  atomic_store(&ai, st);
+  atomic_store(&ap, s);
+  atomic_store(&ap, 0);
+  atomic_store(&ap, 0L);
+  atomic_store(&ap, (void *) s);
+  atomic_store(&ai, d);
+}

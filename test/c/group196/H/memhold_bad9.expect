@@ -1,0 +1,1 @@
+memhold_bad9.c:8: error: a borrow leaves the function: 'w' in id(b) (function mkb)

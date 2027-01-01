@@ -1,0 +1,21 @@
+enum E { A = 3 };
+struct S { int a; long b; };
+_Static_assert(sizeof(int) == 8, "x");
+_Static_assert(0, "zero");
+_Static_assert(A > 3, "a");
+_Static_assert(sizeof(struct S) == 12 && 1, "b");
+_Static_assert(1 && A == 4, "c");
+_Static_assert(!1, "d");
+_Static_assert(sizeof(struct S) - 16, "f");
+_Static_assert((A + 1) * 2 == 9, "g");
+_Static_assert(A == 4 || A == 5, "h");
+_Static_assert((int)A == 5, "i");
+_Static_assert(-1 > 0u ? 0 : 0, "j");
+_Static_assert('a' == 98, "k");
+_Static_assert(__builtin_offsetof(struct S, b) == 4, "l");
+_Static_assert(_Alignof(long) == 4, "m");
+_Static_assert((A == 4), "n");
+void f(void) { _Static_assert(sizeof(char) != 1, "p"); }
+_Static_assert(10u == 11u, "q");
+_Static_assert(A, "");
+_Static_assert(0 == A, "r");

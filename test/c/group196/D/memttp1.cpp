@@ -1,0 +1,18 @@
+struct T1 { template <class I> using Apply = I *; };
+template <template <class> class F, class X> struct use { using type = F<X>; };
+template <class I> using Q = I *;
+struct It { using kind = long; };
+template <class T> struct D;
+template <class Tester, class I> struct t1 { using type = typename use<Q, I>::type; };
+D<t1<T1, It>::type> c1;
+template <class I> struct t2 { using type = typename use<T1::Apply, I>::type; };
+D<t2<It>::type> c2;
+template <class I> struct t3 { using ty = typename use<T1::Apply, I>::type; };
+D<t3<It>::ty> c3;
+template <class I, template <class> class G> struct t4 { using type = typename use<G, I>::type; };
+D<t4<It, Q>::type> c4;
+D<t4<It, T1::Apply>::type> c5;
+template <class T, class I> struct t5 { using type = typename use<T::template Apply, I>::type; };
+D<t5<T1, It>::type> c6;
+template <class T, class I> struct t6 { using type = use<T::template Apply, I>; };
+D<t6<T1, It>::type> c7;

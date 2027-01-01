@@ -1,0 +1,1 @@
+mm_op5.cpp:1: error: a borrow consumed: 'b' in call(id(free),[id(b)]) (function two)

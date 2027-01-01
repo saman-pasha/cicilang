@@ -1,0 +1,1 @@
+constown_bad6.cpp:5: error: a borrow consumed: 'this->more[1].str' in call(id(free),[member(index(arrow(id(this),more),int(1)),str)]) (function A.f.0.c)

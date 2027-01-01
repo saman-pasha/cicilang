@@ -1,0 +1,1 @@
+union_bad6.c:6: error: owner leaked: 'v.u.s' in return(int(1)) (function main)

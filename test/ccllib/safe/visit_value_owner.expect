@@ -1,0 +1,1 @@
+visit<show>: show_string takes the alternative string by value, and it owns what it points to: a visitor takes a pointer to it

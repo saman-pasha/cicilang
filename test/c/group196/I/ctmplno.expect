@@ -1,0 +1,5 @@
+ctmplno.cpp:9: error: a member of a specialization of the class template 'two' that is not declared
+ctmplno.cpp:10: error: too many template arguments for class template 'st'
+ctmplno.cpp:11: error: use of undeclared identifier 'nosuch'
+ctmplno.cpp:12: error: no member named 'g' in 'st__int_2'
+ctmplno.cpp:13: error: ambiguous partial specializations of 'pr'

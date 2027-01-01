@@ -1,0 +1,1 @@
+ownlink_bad7.c:5: error: owner used before it was given anything: 'x->next' in move(arrow(member(id(r),cur),next)) (function main)

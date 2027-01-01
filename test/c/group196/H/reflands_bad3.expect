@@ -1,0 +1,1 @@
+reflands_bad3.cpp:3: error: use of a borrow after its owner was consumed: 'p' in borrowed_from(x) (function main)

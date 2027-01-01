@@ -1,0 +1,16 @@
+struct D { private: ~D(); };
+struct E { E(); ~E(); D d; };
+E::~E() = default;
+struct D2 { private: D2(); };
+struct E2 { E2(); D2 d; };
+E2::E2() = default;
+struct D3 { D3(); private: D3(const D3 &); };
+struct E3 { E3(); E3(const E3 &); D3 d; };
+E3::E3(const E3 &) = default;
+struct D4 { private: D4 &operator=(const D4 &); };
+struct E4 { E4 &operator=(const E4 &); D4 d; };
+E4 &E4::operator=(const E4 &) = default;
+struct F1 { F1() = default; D2 d; };
+struct F3 { F3(); F3(const F3 &) = default; D3 d; };
+struct F0 { ~F0() = default; D d; };
+struct B5 : D2 { B5() = default; };

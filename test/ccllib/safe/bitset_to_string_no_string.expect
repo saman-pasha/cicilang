@@ -1,0 +1,1 @@
+a bitset's to_string gives a string: include <string.pl> before the call

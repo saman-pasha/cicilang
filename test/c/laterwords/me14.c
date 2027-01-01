@@ -1,0 +1,6 @@
+long long a = 0x1ffffffffffffffff;
+int b = 99999999999999999999;
+unsigned long long c = 0x1FFFFFFFFFFFFFFFFull;
+int d = 0b11111111111111111111111111111111111111111111111111111111111111111;
+int e = 0777777777777777777777777;
+unsigned long long f = 0x0000ffffffffffffffff;

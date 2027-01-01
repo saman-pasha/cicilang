@@ -1,0 +1,5 @@
+// 1.6.214: a closure and an overloaded name among the items of a file's record that the run time makes: each by its member's type
+int g(int a) { return a + 1; } int g(double) { return 0; } int f() { return 3; } struct Op { const char *n; int (*fn)(int); int k; }; struct In { Op o; int (*h)(int, int); }; struct M { int (*p)(int); int v = f(); };
+Op op = { "a", [](int a) { return a - 1; }, f() }; const Op ops[] = { { "b", [](int a) { return a * 2; }, 1 }, { "c", +[](int a) { return a * 3; }, f() }, { "d", g, f() + 1 } }; In in = { { "e", g, f() }, [](int a, int b) { return a * b; } };
+static Op st[2] = { { "f", [](int a) { return a; }, f() } }; M m = { [](int a) { return -a; } }; namespace n { Op q{ "g", [](int a) { return a % 2; }, f() }; } struct C { static Op s; }; Op C::s = { "h", g, f() };
+int main() { static Op l = { "i", [](int a) { return a / 2; }, f() }; if (op.fn(5) != 4 || op.k != 3) return 1; if (ops[0].fn(5) != 10 || ops[1].fn(5) != 15 || ops[2].fn(5) != 6 || ops[2].k != 4) return 2; return !(in.o.fn(1) == 2 && in.h(3, 4) == 12 && st[0].fn(9) == 9 && !st[1].fn && m.p(2) == -2 && m.v == 3 && n::q.fn(7) == 1 && C::s.fn(1) == 2 && l.fn(8) == 4); }

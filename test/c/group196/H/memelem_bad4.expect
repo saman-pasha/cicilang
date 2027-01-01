@@ -1,0 +1,1 @@
+memelem_bad4.c:7: error: use of a borrow after its owner was consumed: 'v->[1]' in borrowed_from(w) (function main)

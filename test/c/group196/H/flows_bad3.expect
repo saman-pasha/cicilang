@@ -1,0 +1,1 @@
+flows_bad3.c:6: error: use of a borrow after its owner was consumed: 'p' in borrowed_from(y) (function main)

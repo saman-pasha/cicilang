@@ -1,0 +1,1 @@
+the operator ++ of vector_int is not defined: its type macro defines no vector_int_inc

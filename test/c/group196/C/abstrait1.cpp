@@ -1,0 +1,3 @@
+// 1.6.214: no object of an abstract class is constructed or converted to, a derived one's is
+struct Ab { virtual int f() = 0; }; struct Va { virtual ~Va() = 0; }; struct D : Ab { int f() override { return 1; } }; struct E : Va {}; template <class T> constexpr int k = __is_constructible(T) + 2 * __is_constructible(T, const T &) + 4 * __is_constructible(T, T &&) + 8 * __is_nothrow_constructible(T) + 16 * __is_convertible(T &, T);
+int main() { return !(k<Ab> == 0 && k<Va> == 0 && k<D> == 31 && k<E> == 31 && __is_convertible(D *, Ab *) && __is_constructible(Ab &, D &) && !__is_constructible(Ab, D)); }

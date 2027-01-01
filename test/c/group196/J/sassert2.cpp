@@ -1,0 +1,20 @@
+enum E { A = 3 };
+struct S { int a; long b; };
+static_assert(sizeof(int) == 8, "x");
+static_assert(0, "zero");
+static_assert(A > 3, "a");
+static_assert(sizeof(struct S) == 12 && 1, "b");
+static_assert(1 && A == 4, "c");
+static_assert(!1, "d");
+static_assert(sizeof(struct S) - 16, "f");
+static_assert((A + 1) * 2 == 9, "g");
+static_assert(A == 4 || A == 5, "h");
+static_assert((int)A == 5, "i");
+static_assert(-1 > 0u ? 0 : 0, "j");
+static_assert('a' == 98, "k");
+static_assert(alignof(long) == 4, "m");
+static_assert((A == 4), "n");
+void f(void) { static_assert(sizeof(char) != 1, "p"); }
+static_assert(10u == 11u, "q");
+static_assert(A, "");
+static_assert(0 == A, "r");

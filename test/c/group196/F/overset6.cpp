@@ -1,0 +1,2 @@
+int g(int a) { return a + 1; } int g(double a) { return 40; } template <class T> T h(T a) { return a * 2; } typedef int (*FP)(int); struct S { FP f; int k; }; namespace n { int g(int) { return 9; } int g(long) { return 10; } }
+FP fs(int i) { switch (i) { case 0: return g; case 1: return &h; default: return n::g; } } int main() { FP *z = new FP(g); FP *y = new FP[2]{ g, h }; int r = fs(0)(1) + fs(1)(2) + fs(2)(3) + (*z)(1) + y[1](2); delete z; delete[] y; return r; }

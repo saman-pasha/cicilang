@@ -1,0 +1,1 @@
+heapslot_bad24.c:6: error: owner leaked: 'v[1].a' in call(id(free),[id(w)]) (function main)

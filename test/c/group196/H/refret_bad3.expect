@@ -1,0 +1,1 @@
+refret_bad3.cpp:6: error: a borrow leaves the function: 'r' in borrowed_from(b) (function bad)

@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...); struct S { int v; S(int x) : v(x) {} S(const S &o) : v(o.v) {} S(S &&o) : v(o.v) {} ~S() {} int q() && { return 3; } int q() const && { return 4; } }; const S cmk(int x) { return S(x); } S mk(int x) { return S(x); }
+template <class U> int kd(U &&) { return 1; } template <class U> int kd(const U &&) { return 3; } int ov(S &&) { return 3; } int ov(const S &&) { return 4; } template <class T> T &&mv(T &t);
+int main() { int n = 0; printf("%d%d%d %d%d%d\n", kd((n++, cmk(20))), ov((n++, cmk(1))), (n++, cmk(2)).q(), kd((n++, mk(20))), ov((n++, mk(1))), (n++, mk(2)).q()); }

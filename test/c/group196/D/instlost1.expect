@@ -1,0 +1,1 @@
+instlost1.c:6: error: call to undeclared function 'map_int_double_len'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]

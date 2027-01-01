@@ -1,0 +1,1 @@
+ptrs_bad1.c:10: error: owner leaked: 't.a' in return(member(id(s),k)) (function main)

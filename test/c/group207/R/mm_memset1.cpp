@@ -1,0 +1,28 @@
+struct B { int b = 1; }; struct S : B { int s = 2; S() {} S(int x) : s(x) {} }; struct D : S { int d = 3; }; template <class T> struct Vt { T t; Vt(T x = T()) : t(x) {} }; enum class EC { a }; enum E { e1 }; struct C3 { double v; }; const S cmk(); S mk();
+struct f9 { f9(D, int);
+ f9(S *, const int *);
+ template <class T> f9(const Vt<T> &, T *); };
+struct f19 { f19(const int &);
+ template <class T> f19(Vt<T>); };
+struct K1 { static int f1(const B &, int);
+ static int f1(unsigned char, int *);
+ template <class T> static int f1(T *, T);
+ int g(S &);
+ template <class T> int g(T *);
+ int f2(int &&);
+ template <class T = int> int f2(E); };
+struct f13 { f13(const S &, int);
+ template <class T> f13(S &&, const T &); };
+struct K12 { int operator+(const void *);
+ int operator+(int &); };
+int main() { int i = 1; long l = 1; S s; K1 q; K12 k; C3 c3;
+ f9 a(!i, l);
+ f19 b(cmk());
+ f19 c(s);
+ q.g(mk());
+ K1::f1(2.5, 1);
+ q.g(i);
+ q.f2(&s);
+ f13 x(nullptr, 1);
+ k + c3;
+}

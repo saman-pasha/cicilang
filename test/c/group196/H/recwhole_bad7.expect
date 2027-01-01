@@ -1,0 +1,1 @@
+recwhole_bad7.c:7: error: a borrow consumed: 's' in call(id(free),[member(index(arrow(id(s),v),id(i)),name)]) (function f)

@@ -1,0 +1,13 @@
+char c = "ab";
+int j;
+int i = &j;
+long l = "x";
+unsigned long u = &j;
+short s = (char *)0;
+int t = (int *)4;
+int g(void);
+int w = g;
+_Bool b = "x";
+enum e { E } ee = "x";
+char *p = 1;
+int *q = "abc";

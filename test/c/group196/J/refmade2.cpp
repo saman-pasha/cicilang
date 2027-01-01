@@ -1,0 +1,2 @@
+struct Kx { explicit Kx(int); }; struct K2 { K2(int *); }; struct K0 { K0(); }; template<class T> struct Kt { T t; Kt(T x) : t(x) {} }; enum En { EA }; struct Ke { Ke(En); };
+int f(int x, int *p, int arr[3]) { const Kx &a = x; const K2 &b = x; const K0 &c = x; K2 &d = p; const K2 &e = p; const K2 &g = arr; const Kt<int> &h = x; const Kt<double> &i = x; const Ke &j = EA; const Ke &k = x; const K2 &l = nullptr; const K2 &m = 0; return h.t + i.t; }

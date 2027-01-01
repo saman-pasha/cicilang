@@ -1,0 +1,1 @@
+int main() { int q = 1; int &rq = q; const int *cq = &(const int &)rq; int y = 2; const int *a = &static_cast<const int &>(y); int *b = const_cast<int *>(&y); int *nc = const_cast<int *>(&static_cast<const int &>(y)); *nc = 8; return *cq + y + *a + *b; }

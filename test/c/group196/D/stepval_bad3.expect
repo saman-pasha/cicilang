@@ -1,0 +1,1 @@
+stepval_bad3.c:2: error: a borrow stored where it cannot be followed: 't' in var(o,postinc(arrow(id(t),p))) (function owned)

@@ -1,0 +1,1 @@
+alloc_bad13.c:5: error: plain pointer not consumed: 'p' in return(int(1)) (function main)

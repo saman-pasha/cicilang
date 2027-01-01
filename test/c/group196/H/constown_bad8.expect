@@ -1,0 +1,1 @@
+constown_bad8.c:6: error: a borrow consumed: 'l->items->str' in call(id(free),[member(deref(arrow(id(l),items)),str)]) (function f)

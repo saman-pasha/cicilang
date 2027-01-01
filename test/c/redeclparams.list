@@ -1,0 +1,25 @@
+int r(int a[]); int r(int *a) { return a[0]; }
+int r(int m[][2]); int r(int (*m)[2]) { return m[0][0]; }
+int r(char *v[]); int r(char **v) { return v[0][0]; }
+int r(int m[2][2]); int r(int (*m)[2]) { return m[0][0]; }
+int r(int a[const 3]); int r(int *const a) { return a[0]; }
+int r(int a[static 3]); int r(int a[]) { return a[0]; }
+typedef int row_t[2]; int r(row_t m[]); int r(int (*m)[2]) { return m[0][0]; }
+int r(int (*m)[2]); int r(int m[][2]) { return m[0][0]; }
+int r(const int a[]); int r(const int *a) { return a[0]; }
+int r(int n, int a[n]); int r(int n, int *a) { return a[0] + n; }
+int r(int n, int m[n][n]); int r(int n, int (*m)[n]) { return m[0][0]; }
+int r(int m[][2][3]); int r(int (*m)[2][3]) { return m[0][0][0]; }
+int r(const int a); int r(int a) { return a; }
+int r(int (*f)(int a[])); int r(int (*f)(int *)) { int x = 1; return f(&x); }
+int r(int cb(int)); int r(int (*cb)(int)) { return cb(1); }
+int r(int *const p, char *restrict q); int r(int *p, char *q) { return *p + *q; }
+int r(int a[]); int r(long *a) { return 0; }
+int r(int a[]); int r(int a) { return a; }
+int r(int m[][2]); int r(int (*m)[3]) { return 0; }
+int r(const int *a); int r(int *a) { return 0; }
+int r(int cb(int)); int r(int (*cb)(long)) { return 0; }
+int r(int a); long r(int a) { return 0; }
+typedef int T[3]; int r(T a); int r(int *a) { return a[0]; }
+int r(int n, int a[*]); int r(int n, int a[n]) { return a[0]; }
+int (*r(int a[]))(int b[]); int (*r(int *a))(int *b) { return 0; }

@@ -1,0 +1,1 @@
+passing 'int' to parameter of incompatible type 'point' (aka 'struct point')

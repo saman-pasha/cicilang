@@ -1,0 +1,1 @@
+heapslot_bad10.c:7: error: a borrow consumed: 'v' in call(id(free),[member(index(id(v),int(1)),a)]) (function bad)

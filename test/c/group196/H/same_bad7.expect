@@ -1,0 +1,1 @@
+same_bad7.c:7: error: use of a borrow after its owner was consumed: 'q' in borrowed_from(h) (function main)

@@ -1,0 +1,1 @@
+holdkey_bad5.c:4: error: plain pointer not consumed: 'c' in return(int(0)) (function main)

@@ -1,0 +1,1 @@
+alloc_bad5.c:6: error: use of a borrow after its owner was consumed: 'o' in borrowed_from(p) (function main)

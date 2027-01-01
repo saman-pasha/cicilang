@@ -1,0 +1,1 @@
+initnull_bad3.c:7: error: use after move of 'm.a' in call(mk) (function main)

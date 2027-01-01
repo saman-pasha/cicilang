@@ -1,0 +1,42 @@
+// a default member initializer's own faults, said once, whether a constructor uses it or none
+struct A_1 { int k1_1 = 1.5 % 2; };
+struct A_2 { int k1_2 = 1.5 % 2; A_2(int); A_2(); }; A_2::A_2(int) { } A_2::A_2() : k1_2(3) { }
+struct A_3 { int m_3; int f_3() { return sizeof(m_3); } struct I_3 { int g_3() { return sizeof(m_3); } int h_3() { return sizeof m_3 + 1; } }; };
+struct A_4 { int m_4; int h_4(int); int k_4 = h_4(3); int k2_4 = m_4 + 1; int k3_4 = this->m_4; int *k5_4 = &m_4; int A_4::*k6_4 = &A_4::m_4; int k7_4 = sizeof(A_4); int k8_4 = sizeof(m_4); int k9_4 = ({ int z_4 = 3; z_4; }); int k10 = [this] { return m_4; }(); };
+template <class T_5> struct A_5 { int m_5; int k_5 = 1.5 % 2; T_5 t_5 = T_5(3) + 1; int k3_5 = m_5 + sizeof(T_5); int k4_5 = t_5.x_5; }; A_5<int> *p_5;
+struct P_6 { int f_6() const; private: P_6(int); int z_6; }; struct A_6 { P_6 p_6 = P_6(1); P_6 *q_6 = nullptr; int k_6 = q_6->z_6; int k2_6 = q_6->f_6(2); };
+struct A_7 { int *k0_7 = 3;
+ int k1_7 = 2;
+ int f_7() { return nosuch; } };
+struct A_8 { int k0_8 = *3;
+ int f_8() { return nosuch; } };
+struct A_9 { int m_9; int k0_9 = m_9.x_9;
+ int f_9() { return nosuch; } };
+struct A_10 { int *k0_10 = 3;
+ int f_10() { return nosuch; } };
+struct A_11 { int k0_11 = *3;
+ A_11() { nosuch; } };
+struct A_12 { int k0_12 = *3; };
+ int f_12() { return nosuch; }
+struct Q_13 { int z_13; }; struct A_13 { Q_13 q_13;
+ int k0_13 = *3;
+ int k1_13 = q_13.zz;
+ A_13() { } };
+struct Q_14 { int z_14; }; struct A_14 { Q_14 q_14;
+ int k0_14 = *3;
+ int k1_14 = q_14.z_14;
+ A_14() { nosuch; } };
+struct Q_15 { int z_15; }; struct A_15 { Q_15 q_15;
+ int k0_15 = *3;
+ A_15() { nosuch; } };
+struct Q_16 { int z_16; }; struct A_16 { int q_16;
+ int k0_16 = *3;
+ int k1_16 = q_16.z_16;
+ A_16() { nosuch; } };
+struct Q_17 { int z_17; }; struct A_17 { Q_17 q_17;
+ int *k0_17 = 3;
+ int k1_17 = q_17.zz;
+ A_17() { } };
+struct Q_18 { int z_18; }; struct A_18 { Q_18 q_18;
+ int k0_18 = *3;
+ A_18() { } int f_18() { return q_18.zz; } };

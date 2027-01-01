@@ -1,0 +1,1 @@
+recwhole_bad2.c:7: error: a borrowed struct's own field not whole at the return: 'a->name' in function_end (function f)

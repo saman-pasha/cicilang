@@ -1,0 +1,1 @@
+flows_bad14.c:6: error: use of a borrow after its owner was consumed: 'c' in borrowed_from(b) (function main)

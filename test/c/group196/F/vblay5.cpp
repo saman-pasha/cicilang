@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct A {}; struct B : A { virtual int f1() { return 101; } }; struct C : A, virtual B { virtual int f4() { return 104; } }; struct K : virtual A, virtual B {}; struct D : virtual C, virtual K { virtual int f6() { return 106; } };
+int main() { D o, *p = &o; printf("size %d", (int)sizeof(o)); { B *q = p; printf(" B@%d", (int)((char *)q - (char *)p)); } { C *q = p; printf(" C@%d", (int)((char *)q - (char *)p)); } { K *q = p; printf(" K@%d", (int)((char *)q - (char *)p)); } printf(" %d", p->f1()); printf(" %d", p->f4()); printf(" %d", p->f6()); printf("\n"); return 0; }

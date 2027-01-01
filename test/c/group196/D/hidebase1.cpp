@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct Base { int id; Base(int i) : id(i) {} virtual int cost(int k = 2) const { return id * k; } int pl() const { return 1; } virtual int only() const { return 7; } }; struct Mid : virtual Base { Mid(int i) : Base(i) {} }; struct Oth : virtual Base { Oth() : Base(0) {} int cost(int k = 5) const override { return id + k; } int pl() const { return 3; } }; struct Bot : Mid, Oth { Bot(int i) : Base(i), Mid(-1) {} int in() const { return cost() * 100 + pl(); } };
+struct B2 : Oth, Mid { B2() : Base(4), Mid(0) {} };
+int main() { Bot o(4); Base &r = o; Mid &m = o; Oth &t = o; Bot *p = &o; printf("%d %d %d %d %d\n", r.cost(), o.cost(), m.cost(), t.cost(), p->cost(1)); printf("%d %d %d %d %d %d\n", o.pl(), m.pl(), t.pl(), o.in(), o.only(), p->pl()); B2 b; printf("%d %d\n", b.cost(), b.pl()); }

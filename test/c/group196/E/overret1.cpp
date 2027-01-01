@@ -1,0 +1,13 @@
+struct B {}; struct D {}; struct B2 : B {}; struct PB : private B {}; struct Inc;
+struct X { virtual B *f(); virtual int g(); virtual B &h(); virtual const B *k(); virtual B *m(); virtual void n(); virtual ~X(); };
+struct Y1 : X { D *f() override; };
+struct Y2 : X { double g(); };
+struct Y3 : X { D &h() override; };
+struct Y4 : X { B2 *k(); };
+struct Y5 : X { const B2 *m(); };
+struct Y6 : X { PB *f(); };
+struct Y7 : X { B2 &f(); };
+struct Y8 : X { int n(); };
+struct Y9 : X { Inc *f(); };
+struct Y10 : X { B2 *f(); Y10 *q(); };
+struct Z { virtual Z *c(); virtual Z *c2(); }; struct Z1 : Z { Z1 *c(); int *c2(); };

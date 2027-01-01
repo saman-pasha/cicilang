@@ -1,0 +1,1 @@
+trycatch_bad1.c:11: error: a borrow stored where it cannot be followed: 'f_' in return(int(1)) (function f)

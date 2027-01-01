@@ -1,0 +1,1 @@
+heapslot_bad20.c:6: error: use after move of 's.a' in call(id(rel),[addr(id(s)),int(1)]) (function main)

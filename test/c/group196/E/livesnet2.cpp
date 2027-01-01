@@ -1,0 +1,13 @@
+extern "C" int printf(const char *, ...);
+struct T { int id; char n; T(int i, char n = 't') : id(i), n(n) { printf("+%c%d ", n, id); } T(const T &o) : id(o.id), n(o.n) { printf("c%c%d ", n, id); } T(T &&o) noexcept : id(o.id), n(o.n) { o.id = -o.id; printf("m%c%d ", n, id); } T &operator=(const T &o) { id = o.id; printf("="); return *this; } T &operator=(T &&o) noexcept { id = o.id; o.id = 0; printf("=m "); return *this; } ~T() { printf("~%c%d ", n, id); } operator bool() const { return id > 0; } bool operator<(const T &o) const { return id < o.id; } };
+T mk(int i) { return T(i, 'f'); } T two(int i) { T a(i, 'a'), b(i + 1, 'b'); if (i > 2) return a; return b; } const T &mx(const T &a, const T &b) { return a < b ? b : a; } T by(T t) { t.id++; return t; } void nl(const char *s) { printf("| %s\n", s); }
+struct W { T a, b; int c = 3; }; struct D : T { T x; D(int i) : T(i, 'B'), x(i + 1, 'x') { printf("D "); } ~D() { printf("~D "); } }; struct Mm { T t{5, 'D'}; Mm() {} Mm(int) : t(6, 'I') {} };
+int thr(int k) { T g(k, 'g'); try { T h(k + 1, 'h'); if (k) throw T(9, 'e'); return 1; } catch (const T &e) { printf("[%d] ", e.id); if (k == 2) throw; return 2; } }
+int main() {
+  { T a(1); T b = a; T c = mk(2); T d(static_cast<T &&>(a)); nl("copies"); } nl("end");
+  { T a = two(1); T b = two(3); nl("nrvo"); } nl("end"); { const T &r = mk(4); const T &q = mx(mk(1), mk(2)); nl("ext"); (void)r; (void)&q; } nl("end");
+  { T a = by(mk(5)); T b = by(a); a = b; a = mk(7); nl("assign"); } nl("end"); { W w{1, mk(2)}; W v = w; W u = static_cast<W &&>(v); nl("agg"); } nl("end"); { D d(1); D e = d; nl("der"); } nl("end"); { Mm a, b(1); nl("dmi"); } nl("end");
+  { T arr[3] = {1, mk(2), T(3)}; for (auto &x : arr) x.id += 10; for (T x : arr) printf("(%d) ", x.id); nl("arr"); } nl("end"); { T *p = new T[2]{{1, 'n'}, {2, 'n'}}; delete[] p; auto *q = new D(3); delete q; nl("new"); }
+  { printf("%d ", thr(0)); nl("t0"); printf("%d ", thr(1)); nl("t1"); try { thr(2); } catch (T &e) { printf("{%d} ", e.id); } nl("t2"); } { bool b = mk(1) && mk(0); nl(b ? "y" : "n"); if (T t = mk(3)) printf("in%d ", t.id); else printf("no "); nl("if"); for (T i(0, 'i'); i.id < 2; i.id++) { T k(i.id, 'k'); if (i.id == 0) continue; } nl("for"); }
+  { auto l = [t = T(8, 'c')](int k) { return t.id + k; }; auto l2 = l; printf("%d ", l2(1)); nl("lam"); } nl("end"); { static T s(50, 's'); T c = true ? mk(1) : T(2); T e = c ? c : s; nl("cond"); } nl("end"); switch (T s(2, 'w'); s.id) { case 2: { T z(1, 'z'); break; } default: printf("d"); } nl("switch"); T(1, 'x'), T(2, 'y'); nl("comma"); int n = 0; do { T d(n, 'd'); if (n == 1) break; } while (++n < 3); nl("do");
+}

@@ -1,0 +1,1 @@
+recwhole_bad17.cpp:6: error: a borrowed struct's own field not whole at the return: 'x->a' in function_end (function f)

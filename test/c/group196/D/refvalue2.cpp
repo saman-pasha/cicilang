@@ -1,0 +1,7 @@
+extern "C" int printf(const char *, ...);
+struct A { int a = 1; }; struct B { int b = 2; }; struct D : A, B { int d = 3; }; struct V : virtual B { int v = 5; };
+int bb(B *const &p) { return p ? p->b : -1; } int bc(const B *const &p) { return p->b; } int br(B *&&p) { return p->b; } void *vv(void *const &p) { return p; }
+struct H { B *const &r; H(B *const &x) : r(x) {} int g() const { return r->b; } }; struct K { const char *const &s; }; const char *const &gs = "global"; int garr[3] = {1, 2, 3}; int *const &gp = garr; B gb; D gd; B *const &gbp = &gd; const long &gl = 3;
+const char *id(const char *const &s = "dflt") { return s; } struct W { bool t; W(const bool &b) : t(b) {} }; int member(int B::*const &m) { B b; return b.*m; }
+int main() { D d; V v; D *pd = &d; printf("%d %d %d %d\n", bb(&d), bb(pd), bc(&d), br(&d)); printf("%d %d\n", bb(&v), bb(nullptr)); printf("%d\n", vv(pd) == pd); B *const &r = pd; pd = nullptr; printf("%d %d\n", r->b, r == &d); int *q = garr; const int *const &cq = q; q++; printf("%d\n", *cq);
+  printf("%d\n", H(&gb).g()); K k{"agg"}; printf("%s\n", k.s); printf("%s %d %d %ld\n", gs, gp[1], gbp->b, gl); printf("%s %s\n", id(), id("x")); int n = 0, *np = nullptr; printf("%d %d %d\n", W(&n).t, W(np).t, W(q).t); printf("%d\n", member(&B::b)); char buf[4] = "abc"; const char *const *pp = nullptr; const char *const &e = buf; pp = &e; printf("%s\n", *pp); auto f = [](const char *const &s, const bool &b) { return b ? s[0] : s[1]; }; printf("%c %c\n", f(buf, np), f("xy", buf + 1)); return 0; }

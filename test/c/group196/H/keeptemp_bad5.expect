@@ -1,0 +1,1 @@
+keeptemp_bad5.cpp:6: error: a borrow leaves the function: 'q' in borrowed_from(q) (function h12)

@@ -1,0 +1,1 @@
+plainrealloc_bad2.c:2: error: owner leaked: 'd' in return (function f)

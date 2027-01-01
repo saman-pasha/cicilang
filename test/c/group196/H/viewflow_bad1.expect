@@ -1,0 +1,2 @@
+viewflow_bad1.c:5: error: use of a borrow after its owner was consumed: 'v' in borrowed_from(b) (function main)
+viewflow_bad1.c:5: note: expanded from macro 'basic_string_view' on char

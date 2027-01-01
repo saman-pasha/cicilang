@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); enum class E { t = 5 }; enum { t = 11 }; const int k = (int)E::t; constexpr int f(E e) { return e == E::t ? t : 0; } static_assert(f(E::t) == 11, ""); int g = (int)E::t; int main() { int b[k]; printf("%d %d\n", (int)sizeof b, g); alignas((int)E::t + 3) char c; printf("%d\n", (int)alignof(decltype(c))); }

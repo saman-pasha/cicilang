@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct T { int v; T() : v(100) {} T(int x) : v(x) {} T(const T &o) : v(o.v) {} ~T() {} }; struct C0 { T m[2]; }; struct C1 { T a; C0 b = {{51}}; int s() const { return a.v * 1000 + b.m[0].v; } };
+struct P { C1 q[2]; P() : q{{10}} {} }; struct P2 { C1 q[2]; P2() {} }; struct P3 { C1 q[1] = {{10}}; }; struct P4 { C1 q[2] = {}; }; struct P5 { C1 q; int z; }; struct P6 { C1 q; P6() : q{10} {} }; struct P7 { C1 q; P7() : q() {} }; struct P8 { C1 q; P8() : q{} {} };
+int main() { P p; printf("%d %d\n", p.q[0].s(), p.q[1].s()); P2 p2; printf("%d\n", p2.q[1].s()); P3 p3; printf("%d\n", p3.q[0].s()); P4 p4; printf("%d\n", p4.q[1].s()); P5 p5{{10}, 1}; printf("%d\n", p5.q.s()); P5 p6{{}, 1}; printf("%d\n", p6.q.s()); P5 p7{}; printf("%d\n", p7.q.s()); P6 a; printf("%d\n", a.q.s()); P7 b; printf("%d\n", b.q.s()); P8 c; printf("%d\n", c.q.s()); return 0; }

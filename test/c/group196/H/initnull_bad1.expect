@@ -1,0 +1,1 @@
+initnull_bad1.c:7: error: owner used before it was given anything: 'm.a' in call(mk) (function main)

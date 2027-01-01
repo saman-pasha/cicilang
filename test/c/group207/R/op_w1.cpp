@@ -1,0 +1,1 @@
+struct B { int b; B() : b(1) {} }; struct S : B { int v; S(int a) : v(a) {} }; struct K { int operator+(B &) { return 1; } template <class T> int operator+(T *) { return 3; } }; int main() { K k; S s(1); return k + static_cast<const S &&>(s); }

@@ -1,0 +1,1 @@
+passing 'int' to parameter of incompatible type 'bitset_12' (aka 'struct bitset_12')

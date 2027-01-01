@@ -1,0 +1,1 @@
+grownull_bad4.c:5: error: owner used before it was given anything: 't->s' in assign(=,arrow(id(l),v),move(id(t))) (function mk)

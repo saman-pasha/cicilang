@@ -1,0 +1,1 @@
+recwhole_bad19.cpp:7: error: a borrow consumed: 'x' in call(id(free),[member(index(member(id(x),v),int(0)),a)]) (function f)

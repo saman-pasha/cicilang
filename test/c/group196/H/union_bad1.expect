@@ -1,0 +1,2 @@
+union_bad1.c:7: error: owner leaked: 'v.u.t' in return(int(0)) (function main)
+union_bad1.c:7: note: expanded from macro 'tracked' on types([base([],[int])]), str([117]), int(3)

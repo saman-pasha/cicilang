@@ -1,0 +1,1 @@
+nothrow_bad2.cpp:7: error: owner live where a call may throw, and no defer frees it: 'p' in call(half) (function loud)

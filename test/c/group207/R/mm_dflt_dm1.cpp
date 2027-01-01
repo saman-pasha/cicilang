@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+struct T { int v; T() : v(100) {} T(int x) : v(x) {} T(const T &o) : v(o.v) {} ~T() {} };
+struct C0 { T m[2]; }; struct C1 { T a; C0 b = {{51}}; int s() const { return a.v * 1000 + b.m[0].v; } }; struct D1 { T a; T b = 51; int s() const { return a.v * 1000 + b.v; } };
+struct P { C1 q[3] = {{40, {{T(57)}}}, {T(10)}}; }; struct Q { C1 q[3] = {{40, {{57}}}, {10}}; }; struct R { D1 q[3] = {{40, T(57)}, {T(10)}}; }; struct S { C1 q[3]; S() : q{{40, {{T(57)}}}, {T(10)}} {} }; struct U { D1 q[3]; U() : q{{40, T(57)}, {T(10)}} {} }; struct V { C1 q; V() : q{T(10)} {} }; struct W { C1 q[2]; W() : q{{T(10)}} {} };
+int main() { P p; printf("P %d %d %d\n", p.q[0].s(), p.q[1].s(), p.q[2].s()); Q q; printf("Q %d %d %d\n", q.q[0].s(), q.q[1].s(), q.q[2].s()); R r; printf("R %d %d %d\n", r.q[0].s(), r.q[1].s(), r.q[2].s()); S s; printf("S %d %d %d\n", s.q[0].s(), s.q[1].s(), s.q[2].s()); U u; printf("U %d %d %d\n", u.q[0].s(), u.q[1].s(), u.q[2].s());
+  V v; printf("V %d\n", v.q.s()); W w; printf("W %d %d\n", w.q[0].s(), w.q[1].s()); C1 l[3] = {{40, {{T(57)}}}, {T(10)}}; printf("l %d %d %d\n", l[0].s(), l[1].s(), l[2].s()); C1 z{T(10)}; printf("z %d\n", z.s()); return 0; }

@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); int main() { const int &a{}; static const int &b{}; int &&c{}; const double &d{}; const char *const &p{}; printf("%d %d %d %.1f %d\n", a, b, c, d, p == nullptr); return 0; }

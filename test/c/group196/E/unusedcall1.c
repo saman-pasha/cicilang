@@ -1,0 +1,47 @@
+__attribute__((pure)) int pi(int); __attribute__((const)) int ci(int);
+void g0(int k) { pi(1), pi(2);
+ pi(1), ci(2);
+ k, pi(3);
+ (pi(1), k), pi(4);
+}
+int f(int);
+__attribute__((warn_unused_result)) int wu(int);
+void g(int k, int *p) { k, f(1);
+ pi(1), f(2);
+ k ? pi(3) : f(4);
+ k ? f(3) : pi(4);
+ f(1), (k ? pi(3) : ci(4));
+ f(1), (k ? wu(3) : wu(4));
+ f(1), wu(4);
+ (f(1), k), f(2);
+ f(1), k == 2;
+ f(1), 0;
+ f(1), f(2), pi(3);
+ k ? (f(1), pi(2)) : (f(1), ci(2));
+ for (f(1), pi(2); k; f(1), ci(2)) k--;
+ (f(1), pi(2)) + 1;
+ (void)(f(1), pi(2));
+ -pi(2);
+ pi(2) + f(1);
+ pi(2) + 1;
+ pi(2) && ci(3);
+ pi(2) && f(3);
+ f(2) && pi(3);
+ *(p + pi(2));
+}
+int g7(int k) { k ? pi(1) : k;
+ k ? k : pi(1);
+ k ?: pi(1);
+ pi(1) || k;
+ k && pi(1);
+ k && f(1);
+ (f(1), wu(4)), k;
+ (k ? wu(4) : pi(1)), k;
+ (k ? wu(4) : f(1)), k;
+ (pi(1) && k), k;
+ k ? (f(1), pi(1)) : 3;
+ k ? (f(1), 0) : 3;
+ k ? (void)0 : pi(1);
+ k ? pi(1) : (void)0;
+ return f(1), pi(2);
+}

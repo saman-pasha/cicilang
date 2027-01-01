@@ -1,0 +1,1 @@
+mm_op3.c:2: error: use of a borrow after its owner was consumed: 'r' in borrowed_from(t) (function dang)

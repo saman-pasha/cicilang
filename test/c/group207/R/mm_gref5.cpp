@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...); int gi = 5; double gd = 2.5; const char *gs = "abc"; enum E { A, B = 5 }; struct S { static const long &r; }; const long &S::r = (long)gi;
+const long &b = (long)gi; long &&rr = (long)gi; const int &t = (int)gd; void *const &vp = (void *)gs; const E &e = (E)gi; namespace n { const float &f = float(gd); } const double &k = (double)3; const bool &bo = bool(gi); const auto &au = (short)gi; inline const long &il = (long)gi;
+int main() { static const long &sl = (long)gi; static const double &sd = static_cast<double>(gi); rr++; gi = 9; printf("%ld %ld %d %s %d %g %g %d %d %ld %ld %g %ld\n", b, rr, t, (const char *)vp, e, n::f, k, bo, au, S::r, sl, sd, il); return 0; }

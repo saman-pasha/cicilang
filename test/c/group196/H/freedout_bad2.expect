@@ -1,0 +1,1 @@
+freedout_bad2.c:5: error: no owner behind: 'p->next' in assign(=,arrow(id(p),next),id(p)) (function main)

@@ -1,0 +1,10 @@
+drop c
+drop a
+--
+drop h1
+drop h0
+--
+drop q10
+drop q01
+~R x
+~R -

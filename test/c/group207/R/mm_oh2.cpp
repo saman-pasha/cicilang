@@ -1,0 +1,9 @@
+extern "C" int printf(const char *, ...);
+struct T { int v; T(int v = 0) : v(v) { printf("T%d ", v); } T(const T &o) : v(o.v) { printf("c%d ", v); } T(T &&o) noexcept : v(o.v) { o.v = -1; printf("m%d ", v); } T &operator=(const T &o) { v = o.v; return *this; } ~T() { printf("~%d ", v); } int m() const { return v; } T dup() const { return T(v + 50); } T operator+(const T &o) const { return T(v + o.v); } T operator++(int) { T t(*this); v++; return t; } int operator()(int k) const { return v + k; } explicit operator bool() const { return v > 0; } int operator[](int i) const { return v * i; } };
+struct P { int a; T b; }; struct F { T t; int operator()() const { return t.v; } T mk() const { return T(t.v + 1); } }; struct D : T { using T::T; int d = 3; }; struct G { T x, y; G(int a) : x(a), y(a + 1) {} };
+P mkp(int k) { return {k, T(k + 1)}; } T byv(T t) { return t; } int use(const T &t) { return t.v; } int use2(T a, T b) { return a.v + b.v; } T g(7); template <class X> int tm(X x) { return x.v; } struct A3 { T a[2]; }; A3 mka(int k) { return {{T(k), T(k + 1)}}; }
+#define Q(E) { int r = c ? 1 : (E); printf("=%d |", r); r = (c || (E)); printf("=%d |", r); r = (!c && (E)); printf("=%d\n", r); }
+void f(int c, int i) { T a(1);
+  Q(F{T(4)}()) Q(P{1, T(2)}.b.v) Q(mkp(3).b.v) Q(use(T(5))) Q(use2(T(6), T(7))) Q(T(8).dup().m()) Q((T(9) + a).v) Q(a++.v) Q(T(1)(2)) Q(T(2)[3]) Q([=]() { return a.v; }()) Q([a](T t) { return a.v + t.v; }(T(3))) Q([=]() { return a; }().v) Q(D(4).d) Q(static_cast<const T &>(T(5)).v) Q(use(i ? T(6) : a)) Q(tm(T(7))) Q(G(3).y.v)
+  Q(mka(4).a[1].v) Q(F{T(4)}.mk().v) Q(T{5} ? 3 : 4) Q((T(6), 7)) Q(use(byv(byv(T(8))))) Q((T(1), T(2)).v) Q([b = T(3)]() { return b.v; }()) Q([&, a]() { return a.v + i; }()) Q(use(P{2, a}.b)) Q(use([=](int k) { return T(a.v + k); }(4))) Q(sizeof(T(4)) + T(3).v) Q((i ? T(4) : T(5)).v) Q(((T &&)T(4)).v) Q(T(T(3)).v) }
+int main() { f(1, 1); f(0, 1); }

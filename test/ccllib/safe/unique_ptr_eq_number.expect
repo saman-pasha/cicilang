@@ -1,0 +1,1 @@
+the operator == of unique_ptr_int takes an object of unique_ptr_int, which its operand is not

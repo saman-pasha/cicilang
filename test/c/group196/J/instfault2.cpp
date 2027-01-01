@@ -1,0 +1,25 @@
+// an instance's arrays, references, bases, bit-fields and results that its arguments make none (1.6.214)
+template<class T> struct B1 { T a[2]; };
+template<class T> struct B2 { T *a[2]; };
+struct Ab { virtual void f() = 0; };
+template<class T> struct B3 { int z; T a; };
+template<class T> struct B4 { static T s; T f(); };
+union U { int a; };
+template<class T> struct B5 : T { };
+struct Fi final { };
+template<class T> struct B6 { T &r; };
+template<class T> struct B7 { typedef T &RT; RT a; };
+template<class T> struct B8 { T a : 3; };
+B1<void> b1;
+B2<void> b2;
+B3<Ab> b3;
+B4<void> b4;
+B5<U> b5;
+B5<Fi> b6;
+B6<int> b7;
+B7<void> b8;
+B8<float> b9;
+B1<int &> ba;
+B2<int &> bb;
+B1<int()> bc;
+B4<int[3]> bd;

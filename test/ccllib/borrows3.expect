@@ -1,0 +1,9 @@
+last use: 2 heap lit
+after clear: 1 again
+params: 2 2 xyz lit
+moved: 2 xyz
+tied: 2 xyz lit
+tied again: other
+cond: xyz
+uset: 2 1 0
+exit 0

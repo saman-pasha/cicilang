@@ -1,0 +1,1 @@
+statptr_bad4.cpp:3: error: plain pointer not consumed: 'e' in return(arrow(id(e),k)) (function main)

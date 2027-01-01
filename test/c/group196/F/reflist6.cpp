@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct T { int v; T(int k) : v(k) {} T(int a, int b) : v(a * b) {} }; struct A { int x, y = 2; }; struct D : T { using T::T; }; T gt(3); A ga{4}; D gd(6); int f() { return 9; }
+const T &r1{5}; const T &r2{2, 3}; const T &r3{gt}; const A &r4{7}; const A &r5{ga}; T &&r6{8}; A &&r7{1, 1}; const T &r8{gd}; const T &r9{f()}; const A &ra{f(), f()}; const A &rb = {f()}; T &rc{gt}; namespace n { const T &q{11}; } struct S { static const T &s; }; const T &S::s{12}; static const A &rs{.y = 3}; const int &ri{4}; const int &rj{};
+int main() { gt.v = 33; ga.x = 44; rc.v++; static const T &ls{13}; const T &lr{14}; printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", r1.v, r2.v, r3.v, r4.x, r4.y, r5.x, r6.v, r7.x, r8.v, r9.v, ra.y, rb.x, n::q.v, S::s.v, rs.x, rs.y); printf("%d %d %d %d\n", ls.v, lr.v, ri, rj); return 0; }

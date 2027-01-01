@@ -1,0 +1,2 @@
+extern "C" int printf(const char *, ...);
+int main() { int arr[3] = {1, 2, 3}; auto q = [arr] { return arr[1]; }; arr[1] = 9; printf("%d %d\n", q(), (int)sizeof(q)); auto r = [=] { return arr[1] + (int)sizeof(arr); }; arr[1] = 7; printf("%d %d\n", r(), (int)sizeof(r)); auto s = [arr]() mutable { arr[0]++; return arr[0]; }; s(); printf("%d %d\n", s(), arr[0]); auto t = [&arr] { return (int)sizeof(arr) + arr[1]; }; printf("%d %d\n", t(), (int)sizeof(t)); return 0; }

@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+int g(int a) { return a + 1; } int g(double a) { return 40; } template <class T> T h(T a) { return a * 2; } namespace n { int g(int) { return 9; } int g(long) { return 10; } }
+struct S { int (*f)(int); int k; }; typedef int (*FP)(int); namespace m { FP a = g, b = n::g; } struct W { static FP s; static FP t[2]; static int m(int a) { return a; } static int m(long) { return 3; } }; FP W::s = g; FP W::t[2] = { g, h };
+int (*a)(int) = g; int (*b)(int) = h; FP t[] = { g, h, n::g, &g }; S s = { g, 1 }; S s2[2] = { { h, 2 }, { n::g, 3 } }; FP x{g}; FP y(g); const FP c = &h; FP w = W::m; FP w2[2] = { &W::m }; FP hi = h<int>; FP *pp = &a; S d = { .f = g, .k = 2 }; int (&r)(int) = g; static FP st = &n::g; inline FP inl = g;
+int main() { printf("%d %d %d %d %d %d\n", a(1), b(2), t[0](1), t[1](2), t[2](1), t[3](3)); printf("%d %d %d\n", s.f(1), s2[0].f(2), s2[1].f(2)); printf("%d %d %d %d %d %d %d %d %d\n", x(1), y(2), c(3), w(4), w2[0](5), hi(6), (*pp)(7), d.f(8), r(9)); printf("%d %d %d %d %d %d %d\n", m::a(1), m::b(1), W::s(2), W::t[0](3), W::t[1](4), st(1), inl(2)); }

@@ -1,0 +1,1 @@
+sameref_bad2.cpp:7: error: owner leaked: 't.a' in return(int(0)) (function main)

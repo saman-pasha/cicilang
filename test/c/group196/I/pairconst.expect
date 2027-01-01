@@ -1,0 +1,4 @@
+pairconst.cpp:5: error: cannot assign to non-static data member 'second' with const-qualified type 'const int &'
+pairconst.cpp:5: note: expanded from macro 'map' on int, int
+pairconst.cpp:9: error: cannot assign to non-static data member 'second' with const-qualified type 'const int &'
+pairconst.cpp:10: error: cannot assign to non-static data member 'first' with const-qualified type 'const int'

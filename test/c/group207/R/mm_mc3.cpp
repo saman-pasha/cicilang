@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...); struct S { int s = 2; S(int x) : s(x) {} }; struct R { int r; R(double x) : r(x) {} }; int gi;
+struct f1 { int w; f1(S &) : w(1) {} f1(S) : w(2) {} }; struct f2 { int w; f2(...) : w(1) {} f2(S) : w(2) {} }; struct f3 { int w; f3(S &&) : w(1) {} f3(const S &) : w(2) {} f3(int *) : w(3) {} }; struct f4 { int w; f4(int &) : w(1) {} f4(long) : w(2) {} }; struct f5 { int w; f5(S, int) : w(1) {} f5(S &, long) : w(2) {} };
+int main() { S s(1); const S cs(2); int i = 1; printf("%d%d %d%d%d%d %d%d%d %d%d\n", f1(2).w, f1(i).w, f3(1).w, f3(s).w, f3(cs).w, f3(&i).w, f4(i).w, f4(1).w, f4(2L).w, f5(1, 1).w, f5(s, 2L).w); }

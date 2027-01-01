@@ -1,0 +1,1 @@
+namespace a { inline namespace c { int h() { return 3; } int j() { return 1; } struct T { int k; }; } } int h(int) { return 4; } int j(int) { return 6; } struct T { char k[9]; }; int main() { using a::c::j; int s; { using namespace a::c; s = sizeof(a::c::T); } return a::c::h() + h(1) - 7 + j() - 1 + s - 4; }

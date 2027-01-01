@@ -1,0 +1,1 @@
+placeof_bad4.cpp:4: error: use of a borrow after its owner was consumed: 'q' in borrowed_from(p) (function main)

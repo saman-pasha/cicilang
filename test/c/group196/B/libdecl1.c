@@ -1,0 +1,24 @@
+/* the C library's names declared by hand (1.6.196): each builtin of clang's, over a va_list and a FILE too, in a block, static, K&R */
+int vprintf(int);
+int vsprintf(int);
+int vsnprintf(int);
+int vscanf(int);
+int vsscanf(int);
+int vfprintf(int);
+int vfscanf(int);
+int vasprintf(int);
+int vdprintf(int);
+int fprintf(int);
+int fscanf(int);
+int fopen(int);
+int fwrite(int);
+int fputs(int);
+int fread(int);
+int fputc(int);
+int putc(int);
+int _setjmp(int);
+int vfork(int);
+int NSLog(int);
+int bcopy(int);
+int fclose(int);
+int puts(char);

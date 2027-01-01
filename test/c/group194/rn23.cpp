@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); namespace n { int v = 1; const int c = 2; struct S { int k; } s = {3}; const S cs = {4}; } struct T { int &a; const int &b; n::S &q; T() : a(n::v), b(n::c), q(n::s) {} }; n::S &r1() { return n::s; } const n::S &r2() { return n::cs; } int main() { T t; t.a++; r1().k++; printf("%d %d %d %d\n", n::v, t.b, t.q.k, r2().k); }

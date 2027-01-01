@@ -1,0 +1,1 @@
+basekept_bad1.c:8: error: use of a borrow after its owner was consumed: 'q' in borrowed_from('l->next') (function f)

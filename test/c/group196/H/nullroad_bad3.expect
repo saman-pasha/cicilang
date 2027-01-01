@@ -1,0 +1,1 @@
+nullroad_bad3.cpp:4: error: use after move of 'l' in call(id(free),[id(l)]) (function main)

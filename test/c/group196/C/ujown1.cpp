@@ -1,0 +1,3 @@
+// the file's own function of a set that a using-directive joins, named as a value: the name itself (1.6.214)
+namespace a { int h() { return 3; } int k(double) { return 5; } } using namespace a; int h(int) { return 4; } int k(int) { return 6; } typedef int (*F)(int); int run(F f, int x) { return f(x); } F pick() { return h; } F q = &h; struct S { F f = k; F g; S() : g(h) {} };
+int main() { int (*g)(int) = h; int (*z)() = h; int (*d)(double) = k; F e; e = h; F t[2] = {h, &k}; S s; auto c = static_cast<F>(h); return !(g(1) == 4 && z() == 3 && d(1) == 5 && e(1) == 4 && t[0](1) == 4 && t[1](1) == 6 && run(h, 1) == 4 && run(&k, 1) == 6 && pick()(1) == 4 && q(1) == 4 && s.f(1) == 6 && s.g(1) == 4 && c(1) == 4); }

@@ -1,0 +1,5 @@
+#include <new>
+extern "C" int printf(const char *, ...);
+struct X { int k; int j = 5; }; struct Z { int a[2]; }; struct M { int id; M(int i) : id(i) {} ~M() { printf("~%d ", id); } }; struct H { M m; int k; };
+struct Y : X { Y() : X{8} {} Y(int) : X() {} Y(const X &x) : X(x) {} Y(char) : X{1, 2} {} Y(long) {} }; struct W : X, Z { int w; W() : X{3}, Z{{4, 5}}, w(6) {} W(int) : X{}, Z{}, w{} {} W(const Z &z) : X{7}, Z(z), w(1) {} }; struct Q : H { Q() : H{M(4), 5} {} Q(int) : H{6, 7} {} }; template <class... B> struct Mx : B... { Mx(B... b) : B(b)... {} }; struct V : virtual X { V() : X{9} {} };
+int main() { char buf[sizeof(Y)]; for (char &c : buf) c = 77; Y *p = new (buf) Y(1); printf("%d %d\n", p->k, p->j); Y a, b(X{4, 4}), c('c'); printf("%d %d %d %d %d %d\n", a.k, a.j, b.k, b.j, c.k, c.j); W w, w2(1), w3(Z{{8, 9}}); printf("%d%d%d%d%d %d%d%d%d %d%d%d%d\n", w.k, w.j, w.a[0], w.a[1], w.w, w2.k, w2.j, w2.a[1], w2.w, w3.k, w3.a[0], w3.a[1], w3.w); Q q, q2(1); printf("%d %d %d\n", q.m.id, q.Q::k, q2.m.id); Mx<X, Z> mx(X{2}, Z{{1, 3}}); printf("%d %d %d\n", mx.k, mx.j, mx.a[1]); V v; printf("%d %d\n", v.k, v.j); }

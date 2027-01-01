@@ -1,0 +1,16 @@
+th 1 1
+8 3 5
+end
+drop s
+drop a
+th 2 1
+8 3 5
+end
+drop s
+drop b1
+drop b0
+drop a
+7 4 5
+drop s
+drop z
+drop g

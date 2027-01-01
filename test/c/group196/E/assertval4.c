@@ -1,0 +1,12 @@
+enum E { A, B = 7 }; 
+_Static_assert('a' == 'b', "x");
+_Static_assert(sizeof 'a' == 1, "x");
+_Static_assert(B == A, "x");
+_Static_assert((char)65 == 'a', "x");
+_Static_assert((_Bool)1 == 0, "x");
+_Static_assert((_Bool)1 == (_Bool)0, "x");
+_Static_assert((unsigned char)200 == 1, "x");
+_Static_assert(~0u == 1, "x");
+_Static_assert(~0ull == 1, "x");
+_Static_assert((int)1.5 == 2, "x");
+_Static_assert((void *)0 == (void *)4, "x");

@@ -1,0 +1,1 @@
+heapslot_bad8.c:7: error: a borrow handed to a call that may replace its owner: 'v[0].a' in call(set) (function main)

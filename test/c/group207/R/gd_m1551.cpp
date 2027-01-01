@@ -1,0 +1,1 @@
+struct U { int f() const & { return 1; } int f() & { return 3; } int operator[](int) const & { return 4; } int operator[](int) & { return 5; } }; U m() { return U(); } int main() { U u; return m().f() * 100 + m()[0] * 10 + u[1] - 145; }

@@ -1,0 +1,7 @@
+extern "C" int printf(const char *, ...);
+struct Ev { enum { Start, Tick = 4, Stop } kind; enum Lvl : unsigned char { Lo = 1, Hi } lv, lw[2], *lp; int n; union { int a; char c; }; }; enum Lvl { Mid = 9 };
+struct Cl { enum class St { On, Off } st = St::Off; enum Fl { F1 = 1, F2 = 2 } fl; private: enum Pr { P1 } pr; public: Cl(Fl f) : fl(f), pr(P1) {} bool on() const { return st == St::On; } St flip() { st = on() ? St::Off : St::On; return st; } Fl get() const { return fl; } };
+template <class T> struct Tm { enum Md { Rd, Wr = sizeof(T) } md; T v; Md m() const { return md; } }; union Un { enum Uk { U1 = 3 } k; int i; };
+namespace nn { struct In { struct Dp { enum Z { z1 = 7 } z; } d; }; } void sw(Ev e) { switch (e.kind) { case Ev::Start: printf("start "); break; case Ev::Tick: printf("tick%d ", e.n); break; case Ev::Stop: printf("stop "); } }
+int main() { Ev e{Ev::Tick, Ev::Hi, {Ev::Lo, Ev::Hi}, nullptr, 3, {8}}; e.lp = &e.lv; Ev f = {Ev::Stop}; sw(e); sw(f); sw({}); Ev::Lvl l = Ev::Hi; ::Lvl m = Mid; printf("%d %d %d %d %d %zu %zu\n", l, m, *e.lp, e.lw[1], e.a, sizeof(Ev::Lvl), sizeof(Ev));
+  Cl c(Cl::F2); printf("%d %d %d %d\n", c.on(), c.flip() == Cl::St::On, c.get(), Cl::F1 | Cl::F2); Tm<int> t{Tm<int>::Wr, 1}; Un u = {Un::U1}; nn::In i = {{nn::In::Dp::z1}}; printf("%d %d %d %d\n", t.m(), Tm<char>::Wr, u.i, i.d.z); auto k = e.kind; k = Ev::Start; printf("%d %d\n", k, e.kind == Ev::Tick); }

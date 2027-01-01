@@ -1,0 +1,10 @@
+extern "C" int printf(const char *, ...);
+template <class T> struct Rr { typedef T type; }; template <class T> struct Rr<T &> { typedef T type; }; template <class T> constexpr T &&fwd(typename Rr<T>::type &t) noexcept { return static_cast<T &&>(t); } template <class T> constexpr typename Rr<T>::type &&mov(T &&t) noexcept { return static_cast<typename Rr<T>::type &&>(t); }
+struct S { int v; S(int x) : v(x) {} S(const S &o) : v(o.v) { printf("c%d ", v); } S(S &&o) : v(o.v) { printf("m%d ", v); } ~S() { printf("~%d ", v); } const S &me() const & { return *this; } S &&me() && { return static_cast<S &&>(*this); } };
+S mk(int x) { return S(x); } const S cmk(int x) { return S(x); } int ov(S &) { return 1; } int ov(const S &) { return 2; } int ov(S &&) { return 3; } int ov(const S &&) { return 4; }
+template <class A> S f1(A a) { return S(mov(a)); } template <class A, class B> S f2(A a, B b) { return S(mov(a)); } S f3(S a, int b) { return S(mov(a)); } template <class X> S f4(X &&x) { return S(fwd<X>(x)); }
+int main() { S s(1); const S cs(2); bool t = true, f = false; auto l = [&](auto &&x) -> decltype(auto) { return fwd<decltype(x)>(x); }; auto r = [&](auto x) { return x; };
+  { S x = f1(l(mov(s))); printf("1\n"); } { S x = f2(l(mov(s)), 1); printf("2\n"); } { S x = f3(l(mov(s)), 1); printf("3\n"); } { S x = f2([&](auto &&x) -> decltype(auto) { return fwd<decltype(x)>(x); }(mov(s)), 28); printf("4\n"); } { S x = [&](auto &&x) -> decltype(auto) { return fwd<decltype(x)>(x); }(mov(s)); printf("5\n"); }
+  { S x = f1([&](auto &&x) -> decltype(auto) { return fwd<decltype(x)>(x); }(s)); printf("6\n"); } { S x = f3([](S &x) -> S & { return x; }(s), 1); printf("7\n"); } { S x = f3([](S &x) -> S && { return static_cast<S &&>(x); }(s), 1); printf("8\n"); }
+  printf("%d%d%d%d\n", ov(mov(cmk(1).me())), ov(mov(cs)), ov(mov(s)), ov(mov(mk(1).me()))); { S x = f4(mov(cmk(1).me())); printf("9\n"); } { S x = f4(mov(cs)); printf("A\n"); } { S x(mov(cmk(1).me())); printf("B\n"); }
+  printf("%d\n", ov(t ? r(cs) : l(s))); printf("%d\n", ov(t ? l(s) : r(cs))); printf("%d\n", ov(t ? l(s) : l(s))); }

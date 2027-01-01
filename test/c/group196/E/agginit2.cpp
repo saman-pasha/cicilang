@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct B { int x; int gx() { return x; } }; struct Tr : B { int v = 7, w; int get() { return v; } }; struct T2 { B b; int k[2]; int s() { return k[0] + k[1] + b.x; } }; struct E0 { int e() { return 5; } }; struct U { int q; U &self() { return *this; } };
+struct H { Tr t; T2 a, b; E0 e; U u[2]; H(int k) : t{{k}, 2, 3}, a{{k}, {1, 2}}, b{{}, {k}}, e{}, u{{k}, {k + 1}} {} H(U z) : t{{1}}, a{}, b{{z.q}}, e(), u{z, U{9}} {} H(int, int) : t{}, a{B{4}}, b(a), e(E0()), u{} { } }; template <class T> struct W { T t; template <class... A> W(A... a) : t{a...} {} };
+int main() { H h(5); printf("%d %d %d %d %d %d %d\n", h.t.x, h.t.v, h.t.w, h.a.s(), h.b.s(), h.u[1].q, h.e.e()); H i(U{3}); printf("%d %d %d %d %d %d\n", i.t.x, i.t.v, i.a.s(), i.b.s(), i.u[0].q, i.u[1].q); H j(1, 2); printf("%d %d %d %d\n", j.t.v, j.a.s(), j.b.s(), j.u[1].q); W<U> w(4); W<T2> x(B{1}); printf("%d %d\n", w.t.q, x.t.s()); }

@@ -1,0 +1,2 @@
+sstat_bad2.c:6: error: use of a borrow after its owner was consumed: 'p' in borrowed_from('t.tag') (function main)
+sstat_bad2.c:6: note: expanded from macro 'track' on int

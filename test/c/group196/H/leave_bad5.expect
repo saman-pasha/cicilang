@@ -1,0 +1,1 @@
+leave_bad5.c:8: error: owner leaked: 's.a' in return(bin(-,member(id(s),k),int(1))) (function main)

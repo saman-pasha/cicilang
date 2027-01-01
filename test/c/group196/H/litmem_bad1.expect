@@ -1,0 +1,1 @@
+litmem_bad1.c:4: error: use of a borrow after its owner was consumed: 's->ctx' in borrowed_from(w) (function main)

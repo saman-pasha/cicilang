@@ -1,0 +1,3 @@
+// 1.6.214: a functional cast of an object to its own type is a new object
+extern "C" int printf(const char *, ...); struct P { int v; }; struct D { int v; D(int x) : v(x) {} }; struct A { int v = 2; }; union U { int i; }; void inc(P q) { q.v++; } int rd(const P &a, P &b) { b.v = 50; return a.v; }
+int main() { P p{5}; const P &r = P(p); P &&m = P(p); D d(1); const D &e = D(d); A a; const A &f = A(a); U u{3}; const U &g = U(u); int i = 4; const int &h = int(i); p.v = d.v = a.v = u.i = i = 9; m.v = 7; inc(P(p)); printf("%d %d %d %d %d %d %d %d\n", r.v, m.v, e.v, f.v, g.i, h, p.v, rd(P(p), p)); auto &&k = P(p); k.v = 1; printf("%d %d\n", p.v, k.v); }

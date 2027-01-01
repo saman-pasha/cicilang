@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct S { int k = 1; auto f() { enum { p = 5, q } e = q; return p * 10 + e + k; } template <class T> auto g(T t) { enum Z { u = sizeof(T) } z = u; return z + u + t; } }; auto fr() { enum { a = 40 } e = a; return a + e; } auto fr2() { enum W : long { a = 41 } e = a; return e; }
+int main() { S s; printf("%d %d %ld %d %d\n", s.f(), s.g(1), s.g(2L), fr(), (int)sizeof(fr2())); auto m = [](auto x) { enum { a = 2, b } e = b; return x * a + e; }; auto n = [](int x) { enum { a = 3 } e = a; { enum { a = 30 } e = a; x += e; } return x * a + e; }; printf("%d %g %d\n", m(3), m(1.5), n(2)); return 0; }

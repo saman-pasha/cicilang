@@ -1,0 +1,1 @@
+struct A { int d[2] = {8, 9}; auto b() const { return d; } auto *c() const { return d; } auto &e() const { return d; } }; int ov(int *) { return 1; } int ov(const int *) { return 2; } int main() { const A y; return ov(y.b()) * 10 + ov(y.c()) + y.e()[1]; }

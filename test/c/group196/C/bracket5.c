@@ -1,0 +1,1 @@
+__attribute__((packed)) int f(int); int g __attribute__((packed)); [[gnu::packed]] int k; struct S { [[gnu::packed]] int a; int b [[gnu::packed]]; }; typedef int T [[gnu::packed]]; void ff([[gnu::packed]] int x) { [[gnu::packed]] int l; }

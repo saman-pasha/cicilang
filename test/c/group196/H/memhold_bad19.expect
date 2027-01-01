@@ -1,0 +1,1 @@
+memhold_bad19.c:10: error: use of a borrow after its owner was consumed: 'b' in borrowed_from(w) (function main)

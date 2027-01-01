@@ -1,0 +1,1 @@
+mm_op1.c:3: error: plain pointer not consumed: 't' in scope_end (function leak1)

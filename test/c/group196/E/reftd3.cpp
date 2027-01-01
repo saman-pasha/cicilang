@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...); typedef int &IR; template <class T> struct Y { T r; Y(T x) : r(x) {} T get() { return r; } }; template <class T> T id1(T x) { return x; } template <class T> void in(T x) { x++; } template <class T> struct Z { typedef T type; }; template <class T> void in2(typename Z<T>::type x) { x++; }
+template <class T> struct AddRef { using type = T &; }; template <class T> using AR = typename AddRef<T>::type; void f3(AR<int> x) { x++; } AR<int> f4(AR<int> x) { return x; }
+int main() { int i = 1; Y<IR> y(i); y.r++; y.get()++; Y<int &> w(i); w.get()++; id1<IR>(i)++; in<IR>(i); in<int &>(i); in2<IR>(i); f3(i); f4(i)++; AR<int> q = i; q++; printf("%d\n", i); return 0; }

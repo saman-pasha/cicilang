@@ -1,0 +1,1 @@
+tablerange.c:3: error: macro: the equal keys of an unordered container do not stand side by side, so no two places bound them: count(m, k) is their number, and find(m, k, i) the place of the one of the number i

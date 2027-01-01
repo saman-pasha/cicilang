@@ -1,0 +1,11 @@
+list: local cdefgh lit | 3
+forward_list: fgh
+array: local defgh lit
+set: b e g | 3
+tuple: local 3
+text local
+int 9
+unique: local
+shared: gh 1 0
+span: 2 local h
+exit 0

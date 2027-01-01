@@ -1,0 +1,1 @@
+heapslot_bad29.c:6: error: use after move of 's' in call(id(free),[id(s)]) (function main)

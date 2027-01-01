@@ -1,0 +1,2 @@
+mdef_mb.pl.h:1: error: redefinition of 'helper'
+mdef_ma.pl.h:1: note: previous definition is here

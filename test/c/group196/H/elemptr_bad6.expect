@@ -1,0 +1,1 @@
+elemptr_bad6.cpp:6: error: use after move of 'v.str' in call(id(free),[member(id(v),str)]) (function f)

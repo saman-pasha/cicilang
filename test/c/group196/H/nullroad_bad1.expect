@@ -1,0 +1,1 @@
+nullroad_bad1.c:7: error: owner overwritten while live: 'l->kv' in assign(=,arrow(id(l),kv),call(id(calloc),[int(1),sizeof_type(base([],[struct(kv,none)]))])) (function main)

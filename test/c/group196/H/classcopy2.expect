@@ -1,0 +1,27 @@
+clone a
+b 1 1
+drop a
+clone a
+take 1
+drop a
+clone a
+c 2
+drop a
+clone a
+drop e
+e a 1
+clone a
+drop a
+e a
+clone x
+clone y
+f x y
+clone x
+x
+drop x
+drop y
+drop x
+drop y
+drop x
+drop a
+drop a

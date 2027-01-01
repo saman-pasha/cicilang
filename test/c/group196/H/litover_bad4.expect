@@ -1,0 +1,1 @@
+litover_bad4.cpp:5: error: owner overwritten while live: 'm.name' in assign(=,id(m),compound_lit(base([],[typedef(mat)]),init([]))) (function main)

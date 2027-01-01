@@ -1,0 +1,1 @@
+elemcopy_bad7.c:7: error: a value that owns what it points to, copied out of a place that a borrow reaches -- the place's object frees it still: 't' in var(t,index(member(id(g),items),int(1))) (function f)

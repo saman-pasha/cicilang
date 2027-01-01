@@ -1,0 +1,3 @@
+// 1.6.214: a pure virtual destructor, defined out of its class, in a class and in derived ones
+extern "C" int printf(const char *, ...); struct Va { int x = 1; virtual ~Va() = 0; virtual int f() { return x; } }; Va::~Va() { printf("~Va "); } struct X : Va { ~X() { printf("~X "); } int f() override { return 2; } }; struct Y : Va { int k = 5; };
+struct Vb { virtual ~Vb() = 0; }; inline Vb::~Vb() {} struct Z : Vb, Va {}; int main() { { X x; Y y; const Va &r = y; printf("%d %d\n", x.f(), const_cast<Va &>(r).f()); } Va *p = new X; delete p; Z z; printf("%d %d %d\n", __is_abstract(Va), __is_abstract(X), __is_abstract(Z)); return 0; }

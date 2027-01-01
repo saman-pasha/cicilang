@@ -1,0 +1,1 @@
+ownlink_bad4.c:7: error: owner overwritten while live: 'n->next' in assign(=,arrow(id(n),next),move(arrow(id(l),head))) (function push)

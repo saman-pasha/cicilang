@@ -1,0 +1,1 @@
+nothrow_bad4.cpp:6: error: owner leaked: 't->s' in call(id(free),[id(t)]) (function main)

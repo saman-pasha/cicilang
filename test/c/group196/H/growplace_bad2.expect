@@ -1,0 +1,1 @@
+growplace_bad2.c:4: error: owner used before it was given anything: 'c->t' in call(id(free),[arrow(id(c),t)]) (function add)

@@ -1,0 +1,1 @@
+trycatch_bad6.c:12: error: a borrow stored where it cannot be followed: 'g' in assign(=,id(open_top),addr(id(g))) (function main)

@@ -1,0 +1,21 @@
+struct S { S(); S(int); };
+struct D : S {}; S mk(); const S cmk(); const D cmd();
+struct Z;
+void a1(S &&);
+void a1(Z *);
+template <class T> void a2(T);
+template <class T> void a2(T &&);
+void a2(const int &);
+void a3(S &&);
+void a3(D &&);
+template <class T> void a4(T);
+template <class T> void a4(T &&);
+void a4(int);
+int main() { S s; short sh = 1; D d;
+ a1(cmk());
+ a1(static_cast<const S &&>(s));
+ a2(sh);
+ a2(&s);
+ a3(cmd());
+ a1(static_cast<const D &&>(d));
+ a4(1); a1(mk()); a1(D()); }

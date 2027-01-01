@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct A { A() = default; A(int) : v(1) {} int v = 7; }; struct B { B() = default; B(const char *) : a(2) {} A a; }; class C { public: C() = default; explicit C(double d) : d(d) {} double d = 0.5; }; struct D : A { D() = default; D(int, int) {} int w = 3; };
+template <class T> struct E { E() = default; E(T t) : t(t) {} T t{}; }; struct F { F() noexcept = default; F(F &&) = default; F(int); A arr[2]; };
+D gd; E<int> ge; A ga[2]; int main() { A a; A b{}; A *p = new A(); A *q = new A[2]; B c; C d; D e; E<int> f; E<A> g; F h; static D sd; printf("%d %d %d %d %d %g %d %d %d %d %d %d %d %d\n", a.v, b.v, p->v, q[1].v, c.a.v, d.d, e.v + e.w, f.t, g.t.v, h.arr[1].v, sd.w, gd.v, ge.t, ga[1].v); delete p; delete[] q; auto l = [x = A()] { return x.v; }; return l(); }

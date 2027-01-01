@@ -1,0 +1,1 @@
+lend_bad3.c:9: error: use of a borrow after a call that may replace its owner: 'b' in borrowed_from('a.v') (function main)

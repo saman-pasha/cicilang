@@ -1,0 +1,2 @@
+classcopy_bad5.cpp:6: error: a borrow leaves the function: 't' in id(c) (function mk)
+classcopy_bad5.cpp:6: note: expanded from macro 'vector' on int

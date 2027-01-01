@@ -1,0 +1,1 @@
+heapslot_bad13.c:7: error: use after move of 'v' in call(id(free),[member(index(id(v),int(0)),a)]) (function main)

@@ -1,0 +1,1 @@
+owndeduce_bad4.cpp:3: error: use after move of 'v' in id(v) (function main)

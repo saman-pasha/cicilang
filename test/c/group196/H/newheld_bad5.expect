@@ -1,0 +1,1 @@
+newheld_bad5.c:7: error: a borrow stored where it cannot be followed: 'h' in assign(=,arrow(id(n),next),id(h)) (function keep)

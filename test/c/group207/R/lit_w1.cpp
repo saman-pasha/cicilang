@@ -1,0 +1,32 @@
+struct S { int operator""_a(long double);
+  friend int operator""_b(long double);
+  static int operator""_c(char); };
+extern "C" int operator""_d(long double);
+extern "C" {
+  int operator""_k(long double);
+}
+int operator""_e(long double = 1);
+int operator""_f(const char *, unsigned long = 3);
+int operator""_a(double);
+int operator""_b(int); int operator""_c(const char);
+int operator""_d(float);
+int operator""_e(const char *);
+int operator""_f(char *);
+int operator""_g(const int *); struct S1 { };
+int operator""_h(S1);
+int operator""_i(unsigned long long &);
+int operator""_j(const char *, unsigned long);
+int operator""_k(const char *, int);
+int operator""_l(char *, unsigned long);
+int operator""_m(int, unsigned long);
+int operator""_n(const wchar_t *, unsigned);
+int operator""_o();
+int operator""_p(const char *, unsigned long, int);
+int operator""_q(...);
+int operator""_r(long long);
+int operator""_s(bool);
+int operator""_t(const int *, unsigned long);
+int operator""_u(signed char);
+int operator""_v(const unsigned char *); typedef float F1; typedef unsigned long long ULL; enum E1 { e1 };
+int operator""_w(F1); int operator""_x(ULL); int operator""_y(const char *, decltype(sizeof(0)));
+int operator""_z(E1);

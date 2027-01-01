@@ -1,0 +1,1 @@
+refret_bad1.cpp:5: error: a borrow leaves the function: 'b' in addr(id(b)) (function bad)

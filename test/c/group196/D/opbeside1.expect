@@ -1,0 +1,3 @@
+opbeside1.cpp:4: error: use of overloaded operator '+' is ambiguous (with operand types 'P' and 'int')
+opbeside1.cpp:5: error: use of overloaded operator '==' is ambiguous (with operand types 'P' and 'int')
+opbeside1.cpp:6: error: use of overloaded operator '-' is ambiguous (with operand types 'S' and 'int')

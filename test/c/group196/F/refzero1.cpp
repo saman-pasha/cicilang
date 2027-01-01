@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); int &&c{}; const double &d{}; const char *const &p{}; enum E { x }; const E &e{}; namespace n { const long &l{}; } struct S { static const int &s; }; const int &S::s{}; inline const int &i{}; int main() { printf("%d %.1f %d %d %ld %d %d\n", c, d, p == nullptr, (int)e, n::l, S::s, i); return 0; }

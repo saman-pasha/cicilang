@@ -1,0 +1,1 @@
+union_bad4.c:5: error: owner overwritten while live: 'x.s' in assign(=,member(id(x),n),int(3)) (function main)

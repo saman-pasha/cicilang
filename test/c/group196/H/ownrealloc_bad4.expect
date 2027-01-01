@@ -1,0 +1,1 @@
+ownrealloc_bad4.c:6: error: use after move of 'p' in call(id(free),[id(p)]) (function main)

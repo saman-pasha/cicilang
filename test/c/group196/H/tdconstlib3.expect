@@ -1,0 +1,11 @@
+invoke 2 1
+ref 2 1 cref 2
+apply 2 1
+bind 1 2
+count_if 3 3
+pair 2 1
+pair 2 1
+optional 2 2
+tuple 2 2
+map 2
+function 1

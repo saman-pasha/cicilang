@@ -1,0 +1,16 @@
+enum { N = 16, M = 3 };
+int x;
+typedef int V1 __attribute__((vector_size(x)));
+typedef int V2 __attribute__((vector_size(N)));
+typedef int V3 __attribute__((vector_size(M)));
+typedef int V4 __attribute__((vector_size(M + 2)));
+typedef int *V5 __attribute__((vector_size(N)));
+typedef int V6(int) __attribute__((vector_size(N)));
+int *p __attribute__((vector_size(N)));
+int f(int) __attribute__((vector_size(N)));
+int (*fp)(int) __attribute__((vector_size(N)));
+struct S { int a; };
+struct S s __attribute__((vector_size(16)));
+int a[3] __attribute__((vector_size(16)));
+int z0 __attribute__((vector_size(0)));
+int z1 __attribute__((vector_size(-16)));

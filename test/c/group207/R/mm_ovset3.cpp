@@ -1,0 +1,33 @@
+#include <cstddef>
+struct B { int b = 1; };
+struct S : B { int s = 2; S() {} S(int x) : s(x) {} };
+struct C4 { operator int *() const { return 0; } };
+enum class EC { a, b };
+struct D : S { int d = 3; };
+int f8(EC);
+int f8(const B &);
+int f14(const char *);
+int f14(std::nullptr_t);
+template <class T> int f15(T *);
+int f15(S *);
+int f15(B &);
+int f24(B *);
+int f24(int &&);
+int f24(int);
+template <class T> int f7(T &);
+int f7(int &);
+template <class T> int f7(T);
+int f25(C4);
+int f25(std::nullptr_t);
+int f25(double);
+int f21(bool);
+int f21(int (*)(int));
+int main() { const int *pci = 0; short sh = 0; S s;
+  f8(2.5);
+  f14(pci);
+  f14(sh);
+  f15(S(3));
+  f24('c');
+  f7(s);
+  f25(main);
+}

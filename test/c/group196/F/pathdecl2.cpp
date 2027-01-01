@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+namespace n { int p = 5; int &r = p; namespace m { int &q = p; const int c = 3; } int f(int a) { return a; } int arr[3]; } int o = 1; int &gr = o; thread_local int tl = 2; struct S { int m; static int &sr; }; int &S::sr = o; enum E { A };
+template <class T> int kind(T &&) { return 0; } template <class T> struct K { static const int v = 0; }; template <class T> struct K<T &> { static const int v = 1; }; template <class T> struct K<const T> { static const int v = 2; }; template <class T, int N> struct K<T[N]> { static const int v = N; };
+int g() { int p = 1, r = 2, gr = 3; decltype(n::r) a = p; a = 9; decltype(::gr) b = r; b = 8; decltype(n::m::q) c = gr; c = 7; decltype(::o) d = p; d = 100; return p * 100 + r * 10 + gr; }
+int main() { printf("%d %d %d %d %d %d %d %d %d\n", K<decltype(n::r)>::v, K<decltype(::o)>::v, K<decltype(n::m::c)>::v, K<decltype(n::arr)>::v, K<decltype(::tl)>::v, K<decltype((::tl))>::v, K<decltype(n::m::q)>::v, K<decltype(::A)>::v, g()); decltype(n::f) *fp = n::f; decltype(n::f) *f2 = &n::f; printf("%d %d\n", fp(3), f2(4)); auto l = [](decltype(::gr) x) { x++; }; l(o); printf("%d\n", o); }

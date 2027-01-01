@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct F { int a; };
+template <class T, unsigned N> class Vec { T d[N]; unsigned n = 0; public: friend bool operator==(const Vec &a, const Vec &b) { if (a.n != b.n) return false; for (unsigned i = 0; i < a.n; i++) if (!(a.d[i] == b.d[i])) return false; return true; } friend bool operator<(const Vec &a, const Vec &b) { return a.d[0] < b.d[0]; } friend int total(const Vec &v) { int s = 0; for (unsigned i = 0; i < v.n; i++) s += v.d[i]; return s; } friend int count(const Vec &v) { return v.n; } bool push(const T &t) { d[n++] = t; return true; } T pop() { return d[--n]; } };
+int main() { Vec<F, 4> f; f.push({1}); f.push({2}); Vec<int, 4> v, w; v.push(5); w.push(5); printf("%d %d %d %d\n", v == w, v < w, total(v), count(f)); printf("%d\n", f.pop().a); }

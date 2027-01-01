@@ -1,0 +1,1 @@
+assign8.cpp:3: error: a borrow leaves the function: 's' in member(id(e),p) (function f)

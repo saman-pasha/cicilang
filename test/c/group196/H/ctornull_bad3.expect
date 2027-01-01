@@ -1,0 +1,1 @@
+ctornull_bad3.cpp:5: error: owner overwritten while live: 'p.b' in assign(=,member(id(p),b),cast(ptr([],base([],[int])),call(id(malloc),[int(4)]))) (function main)

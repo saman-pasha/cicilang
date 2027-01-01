@@ -1,0 +1,1 @@
+initnull_bad4.c:8: error: owner overwritten while live: 'argument 2 of push' in call(push) (function main)

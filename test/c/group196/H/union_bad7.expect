@@ -1,0 +1,1 @@
+union_bad7.c:6: error: use after free of 'v->u.s' in member(arrow(id(v),u),s) (function rel)

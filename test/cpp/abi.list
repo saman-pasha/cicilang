@@ -1,0 +1,40 @@
+# test/cpp/abi.list -- THE C++ FIXTURES OF ANOTHER MACHINE (0.161, a file of its own since 1.6.158): each built by cicilang++
+# and by clang++ for that machine over the same libc++, both run there and compared -- the cross gate's on aarch64 Linux
+# under qemu (test/cross.sh), the Mac's gate's natively on Apple silicon (test/mac.sh). A path a line, under test/cpp;
+# a `#' ends the line
+hello.cpp
+classes.cpp
+templates.cpp
+run/counter.cpp
+run/shapes.cpp
+run/lambdas.cpp
+run/bag.cpp
+run/stdvector.cpp
+run/stdstring.cpp
+run/stdmap.cpp
+run/stdunorderedmap.cpp
+run/exceptions.cpp
+run/rtti.cpp
+run/virtualbase.cpp
+run/multibase3.cpp
+run/memfnptr.cpp
+run/memfnadj.cpp
+run/ldouble.cpp
+run/charpromote.cpp
+run/int128.cpp
+run/cogenerator.cpp
+run/stdvariant.cpp
+run/memptrnull.cpp
+run/vector.cpp
+run/gnuasm.cpp
+run/asmgoto.cpp
+run/vbtailpad.cpp
+run/vbempty.cpp
+run/vbtables.cpp
+run/emptybaseorder.cpp
+run/vbasens.cpp
+run/lambdanames.cpp
+run/localnames.cpp
+run/closureident.cpp
+run/abitagnames.cpp
+run/throwdefer.cpp

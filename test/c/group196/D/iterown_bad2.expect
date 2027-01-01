@@ -1,0 +1,1 @@
+iterown_bad2.cpp:4: error: a borrow consumed: 'a' in call(id(free),[member(id(i),p)]) (function main)

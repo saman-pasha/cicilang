@@ -1,0 +1,15 @@
+extern "C" int printf(const char *, ...);
+struct Base { int id; Base(int i) : id(i) {} Base(const Base &b) : id(b.id + 100) {} Base(Base &&b) : id(b.id + 1000) { b.id = -1; } Base &operator=(const Base &b) { id = b.id + 1; return *this; } Base &operator=(Base &&b) { id = b.id + 2; b.id = -2; return *this; } };
+struct Mid : Base { Base m; int arr[2] = { 7, 8 }; Mid(int i) : Base(i), m(i + 1) {} Mid(const Mid &) = default; Mid(Mid &&) = default; Mid &operator=(const Mid &) = default; Mid &operator=(Mid &&) = default; };
+struct NoCopy { int v; explicit NoCopy(int x) : v(x) {} NoCopy(const NoCopy &) = delete; NoCopy(NoCopy &&o) noexcept : v(o.v) { o.v = 0; } }; NoCopy mkn(int i) { return NoCopy(i); } NoCopy pass(NoCopy n) { return n; }
+template <class T> T &&mv(T &t) { return static_cast<T &&>(t); }
+struct Conv { operator int() const { return 42; } operator const char *() const { return "conv"; } explicit operator double() const { return 1.5; } }; struct FromInt { int v; FromInt(int x) : v(x * 2) {} }; int take(FromInt f) { return f.v; } int take2(const FromInt &f) { return f.v + 1; }
+struct Arr { int d[4]; int &operator[](int i) { return d[i]; } const int &operator[](int i) const { return d[i] ; } int operator()(int a, int b) const { return d[a] * d[b]; } Arr &operator<<(int x) { for (int i = 3; i > 0; --i) d[i] = d[i - 1]; d[0] = x; return *this; } Arr operator-() const { Arr r = *this; for (int &x : r.d) x = -x; return r; } bool operator!() const { return d[0] == 0; } Arr &operator,(int x) { d[3] = x; return *this; } };
+struct Cnt { static int c, m; Cnt() { ++c; } Cnt(const Cnt &) { ++c; } Cnt(Cnt &&) { ++m; } ~Cnt() { --c; } }; int Cnt::c = 0, Cnt::m = 0; Cnt mk() { Cnt a; return a; } Cnt cond(bool b) { Cnt x, y; if (b) return x; return y; } struct HasC { Cnt a, b[2]; };
+int glob = 5; int &rf() { return glob; } const int &cr(const int &x) { return x; } int fnarr(int (&a)[3]) { return sizeof a / sizeof *a; } int (*fp(int k))(int) { static auto f1 = [](int x) { return x + 1; }; static auto f2 = [](int x) { return x * 2; }; if (k) return f1; return f2; }
+int main() {
+  Mid a(1), b(a), c(mv(a)); printf("%d %d %d %d %d %d %d\n", b.id, b.m.id, c.id, c.m.id, a.id, a.m.id, c.arr[1]); b = c; printf("%d %d\n", b.id, b.m.id); b = mv(c); printf("%d %d %d\n", b.id, b.m.id, c.id); b = Mid(50); printf("%d %d\n", b.id, b.m.id);
+  NoCopy n = mkn(5), p = pass(mkn(6)), q(mv(n)); printf("%d %d %d\n", n.v, p.v, q.v); Conv cv; int i = cv; const char *s = cv; double d = double(cv); printf("%d %s %g %d %d %d\n", i, s, d, take(3), take2(4), cv + 1);
+  Arr x{ { 1, 2, 3, 4 } }; x << 9 << 8; x[2]++; const Arr &y = x; printf("%d %d %d %d %d %d %d\n", x[0], x[1], y[2], y[3], y(0, 1), (-x)[0], !x); (x, 77); printf("%d\n", x[3]);
+  { Cnt k = mk(); Cnt l = cond(true); HasC h, h2 = h; Cnt arr[2]; HasC h3 = mv(h); printf("%d %d\n", Cnt::c + Cnt::m, Cnt::m); } printf("%d\n", Cnt::c + Cnt::m); rf() = 9; rf()++; printf("%d %d\n", glob, cr(7) + cr(glob)); int ar[3]; printf("%d %d %d\n", fnarr(ar), fp(1)(5), fp(0)(5));
+}

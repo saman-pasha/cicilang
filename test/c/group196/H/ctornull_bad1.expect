@@ -1,0 +1,1 @@
+ctornull_bad1.cpp:5: error: owner overwritten while live: 'a->next' in assign(=,arrow(id(a),next),'({ ... })') (function main)

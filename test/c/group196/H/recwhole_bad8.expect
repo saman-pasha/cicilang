@@ -1,0 +1,1 @@
+recwhole_bad8.c:8: error: use after move of 't.name' in call(id(free),[member(id(t),name)]) (function f)

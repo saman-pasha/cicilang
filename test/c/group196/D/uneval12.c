@@ -1,0 +1,35 @@
+int abs(int); void *malloc(unsigned long); int f(int); void v(void); int printf(const char *, ...); char *strncat(char *, const char *, unsigned long); void *memset(void *, int, unsigned long);
+int *p; long *lp; unsigned u; int i; int a[3]; char c; struct S { int x; } s; enum A { A1 } ea; enum B { B1 } eb; float fl; void *vp; _Bool b;
+void g(void) {
+  (void)sizeof(p == lp);
+  (void)sizeof("a" == "b");
+  (void)sizeof(ea == eb);
+  (void)sizeof(a == 0);
+  (void)sizeof(f == 0);
+  (void)sizeof(!i & 1);
+  (void)sizeof(1 << i + 1);
+  (void)sizeof((c = 300));
+  (void)sizeof(i = 2.5);
+  (void)sizeof(f(1.5));
+  (void)sizeof((i == 1, 2));
+  (void)sizeof((char *)i);
+  (void)sizeof((int)p);
+  (void)sizeof(i ? p : lp);
+  (void)sizeof(i ? p : 1);
+  (void)sizeof(printf("%d", 1.5));
+  (void)sizeof(printf("%d"));
+  (void)sizeof(memset(p, 0, sizeof(p)));
+  (void)sizeof(p < 1);
+  (void)sizeof(i ? 1 : 2 + (i == 2) == 1);
+  (void)sizeof(1.5 || 2);
+  (void)sizeof(!1.5);
+  (void)sizeof((i < 1) == 2);
+  (void)sizeof(c == 300);
+  (void)sizeof(sizeof(p) / sizeof(*p));
+  (void)sizeof(2 ^ 8);
+  (void)sizeof(a[5]);
+  (void)sizeof(p + i == 0);
+  (void)sizeof(i = i);
+  (void)sizeof(1e400);
+  (void)sizeof(__builtin_expect(i == 1 == 2, 1));
+}

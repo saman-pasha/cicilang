@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct V { int v = 1; V() {} V(const V &) = default; V &operator=(const V &) = default; virtual int a() { return 1; } }; struct U : V { int a() override { return 2; } }; int f(V v) { return v.a(); } V g(V &r) { return r; }
+struct Ab { virtual int a() = 0; virtual ~Ab() {} int n = 3; }; struct Co : Ab { int a() override { return n; } }; Co h() { Co c; c.n = 8; return c; } struct Ho { Co c; int k; }; int main() { U u; V &r = u; printf("%d %d %d\n", f(u), f(r), g(r).a()); Co c = h(); Co d = c; d.n++; Ab &a = d; Ho e{ c, 1 }; Ho x = e; x = e; printf("%d %d %d %d\n", c.a(), a.a(), x.c.a(), (int) sizeof(Ho)); Co arr[2]; arr[1] = d; Co *p = new Co(arr[1]); printf("%d\n", p->a()); delete p; return 0; }

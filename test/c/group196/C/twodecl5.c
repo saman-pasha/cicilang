@@ -1,0 +1,15 @@
+int f(int) __attribute__((cold));
+int f(int) __attribute__((hot));
+int g(int) __attribute__((always_inline));
+int g(int) __attribute__((noinline));
+int g(int) __attribute__((optnone));
+int h(int) __attribute__((visibility("hidden")));
+int h(int) __attribute__((visibility("default")));
+int k(int) __attribute__((section("a")));
+int k(int) __attribute__((section("b")));
+int m(int) __attribute__((const));
+int m(int) __attribute__((pure));
+int c __attribute__((common));
+extern int c __attribute__((internal_linkage));
+int e(int) __attribute__((minsize));
+int e(int) __attribute__((optnone));

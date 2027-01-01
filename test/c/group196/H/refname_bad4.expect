@@ -1,0 +1,1 @@
+refname_bad4.c:7: error: owner leaked: 'x.str' in return(int(0)) (function main)

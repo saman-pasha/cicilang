@@ -1,0 +1,7 @@
+extern "C" int printf(const char *, ...);
+struct T { int v; T(int v = 0) : v(v) { printf("T%d ", v); } T(const T &o) : v(o.v + 1) { printf("c%d ", v); } ~T() { printf("~%d ", v); } T m() const { return T(v * 10); } int n() const { return v; } const T &self() const { return *this; } };
+struct F { T t; T operator()() const { return T(t.v + 100); } }; int use(const T &a) { return a.v; } T mk(int k) { return T(k); }
+int main() { T a(1);
+  { const T &r = [=]() { return a; }(); printf("r%d\n", r.v); } { T u = [=]() { return a; }(); printf("u%d\n", u.v); } { int k = [=]() { return a.v; }(); printf("k%d\n", k); } { const T &r = T(3).m(); printf("r%d\n", r.v); } { const T &r = F{T(4)}(); printf("r%d\n", r.v); }
+  { auto &&r = [a]() { return T(a.v + 5); }(); printf("r%d\n", r.v); } { const int &r = [=]() { return a.v; }(); printf("r%d\n", r); } { const T &r = mk(use(T(6))); printf("r%d\n", r.v); } { const T &r = mk(6).m().m(); printf("r%d\n", r.v); } { const T &r = [&](T x) { return T(x.v); }(T(7)); printf("r%d\n", r.v); }
+  { const int &r = T(8).n(); printf("r%d\n", r); } { T &&r = T([=]() { return a.v + 9; }()); printf("r%d\n", r.v); } for (const T &r = [=]() { return a; }(); a.v < 3; a.v++) printf("f%d ", r.v); printf("\n"); if (const T &r = [=]() { return a; }(); r.v) printf("i%d\n", r.v); [=]() { return a; }(); printf("\n"); use([=]() { return a; }()); printf("\n"); { auto l = [=]() { return a; }; const T &r = l(); printf("r%d\n", r.v); } return 0; }

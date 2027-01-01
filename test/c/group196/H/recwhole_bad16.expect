@@ -1,0 +1,1 @@
+recwhole_bad16.cpp:8: error: use after move of 't.a' in call(id(free),[arrow(member(id(r),cur),a)]) (function main)

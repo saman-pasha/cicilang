@@ -1,0 +1,13 @@
+extern "C" int printf(const char *, ...);
+struct Node { int a; Node(int x = 1) : a(x) {} int get() const { return a; } }; enum Kind { Leaf = 1, Inner = 2 }; int count = 100; template <class T> T twice(T x) { return x + x; } int size(int x) { return x; } typedef long Id;
+namespace g { struct Node { int a, b; Node(int x = 2, int y = 3); int get() const; static int made; struct It { int p; int cur() const; }; It it() const; }; enum Kind { Leaf = 10, Inner = 20 }; int count = 200; template <class T> T twice(T x) { return x * 2 + 1; } int size(int x) { return x + 5; } typedef short Id;
+ int Node::made = 0; Node::Node(int x, int y) : a(x), b(y) { ++made; count += 1; } int Node::get() const { return a * 10 + b; } int Node::It::cur() const { return p + Leaf; } Node::It Node::it() const { It i; i.p = a; return i; }
+ struct Base { int count = 5; int size(int x) const { return x * 100; } typedef char Id; enum { Leaf = 77 }; struct Node { int z = 9; }; };
+ struct Der : Base { int m() const { return count + size(1) + Leaf + int(sizeof(Id)); } int n() const { Node q; return q.z; } int o(int count) const { return count + Leaf; } friend int fr(const Der &d) { return d.count + 1; } int p = count * 2; int d(int x = count_()) const { return x; } static int count_() { return 6; } };
+ struct Der2 : Der { int m2() { return m() + count; } struct Deep { int count2 = Leaf; } dp; };
+ int loc() { int s = count; for (int count = 0; count < 2; ++count) s += count; { enum { Leaf = 3 }; s += Leaf; } struct L { int count; int f() { return count; } } l{4}; auto lam = [count = s](int size) { return count + size; }; return lam(1) + l.f() + Leaf + size(1) + twice(3); }
+ template <class T> struct Tm : T { int a() { return count; } int b() { return this->count; } int c() { T t; return t.size(2) + size(2); } }; template <class T> struct Tn : Base { int a() { return count + int(sizeof(T)); } };
+ int sw(Kind k) { switch (k) { case Leaf: return 1; case Inner: { int Inner = 8; return Inner; } } return 0; } int tr() { try { throw count; } catch (int count) { return count + 1; } }
+ int si() { int r = sizeof(count); int count = 3; r += count; if (int size = 2) r += size; return r; } int dflt(int x = count, int y = size(1)) { return x + y; } }
+int main() { g::Node n; Node m; printf("%d %d %d %d\n", n.get(), m.get(), n.it().cur(), g::Node::made); g::Der d; printf("%d %d %d %d %d %d %d\n", d.m(), d.n(), d.o(1), fr(d), d.p, d.d(), g::Der2().m2()); printf("%d %d\n", g::Der2().dp.count2, g::loc());
+ g::Tm<g::Base> t; printf("%d %d %d %d\n", t.a(), t.b(), t.c(), g::Tn<char>().a()); printf("%d %d %d %d %d\n", g::sw(g::Leaf), g::sw(g::Inner), g::tr(), g::si(), g::dflt()); printf("%d %d %d %d\n", count, twice(3), g::twice(3), size(1)); }

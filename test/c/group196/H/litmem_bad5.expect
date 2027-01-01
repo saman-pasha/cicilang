@@ -1,0 +1,1 @@
+litmem_bad5.c:5: error: no owner behind: '$whole.s' in init(arrow(id(p),s)) (function mk)

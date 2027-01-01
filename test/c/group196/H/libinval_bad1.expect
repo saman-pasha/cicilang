@@ -1,0 +1,1 @@
+libinval_bad1.cpp:4: error: use of a borrow after a call that may replace its owner: 'p' in borrowed_from(v) (function main)

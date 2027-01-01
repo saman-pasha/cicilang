@@ -1,0 +1,2 @@
+typedef float F4 __attribute__((vector_size(16))); typedef int I4 __attribute__((vector_size(16))); typedef int I2 __attribute__((vector_size(8))); typedef float E4 __attribute__((ext_vector_type(4))); typedef float E2 __attribute__((ext_vector_type(2))); typedef int EI __attribute__((ext_vector_type(4))); typedef double D2 __attribute__((vector_size(16))); struct S { int a; };
+int f(I4 k) { if (k) return 1; return 0; }

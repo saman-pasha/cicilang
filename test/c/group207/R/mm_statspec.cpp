@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+template <class T> struct W { static constexpr int n = 1; static int m; static const int k = 2; static int f() { return 3; } int g() { return 4; } using t = int; enum { e = 5 }; };
+template <class T> int W<T>::m = 6; template <> constexpr int W<char>::n = 15; template <> int W<char>::m = 16; template <> int W<char>::f() { return 13; } template <> int W<char>::g() { return 14; }
+template <class T> T val = T(1); template <> int val<int> = 7; template <> long val<long> = 9; template <class T> constexpr bool is = false; template <> constexpr bool is<int> = true; template <class T> constexpr bool is<T *> = true;
+int main() { W<char> c; W<int> i; printf("%d %d %d %d %d\n", W<char>::n, W<char>::m, W<char>::k, W<char>::f(), c.g()); printf("%d %d %d %d %d\n", W<int>::n, W<int>::m, W<int>::k, W<int>::f(), i.g()); printf("%d %ld %g %d%d%d\n", val<int>, val<long>, val<double>, is<int>, is<char>, is<char *>); static_assert(is<int *> && !is<long>); int a[W<int>::n + 1]; printf("%zu\n", sizeof a); return 0; }

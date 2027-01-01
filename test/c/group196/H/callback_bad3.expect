@@ -1,0 +1,1 @@
+callback_bad3.c:8: error: a function that may longjmp, taken as a value (only a call of it by name is followed): 'hit' in id(hit) (function main)

@@ -1,0 +1,16 @@
+extern "C" int printf(const char *, ...);
+template <class T> class Stack { T buf[16]; int n = 0; public: void push(const T &t) { buf[n++] = t; } T pop() { return buf[--n]; } bool empty() const { return n == 0; } const T &top() const { return buf[n - 1]; } template <class F> void each(F f) const { for (int i = 0; i < n; ++i) f(buf[i]); } int size() const { return n; } };
+struct Tok { enum Kind { Num, Op, LP, RP, End } kind; double val; char op; };
+class Lexer { const char *p; public: explicit Lexer(const char *s) : p(s) {} Tok next() { while (*p == ' ') ++p; if (!*p) return { Tok::End, 0, 0 }; if (*p >= '0' && *p <= '9') { double v = 0; while (*p >= '0' && *p <= '9') v = v * 10 + (*p++ - '0'); if (*p == '.') { ++p; double f = .1; while (*p >= '0' && *p <= '9') { v += f * (*p++ - '0'); f /= 10; } } return { Tok::Num, v, 0 }; } char c = *p++; return { c == '(' ? Tok::LP : c == ')' ? Tok::RP : Tok::Op, 0, c }; } };
+class Calc { Stack<double> v; Stack<char> o; static int prec(char c) { switch (c) { case '+': case '-': return 1; case '*': case '/': return 2; default: return 0; } }
+  void apply() { char c = o.pop(); double b = v.pop(), a = v.pop(); v.push(c == '+' ? a + b : c == '-' ? a - b : c == '*' ? a * b : a / b); }
+public: double eval(const char *s) { Lexer l(s); for (Tok t = l.next(); t.kind != Tok::End; t = l.next()) switch (t.kind) { case Tok::Num: v.push(t.val); break; case Tok::LP: o.push('('); break; case Tok::RP: while (o.top() != '(') apply(); o.pop(); break; case Tok::Op: while (!o.empty() && prec(o.top()) >= prec(t.op)) apply(); o.push(t.op); break; case Tok::End: break; } while (!o.empty()) apply(); return v.pop(); } };
+template <class K, class V, int N = 8> class Map { struct Node { K k; V v; Node *next; }; Node pool[32]; Node *b[N]{}; int used = 0; static unsigned h(const char *s) { unsigned r = 5381; while (*s) r = r * 33 + (unsigned char)*s++; return r; } static bool eq(const char *a, const char *c) { while (*a && *a == *c) ++a, ++c; return *a == *c; }
+public: V &operator[](K k) { unsigned i = h(k) % N; for (Node *n = b[i]; n; n = n->next) if (eq(n->k, k)) return n->v; Node *n = &pool[used++]; n->k = k; n->v = V(); n->next = b[i]; b[i] = n; return n->v; } bool has(K k) const { for (const Node *n = b[h(k) % N]; n; n = n->next) if (eq(n->k, k)) return true; return false; } int size() const { return used; } };
+struct Mat { double m[2][2]; constexpr Mat operator*(const Mat &o) const { Mat r{}; for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) r.m[i][j] += m[i][k] * o.m[k][j]; return r; } constexpr double tr() const { return m[0][0] + m[1][1]; } };
+constexpr Mat pw(Mat a, unsigned n) { Mat r{ { { 1, 0 }, { 0, 1 } } }; while (n) { if (n & 1) r = r * a; a = a * a; n >>= 1; } return r; } static_assert(pw({ { { 1, 1 }, { 1, 0 } } }, 10).m[0][1] == 55);
+int main() {
+  Calc c; printf("%g %g %g\n", c.eval("1 + 2 * 3"), c.eval("(1 + 2) * (3 - 4.5) / 2"), c.eval("2*3*4-5"));
+  Map<const char *, int> m; const char *ws[] = { "a", "b", "a", "c", "b", "a" }; for (auto w : ws) ++m[w]; printf("%d %d %d %d %d %d\n", m["a"], m["b"], m["c"], m.size(), m.has("z"), m.has("c"));
+  Stack<int> s; for (int i = 0; i < 5; i++) s.push(i * i); int t = 0; s.each([&t](int x) { t += x; }); printf("%d %d %d\n", t, s.top(), s.size()); printf("%g\n", pw({ { { 2, 1 }, { 1, 1 } } }, 5).tr());
+}

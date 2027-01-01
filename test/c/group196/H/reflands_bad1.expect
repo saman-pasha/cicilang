@@ -1,0 +1,1 @@
+reflands_bad1.cpp:2: error: a borrow stored where it cannot be followed: 'b' in assign(=,id(r),id(b)) (function loc)
