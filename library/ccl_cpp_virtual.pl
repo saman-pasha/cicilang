@@ -175,7 +175,8 @@ cpp_bare_static_class(none, N, C) :- cpp_class_ctx(C), C \== none, \+ cpp_data_m
 cpp_dynamic_cast(T, X, E) :- T = ptr(_, base(_, [void])), !,   % `dynamic_cast<void *>': THE COMPLETE OBJECT, the table's offset-to-top added (0.112; refused by name since 0.108)
     ( cpp_dynamic_source(T, X, S), cpp_not_polymorphic(S), cpp_poly_class(S) -> E = dyncast(X, void, void, T) ; cpp_refuse(0, dynamic_cast_to_void) ).
 cpp_dynamic_cast(T, X, E) :- T = ptr(_, D0), cpp_class_of_type(D0, D), !, cpp_dynamic_source(T, X, S),
-    ( ( S == D ; cpp_derives(S, D) ) -> E = cast(T, X) ; cpp_not_polymorphic(S), cpp_rtti_needed(dynamic_cast_requires_rtti), cpp_rtti_chain(S, SC), cpp_rtti_chain(D, DC), E = dyncast(X, SC, DC, T) ).
+    ( S == D -> E = cast(T, X) ; cpp_derives(S, D) -> ( nb_getval('$cpp_in_lib', no) -> E = ccast(static, T, X) ; E = cast(T, X) )   % ... to a base as a static_cast goes, whose access is asked (1.6.291): `dynamic_cast<A *>(&b)' of a private base was taken
+    ; cpp_not_polymorphic(S), cpp_rtti_needed(dynamic_cast_requires_rtti), cpp_rtti_chain(S, SC), cpp_rtti_chain(D, DC), E = dyncast(X, SC, DC, T) ).
 cpp_dynamic_cast(T, X, E) :- ( T = ref(_, D0) ; T = rref(_, D0) ), cpp_class_of_type(D0, D), !, cpp_dynamic_glvalue(T, X, S),
     ( ( S == D ; cpp_derives(S, D) ) -> E = ccast(static, T, X) ; cpp_not_polymorphic(S), cpp_rtti_needed(dynamic_cast_requires_rtti), cpp_rtti_chain(S, SC), cpp_rtti_chain(D, DC), E = deref(dyncast_ref(addr(X), SC, DC, ptr([], D0))) ).
 cpp_dynamic_cast(T, X, _) :- ( T = ptr(_, D) ; T = ref(_, D) ; T = rref(_, D) ), !,   % a plain struct is a class, its operand asked, then refused by name as before

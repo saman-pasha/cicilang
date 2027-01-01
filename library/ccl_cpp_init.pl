@@ -505,6 +505,17 @@ cpp_eval_said_word(flt_range(K, X, T), _, Ws, []) :- ( K == float -> P = 8 ; P =
 cpp_eval_said_word(uninit(_, DL), _, ['read of uninitialized object is not allowed in a constant expression'], [n(DL, ['declared here'])]).
 cpp_eval_said_word(null, _, ['dereferencing a null pointer is not allowed in a constant expression'], []).
 cpp_eval_said_word(null_field, _, ['cannot access field of null pointer'], []).
+cpp_eval_said_word(inactive(F, Act), _, ['read of member ''', F, ''' of union with ', A, ' is not allowed in a constant expression'], []) :- ( Act = G-_ -> atomic_list_concat(['active member ''', G, ''''], A) ; A = 'no active member' ).   % (1.6.291)
+cpp_eval_said_word(steps, _, ['constexpr evaluation hit maximum step limit; possible infinite loop?'], []).
+cpp_eval_said_word(mutable_read(F, L), _, ['read of mutable member \'', F, '\' is not allowed in a constant expression'], Ns) :- ( integer(L), L > 0 -> Ns = [n(L, ['declared here'])] ; Ns = [] ).
+cpp_eval_said_word(enum_span(V, Lo, Hi, N), _, ['integer value ', V, ' is outside the valid range of values [', Lo, ', ', Hi, '] for the enumeration type \'', N, '\''], []).
+cpp_eval_said_word(lone(1), _, ['read of dereferenced one-past-the-end pointer is not allowed in a constant expression'], []) :- !.
+cpp_eval_said_word(lone(K), _, ['cannot refer to element ', K, ' of non-array object in a constant expression'], []).
+cpp_eval_said_word(const_mod(T), _, ['modification of object of const-qualified type ''', S, ''' is not allowed in a constant expression'], []) :- ir_type_aka(T, S).
+cpp_eval_said_word(rcast, _, ['reinterpret_cast is not allowed in a constant expression'], []).
+cpp_eval_said_word(recast, _, ['cast that performs the conversions of a reinterpret_cast is not allowed in a constant expression'], []).
+cpp_eval_said_word(from_void, _, ['cast from ''void *'' is not allowed in a constant expression in C++ standards before C++2c'], []).
+cpp_eval_said_word(unrelated(Op, A, B), _, [W, ' unrelated objects ''', A, ''' and ''', B, ''' has unspecified value'], []) :- ( Op == '-' -> W = 'arithmetic involving' ; W = 'comparison between pointers to' ).
 cpp_eval_said_word(throw, _, ['subexpression not valid in a constant expression'], []).
 cpp_eval_said_word(trap(_), _, ['subexpression not valid in a constant expression'], []).
 cpp_eval_said_word(stat(K), _, ['control flows through the definition of a ', K, ' variable'], []).
@@ -538,7 +549,18 @@ cpp_eval_frame_args([P|Ps], [A|As], [V|Vs], [T|Ts]) :- ( P = param(PT, _) ; P = 
 cpp_eval_frame_arg(PT, A, '$cellv'(Id), T) :- !, cpp_ec_get(Id, V0), cpp_eval_lit(V0, V), cpp_eval_frame_arg(PT, A, V, T).   % a parameter's value where the evaluation stopped
 cpp_eval_frame_arg(PT, _, int(V), T) :- catch(ccl_resolve_type(PT, R), _, fail), ccl_is_integer(R), !, ( ccl_is_bool_type(R) -> ( V == 0 -> T = false ; T = true ) ; V = big(T0) -> T = T0 ; T = V ).
 cpp_eval_frame_arg(_, _, V0, T) :- ( V0 = '$val'(V) -> true ; V = V0 ), ( V = flt(_, X) ; V = float(X) ), number(X), !, format(atom(T), '~6e', [X]).   % a floating one as `%e' writes it (1.6.214): `in call to 'ff(3.000000e+10)''
+%% ... a reference's object by its place, a record's value by its members' (1.6.291): `in call to 'g(a)'', `in call to 'k({1, 0})''
+cpp_eval_frame_arg(PT, A0, _, T) :- ( PT = ref(_, _) ; PT = rref(_, _) ), !, ( A0 = addr(A) -> true ; A = A0 ), cpp_eval_place_text(A, T).
+cpp_eval_frame_arg(PT, _, V0, T) :- ( V0 = '$val'(V) -> true ; V = V0 ), V = obj(_), !, cpp_eval_value_text(PT, V, T).
 cpp_eval_frame_arg(PT, A, _, T) :- catch(ccl_resolve_type(PT, ptr(_, _)), _, fail), !, ( ( A == nullptr ; A == int(0) ) -> T = nullptr ; A = id(N), catch(ccl_type_of(A, AT), _, fail), catch(ccl_resolve_type(AT, arr(_, _)), _, fail) -> atomic_list_concat(['&', N, '[0]'], T) ; A = addr(id(N)) -> atom_concat('&', N, T) ; A = addr(index(id(N), int(K))), atomic_list_concat(['&', N, '[', K, ']'], T) ).
+cpp_eval_place_text(id(N), N) :- atom(N), \+ sub_atom(N, 0, _, _, '$'), \+ sub_atom(N, 0, _, _, '__'), \+ sub_atom(N, _, _, _, '.').
+cpp_eval_place_text(member(P, F), T) :- atom(F), \+ sub_atom(F, 0, _, _, '$'), cpp_eval_place_text(P, T0), atomic_list_concat([T0, '.', F], T).
+cpp_eval_place_text(index(P, int(K)), T) :- integer(K), cpp_eval_place_text(P, T0), atomic_list_concat([T0, '[', K, ']'], T).
+cpp_eval_value_text(T0, obj(Ps), T) :- \+ ( member(F-_, Ps), sub_atom(F, 0, _, _, '$') ), catch(ccl_resolve_type(T0, R), _, fail), ccl_members_of(R, Ms0), findall(MT-V, ( member(member(MT, N, _), Ms0), atom(N), memberchk(N-V, Ps) ), Fs), length(Fs, K), length(Ps, K), cpp_eval_value_texts(Fs, Ts), atomic_list_concat(Ts, ', ', In), atomic_list_concat(['{', In, '}'], T).
+cpp_eval_value_text(T0, V, T) :- integer(V), catch(ccl_resolve_type(T0, R), _, fail), ccl_is_integer(R), ( ccl_is_bool_type(R) -> ( V == 0 -> T = false ; T = true ) ; T = V ).
+cpp_eval_value_text(_, V, T) :- ( V = flt(_, X) ; V = float(X) ), number(X), format(atom(T), '~6e', [X]).
+cpp_eval_value_texts([], []).
+cpp_eval_value_texts([MT-V|Fs], [T|Ts]) :- cpp_eval_value_text(MT, V, T), !, cpp_eval_value_texts(Fs, Ts).
 %% ... AND ONE WHOSE EVALUATION MEETS AN UNDEFINED STEP IN A FUNCTION THAT IT CALLS (1.6.196; [expr.const]/5.8): `constexpr int a = f(2147483647);' over
 %% `return x + 1;' was built with -2147483648 for it. The fold is watched as a constant's is (ccl_const_ub/2), and the step's note stands at
 %% the line of the function's statement, then the calls that it was evaluated in, clang++'s `in call to 'f(2147483647)''
@@ -1538,7 +1560,7 @@ cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [i
     ( cpp_dtor(C, Dt) -> Body1 = [eh_cleanup(L, block([expr(L, call(id(Dt), [id(this)]))]))|Body] ; Body1 = Body ).   % ... ITS BODY THAT THROWS DESTROYS THE OBJECT its target completed ([except.ctor]/4; 0.201): the class's destructor, by a cleanup only the unwinding runs
 cpp_ctor_body(L, C, B, DefaultsU, Inits00, block(Body), block(['$inits'(PreX)|Body])) :- cpp_union_dflts(C, Inits00, DefaultsU, Defaults0), cpp_dflt_unhide(Defaults0, C, Defaults1), cpp_own_braces_in(C, Inits00, Defaults1, Inits0, Defaults),   % a default member initializer names no parameter (1.6.196)
       % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
-    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits2), nb_setval('$cpp_listed', []), cpp_il_inits(C, Inits2, Inits3), cpp_inits_known(L, C, B, Inits3, Inits, PreX, Pre), cpp_rc_parts(L, C, B, Inits, PEnd),
+    cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits2), nb_setval('$cpp_listed', []), cpp_at_line(L, cpp_il_inits(C, Inits2, Inits3)), cpp_inits_known(L, C, B, Inits3, Inits, PreX, Pre), cpp_rc_parts(L, C, B, Inits, PEnd),
     (   '$cpp_vb_holder'(C, _), \+ cpp_nv_body(C)                                          % A DIAMOND'S HOLDER builds the shared base first, where it lies, then stores its tables, so every path's base-variant constructor reaches it -- its own base variant builds none (0.163)
     ->  cpp_vb_build_all(C, B, Vs), ( nb_current('$cpp_rec', item), nb_current('$cpp_rc_parts', p) -> catch(cpp_vb_calls_all(Vs, L, C, B, Inits, VCall), error(not_lowered(_), _), VCall = []) ; cpp_vb_calls_all(Vs, L, C, B, Inits, VCall) ),   % (a part that cannot be made is said by the parts' own check, 1.6.219)
           % every held base, in the order the standard builds them (0.171, 0.173) -- the virtual first base in its place among them (0.175), where it was built first (0.172)
@@ -1890,7 +1912,7 @@ cpp_listed_note(N, Vs) :- ( nb_current('$cpp_listed', Ls) -> true ; Ls = [] ), n
 cpp_listed_narrow(L, N, MC, As) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_listed', Ls), member(N1-Vs, Ls), N1 == N, Vs == As, \+ cpp_lib_class(MC) -> cpp_at_line(L, cpp_braced_ctor_narrow(MC, As)) ; true ).
 cpp_il_target(C, N, T) :- cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data), !, cpp_class_of_type(MT, T).
 cpp_il_target(C, N, B) :- cpp_direct_bases(C, Bs), ( member(B, Bs), B == N -> true ; member(B, Bs), cpp_alias_base_init(C, B, [init(N, [])], _) -> true ).
-cpp_il_args(T, Vs, [IL]) :- cpp_il_items(T, Vs, Items, ET), !, cpp_init_list(ET, Items, IL).
+cpp_il_args(T, Vs, [IL]) :- cpp_il_items(T, Vs, Items, ET), !, ( atom(T) -> C = T ; catch(cpp_class_of_type(T, C), _, fail) -> true ; C = none ), cpp_il_of(C, cpp_init_list(ET, Items, IL)).
 cpp_il_args(_, Vs, Vs).
 cpp_il_items(T, Vs, Items, ET) :- T \== none, cpp_has_ctors(T), findall(item([], V), member(V, Vs), Items), cpp_il_braced(T, Items, ET).
 %% AN AGGREGATE'S BRACES IN A MEM-INITIALIZER, A MEMBER'S OR A BASE'S (group F; [class.base.init]/7, [dcl.init.list]/3.4): `: n{3, 5}' and

@@ -3585,6 +3585,7 @@ dr_value_text(static_local(N, K, C), ['static data member ''', N, ''' not allowe
 dr_value_text(static_unnamed(N, K), ['static data member ''', N, ''' not allowed in anonymous ', K]).
 dr_value_text(abstract_param(C), ['parameter type ''', S, ''' is an abstract class']) :- dr_class_spelled(C, S).   % (1.6.78)
 dr_value_text(ret_only(_), ['functions that differ only in their return type cannot be overloaded']).
+dr_value_text(deleted_late(_), ['deleted definition must be first declaration']).   % (1.6.291)
 %% A USER-DEFINED LITERAL THAT NO LITERAL OPERATOR TAKES (1.6.85; [lex.ext]/3-/8; cpp_udl_note/3): clang++'s words by the literal's
 %% kind (cpp_udl_check/2)
 dr_value_text(udl_none(Sfx, K), ['no matching literal operator for call to ''operator""', Sfx, '''', Tail]) :- dr_udl_tail(K, Tail).
@@ -3613,8 +3614,10 @@ dr_value_text(part_ctor_access(K, A, C), [KT, S, ''' has ', A, D, ' constructor'
 dr_value_text(access(A, C, '$ctor'), ['calling a ', A, ' constructor of class ''', S, '''']) :- !, atom(A), dr_class_spelled(C, S).   % a constructor's and a destructor's own words, an operator by its spelling (1.6.102)
 dr_value_text(access(A, C, ctor(_, _)), Ws) :- !, dr_value_text(access(A, C, '$ctor'), Ws).   % the constructor that the arguments choose (1.6.214)
 dr_value_text(access(A, C, '$dtor_call'), ['calling a ', A, ' destructor of class \'', S, '\'']) :- !, atom(A), dr_class_spelled(C, S).   % a delete's (1.6.214)
+dr_value_text(access(A, _, dtor_of(T)), ['temporary of type ''', S, ''' has ', A, ' destructor']) :- !, atom(A), ir_type_aka(T, S).   % (1.6.291)
 dr_value_text(access(A, C, '$dtor'), ['variable of type ''', S, ''' has ', A, ' destructor']) :- !, atom(A), dr_class_spelled(C, S).
-dr_value_text(access(A, C, operator(Op)), ['''operator', Op, ''' is a ', A, ' member of ''', S, '''']) :- !, atom(A), atom(Op), dr_class_spelled(C, S).
+dr_value_text(access(A, C, operator(conv(T))), ['''operator ', TS, ''' is a ', A, ' member of ''', S, '''']) :- !, atom(A), ir_type_aka(T, TS0), ( sub_atom(TS0, B, _, _, ''' (aka') -> sub_atom(TS0, 0, B, _, TS) ; TS = TS0 ), dr_class_spelled(C, S).   % (1.6.291)
+dr_value_text(access(A, C, operator(Op)), ['''operator', Sp, Op, ''' is a ', A, ' member of ''', S, '''']) :- !, atom(A), atom(Op), ( sub_atom(Op, 0, 1, _, X), X @>= a, X @=< z -> Sp = ' ' ; Sp = '' ), dr_class_spelled(C, S).
 dr_value_text(access(A, C, N), ['''', N, ''' is a ', A, ' member of ''', S, '''']) :- atom(A), atom(N), ( catch(dr_decl_class(C, N, D), _, fail) -> true ; D = C ), dr_class_spelled(D, S).   % a member named where its access forbids it, in clang++'s words (1.6.102: it was `not lowered yet: access(...)')
 dr_value_text(overrides_final(M), ['declaration of ''', M, ''' overrides a ''final'' function']).
 dr_value_text(mutable_const, ['''mutable'' and ''const'' cannot be mixed']).

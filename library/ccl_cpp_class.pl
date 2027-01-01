@@ -149,14 +149,19 @@ cpp_note_access(_, _, _).
 cpp_note_access_at(K, L, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), is_list(Ms), !, ( K == class -> A0 = private ; A0 = public ), retractall('$cpp_ctor_acc'(C, _, _, _, _)), cpp_note_access_at_(Ms, L, C, A0, implicitly).
 cpp_note_access_at(_, _, _, _).
 cpp_note_access_at_([], _, _, _, _).
-cpp_note_access_at_([M|Ms], L, C, A0, I0) :- ( M = access(A) -> A1 = A, I1 = explicitly ; A1 = A0, I1 = I0, ( A0 \== (public), cpp_acc_line(M, L, N, ML) -> assertz('$cpp_acc_at'(C, N, A0, I0, ML)) ; true ),
+cpp_note_access_at_([M|Ms], L, C, A0, I0) :- cpp_anon_record(M, Ns), !, cpp_note_access_at_(Ns, L, C, A0, I0), cpp_note_access_at_(Ms, L, C, A0, I0).   % (an anonymous union's, 1.6.291)
+cpp_note_access_at_([M|Ms], L, C, A0, I0) :- ( M = method(ML9, Qs9, _, N9, Ps9, _, _), A0 \== (public) -> assertz('$cpp_meth_acc'(C, N9, Ps9, Qs9, A0, I0, ML9)) ; true ), ( M = access(A) -> A1 = A, I1 = explicitly ; A1 = A0, I1 = I0, ( A0 \== (public), cpp_acc_line(M, L, N, ML) -> assertz('$cpp_acc_at'(C, N, A0, I0, ML)) ; true ),
         ( M = ctor(CL, _, Ps, _, _) -> assertz('$cpp_ctor_acc'(C, CL, Ps, A0, I0)) ; true ) ), cpp_note_access_at_(Ms, L, C, A1, I1).
 cpp_acc_line(member(T, N, _), L, N, ML) :- atom(N), !, cpp_member_line(L, N, T, ML).
 cpp_acc_line(method(ML, _, _, N, _, _, _), _, N, ML) :- ( atom(N) ; N = operator(_) ), !.
 cpp_acc_line(ctor(ML, _, _, _, _), _, '$ctor', ML) :- !.
 cpp_acc_line(dtor(ML, _, _), _, '$dtor', ML) :- integer(ML), !.
-cpp_acc_line(template(_, _, M), L, N, ML) :- cpp_acc_line(M, L, N, ML).
-cpp_acc_noted(C, N, A, gnotes([n(line(L), [W])])) :- ( N = ctor(L, I) -> true ; ( N == '$dtor_call' -> M = '$dtor' ; M = N ), catch('$cpp_acc_at'(C, M, A, I, L), _, fail) ), integer(L), !, cpp_acc_words(I, A, W).
+cpp_acc_line(typedef(TL, [var(N, _, _)|_]), _, N, TL) :- atom(N), integer(TL), TL > 0, !.   % (a member type's, 1.6.291)
+cpp_acc_line(nested(base(_, [S])), L, N, ML) :- cpp_nested_type_name(S, N), !, ( cpp_nested_tok_line(N, L, ML) -> true ; ML = L ).
+cpp_acc_line(template(_, _, M0), L, N, ML) :- ( M0 = [M|_] -> true ; M = M0 ), cpp_acc_line(M, L, N, ML).
+%% ... the line of a nested type's name after its keyword, from the line of its class on
+cpp_nested_tok_line(N, L0, L) :- integer(L0), ( ccl_line_plain(L0, F, P0) -> true ; nb_current('$ccl_src_file', F), P0 = L0 ), catch(dr_en_toks(F, Ts), _, fail), append(Pre, [tok(id, N, P)|_], Ts), integer(P), P >= P0, last(Pre, tok(_, K, _)), memberchk(K, [class, struct, union, enum]), !, L is L0 + P - P0.
+cpp_acc_noted(C, N, A, gnotes([n(line(L), [W])])) :- ( N = ctor(L, I) -> true ; ( ( N == '$dtor_call' ; N = dtor_of(_) ) -> M = '$dtor' ; M = N ), catch('$cpp_acc_at'(C, M, A, I, L), _, fail) ), integer(L), !, cpp_acc_words(I, A, W).
 cpp_acc_words(I, A, W) :- ( I == implicitly -> atomic_list_concat(['implicitly declared ', A, ' here'], W) ; atomic_list_concat(['declared ', A, ' here'], W) ).
 %% THE CONSTRUCTOR THAT THE ARGUMENTS CHOOSE IS ASKED ITS ACCESS (1.6.214; [class.access]/4, [class.ctor]): `C c;', `C a[2];', `C();' and `P q = p;' of the
 %% program's class whose chosen constructor is private or protected are clang++'s `calling a private constructor of class 'C''; each built where another (a field's special members are cpp_ctor_part_inacc/6's)
@@ -179,20 +184,22 @@ cpp_acc_closed(C, A) :- nb_getval('$cpp_in_lib', no), A \== (public), cpp_body_c
 cpp_delete_access(Ctx, C) :- catch(cpp_check_access(Ctx, C, '$dtor'), error(not_lowered(access(A, O, '$dtor')), W), throw(error(not_lowered(access(A, O, '$dtor_call')), W))).
 cpp_note_access_([], _, _).
 cpp_note_access_([M|Ms], C, A0) :- ( M = access(A) -> A1 = A, nb_setval('$cpp_acc_label', yes) ; cpp_access_decl(M, C, A0), A1 = A0 ), cpp_note_access_(Ms, C, A1).
-cpp_access_decl(member(base(_, [S]), anon, _), C, A) :- ( S = struct(anon, Ns) ; S = union(anon, Ns) ), is_list(Ns), !, cpp_note_access_(Ns, C, A).   % an anonymous aggregate's members are the holder's, under the section's access
+cpp_access_decl(M, C, A) :- cpp_anon_record(M, Ns), !, cpp_note_access_(Ns, C, A).   % an anonymous aggregate's members are the holder's, under the section's access
 cpp_access_decl(member(_, N, _), C, A) :- atom(N), !, cpp_acc_put(C, N, A).
+%% ... an anonymous union's or struct's members, which are its holder's (1.6.291)
 cpp_access_decl(method(L, _, _, operator('='), [P], _, B), C, A) :- !, cpp_acc_put(C, operator('='), A), cpp_sacc_put(C, assign, P, L, A, B).   % ... with its place (1.6.214, cpp_inacc/6)
-cpp_access_decl(method(_, _, _, M, _, _, _), C, A) :- ( atom(M) ; M = operator(Op), \+ Op = conv(_) ), !, cpp_acc_put(C, M, A).   % an OPERATOR by its name `operator(Op)' (0.127): `a < b' over a private operator< is refused
+cpp_access_decl(method(_, _, _, M, _, _, _), C, A) :- ( atom(M) ; M = operator(_) ), !, cpp_acc_put(C, M, A).   % (a conversion function's too, 1.6.291)
+%% ...   % an OPERATOR by its name `operator(Op)' (0.127): `a < b' over a private operator< is refused
 cpp_access_decl(nested(base(_, [S])), C, A) :- cpp_nested_type_name(S, N), !, cpp_acc_put(C, N, A), ( S = enum(_, Es), is_list(Es) -> forall(( member(enumerator(E, _), Es), atom(E) ), cpp_acc_put(C, E, A)) ; true ).   % A NESTED TYPE'S NAME has the access it is declared under (0.127; [class.access]/4): `Outer::Secret' named outside
 cpp_access_decl(typedef(_, Vs), C, A) :- !, forall(( member(var(N, _, _), Vs), atom(N) ), cpp_acc_put(C, N, A)).   % ... a member typedef's and alias's too
-cpp_access_decl(method(_, _, _, _, _, _, _), _, _) :- !.
 cpp_access_decl(ctor(L, _, Ps, _, B), C, A) :- !, cpp_acc_put(C, '$ctor', A), cpp_sacc_put(C, ctors, Ps, L, A, B), ( Ps = [P|Ps1], cpp_params_no_args(Ps1) -> cpp_sacc_put(C, ctor, P, L, A, B) ; true ), ( A \== (public), nb_getval('$cpp_in_lib', no) -> assertz('$cpp_ctor_acc'(C, Ps, A)) ; true ).
-cpp_access_decl(dtor(L, _, B), C, A) :- !, cpp_acc_put(C, '$dtor', A), cpp_sacc_put(C, dtor, none, L, A, B).
-cpp_access_decl(template(_, _, M), C, A) :- !, cpp_access_decl(M, C, A).
+cpp_access_decl(dtor(L, _, B), C, A) :- !, ( A == (public) -> true ; nb_setval('$cpp_dtor_closed', yes) ), cpp_acc_put(C, '$dtor', A), cpp_sacc_put(C, dtor, none, L, A, B).
+cpp_access_decl(template(_, _, M0), C, A) :- !, ( M0 = [M|_] -> true ; M = M0 ), cpp_access_decl(M, C, A).
 cpp_access_decl(using(_, name(Q)), C, A) :- !, cpp_using_last(Q, N), ( ( atom(N), N \== C ; nonvar(N), N = operator(_) ) -> cpp_acc_put(C, N, A), assertz('$cpp_cls_use'(C, N)) ; true ).
 cpp_access_decl(using(_, pack(_)), C, _) :- !, assertz('$cpp_cls_use'(C, any)).
 cpp_access_decl(friend(_, Fs), C, _) :- !, ( Fs == [] -> cpp_afriend_put(C, any) ; forall(member(F, Fs), cpp_note_friend(C, F)) ).
 cpp_access_decl(_, _, _).
+cpp_anon_record(M, Ns) :- nonvar(M), ( M = member(base(_, [S]), N0, _), ( N0 == anon -> true ; ccl_anon_member(N0) ) ; M = nested(base(_, [S])) ), nonvar(S), ( S = struct(anon, Ns) ; S = union(anon, Ns) ), is_list(Ns), !.
 %% ... AND EACH SPECIAL MEMBER THAT IS NOT PUBLIC, with its place and clang++'s note of it (1.6.214): `'$cpp_sacc'(Class, What, Param, Line-Note, Access)', What `ctors' with the parameters, `ctor' of one parameter,
 %% `assign' and `dtor', which a class that holds one or derives from one asks (cpp_inacc/6)
 cpp_sacc_put(C, W, P, L, A, B) :- ( A == (public) -> true ; ccl_deleted_body(B, _) -> true ; ( nb_getval('$cpp_acc_label', yes) -> I = '' ; I = 'implicitly ' ), atomic_list_concat([I, 'declared ', A, ' here'], N), assertz('$cpp_sacc'(C, W, P, L-N, A)) ).
@@ -238,6 +245,20 @@ cpp_check_access(Ctx, C, N) :- cpp_check_access(Ctx, C, N, none).
 %% ... and named through an OBJECT of class C (`x.m', `p->m'), where a protected non-static member asks the object's class too
 cpp_check_access_obj(Ctx, C, N) :- cpp_check_access(Ctx, C, N, obj(C)).
 cpp_check_access_call(Ctx, C, N, F) :- ( nb_getval('$cpp_in_lib', no), cpp_acc_owner(C, N, O, protected), catch(ccl_declared(F, fn(_, [_|Ps], _)), _, fail), catch(cpp_params_key(Ps, K), _, fail), cpp_class(O, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, N, Ps1, _, _), Ms), memberchk(static, Qs), catch(cpp_params_key(Ps1, K1), _, fail), K1 == K -> cpp_check_access(Ctx, C, N, none) ; cpp_check_access_obj(Ctx, C, N) ).   % ... a call of the function F, of no object where it is static (1.6.219)
+%% ... AND THE FUNCTION THAT THE CALL CHOSE IS ASKED ITS OWN ACCESS (1.6.291; [class.access.general]/4, [over.match.general]/3): `a.f(1.5)' over a public `f(int)' and a private `f(double)' was built, for a name's
+%% access is its most open overload's. '$cpp_meth_acc'(Class, Name, Params, Qualifiers, Access, Implicit, Line) holds the closed ones
+cpp_overload_access(Ctx, C, N, F) :- nb_getval('$cpp_in_lib', no), atom(C), atom(F), '$cpp_meth_acc'(_, N, _, _, _, _, _), cpp_overload_owner(C, N, O), '$cpp_acc'(O, N, A0), catch(ccl_declared(F, fn(_, [_|Ps], _)), _, fail), catch(cpp_params_key(Ps, K), _, fail),
+    '$cpp_meth_acc'(O, N, Ps1, Qs, A, I, L), A \== A0, catch(cpp_in_class(O, cpp_resolved_params(Ps1, Ps2)), _, fail), catch(cpp_params_key(Ps2, K1), _, fail), K1 == K, catch(cpp_mangle_q(O, N, Qs, Ps1, F1), _, fail), F1 == F, \+ cpp_may_access(Ctx, O, A, N, obj(C)), !, cpp_acc_words(I, A, W), cpp_noted(access(A, O, N), [n(L, [W])], W1), cpp_refuse_prog(W1).
+cpp_overload_access(_, _, _, _).
+cpp_overload_owner(C, N, O) :- ( '$cpp_acc'(C, N, _) -> O = C ; cpp_base_scope(C, B), cpp_overload_owner(B, N, O) ), !.
+%% ... an operator, a conversion function and an allocation function of a class that the program's code uses as one, asked from the body that is walked
+cpp_op_access(C, M) :- ( nb_getval('$cpp_in_lib', no), atom(C), cpp_body_ctx(BC) -> cpp_check_access(BC, C, M) ; true ).
+%% ... a temporary's destructor, clang++'s `temporary of type 'A' has private destructor'
+cpp_temp_access(T) :- ( nb_current('$cpp_dtor_closed', yes), nb_getval('$cpp_in_lib', no), catch(cpp_class_of_type(T, C), _, fail), cpp_acc_closed(C, '$dtor', A), \+ ( cpp_body_ctx(BC), cpp_may_access(BC, C, A, '$dtor', none) ) -> cpp_refuse_prog(access(A, C, dtor_of(T))) ; true ).
+%% ... the type that an enumerator's path names in its class, `A::E::X' of a private `enum class E'
+cpp_enum_scope_access(Ctx, Path) :- ( nb_getval('$cpp_in_lib', no), append(Pre, [E], Path), Pre = [_|_], atom(E), catch(cpp_scope_class(Pre, C), _, fail), atom(C) -> cpp_check_access(Ctx, C, E) ; true ).
+%% ... and a pointer to member, whose class must be the code's own or one derived from it ([class.protected]/1)
+cpp_ptm_access(Ctx, C, N) :- catch(cpp_check_access_obj(Ctx, C, N), error(not_lowered(W), Wh), ( nb_current('$ir_fail_note', acc_on(S)) -> nb_setval('$ir_fail_note', acc_name(S)) ; true ) ), ( var(W) -> true ; throw(error(not_lowered(W), Wh)) ).
 %% A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214): `c.x' and `c->f()' of `struct C : A, B {}' where each of A and B has an x and an f took A's
 %% with no word; clang++'s `member 'x' found in multiple base classes of different types', and `non-static member 'r' found in multiple base-class subobjects of type 'R':' where one class
 %% is a base twice, with each path. The class's own declaration hides its bases', a using-declaration's among them, and one in a class hides a virtual base's; a static member, a
@@ -465,7 +486,7 @@ cpp_ftw_list([A|As], C, TNs, Own, [B|Bs]) :- cpp_ftw(A, C, TNs, Own, B), cpp_ftw
 cpp_register_class__(K, L, C, Bases, Ms000) :- cpp_members_own(Bases, Ms000, Ms00), ( atom(C), \+ catch('$cpp_class_kw'(C, _), _, fail) -> assertz('$cpp_class_kw'(C, K)) ; true ),                                               % the traces fire only under '$cpp_trace'
     cpp_note_specials(C, Ms00),                                                                  % what the class DECLARES of its special members, before the record drops a deleted one (0.200)
     ( memberchk(final_class, Ms00), \+ '$cpp_final'(C) -> assertz('$cpp_final'(C)) ; true ),            % a class declared `final' (0.206): `__is_final' asks it
-    forall(( member(method(_, FSp, _, FM, _, _, _), Ms00), atom(FM), memberchk(final, FSp), \+ '$cpp_final_fn'(C, FM) ), assertz('$cpp_final_fn'(C, FM))),   % ... and its methods declared `final' (1.6.77): a derived class's declaration of the name is refused
+    forall(( member(method(_, FSp, _, FM, _, _, _), Ms00), atom(FM), memberchk(final, FSp), \+ '$cpp_final_fn'(C, FM) ), assertz('$cpp_final_fn'(C, FM))), ( member(dtor(_, DSp, _), Ms00), is_list(DSp), memberchk(final, DSp), \+ '$cpp_final_fn'(C, '$dtor') -> assertz('$cpp_final_fn'(C, '$dtor')) ; true ),   % ... and its methods declared `final' (1.6.77): a derived class's declaration of the name is refused
     ( memberchk(vis(VK), Ms00), \+ '$cpp_cls_vis'(C, _) -> assertz('$cpp_cls_vis'(C, VK)) ; true ),   % its visibility (1.6.196), its implicit members', its tables' and its typeinfo's (ir_cls_vis/2)
     ( member(cppattr(What, At), Ms00), \+ '$cpp_attr'(C, What, At), assertz('$cpp_attr'(C, What, At)), fail ; true ),   % its attributes and its members' (1.6.196, ir_type_nodiscard/2)
     ( memberchk(abi_tag(Ts), Ms00), \+ '$cpp_abi_tag'(C, _) -> assertz('$cpp_abi_tag'(C, Ts)) ; true ),   % its ABI tags (0.236), which the mangler spells
@@ -650,7 +671,7 @@ cpp_fwd_member(Base, N, Ms0, L, F) :-
     \+ ccl_deleted_body(Body0, _), Body0 \== default, \+ memberchk(requires(_), Qs0), \+ memberchk(explicit_this(_, _), Qs0),
     \+ cpp_fwd_hidden(Base, Ms0, N, Qs0, V, Ps0), ( TPs == none, cpp_fwd_virtual(Base, N, Qs0, Ps0, V) -> Virt = yes ; Virt = no ),
     findall(Q, ( member(Q, Qs0), ( Q == const ; Q == 'volatile' ; Q == 'static' ; Q == noexcept ; Q = noexcept(_) ; Q = refq(_) ; Q = trailing(_) ) ), Qs1),
-    ( memberchk(closure, Qs0), \+ memberchk(const, Qs1) -> Qs = [const|Qs1] ; Virt == yes -> Qs = [forwarded|Qs1] ; Qs = Qs1 ),   % a lambda's operator() is const unless mutable, which the closure mark stands for
+    ( Virt == yes -> Qs = [forwarded|Qs1] ; Qs = Qs1 ),
     cpp_fwd_params(Ps0, TNs, 1, Ps, As),
     ( memberchk(static, Qs) -> Call = call(scoped([Base], N), As) ; Virt == yes -> findall(X, ( member(X, [const, volatile]), memberchk(X, Qs) ), Cv), Call = call(arrow(cast(ptr([], base(Cv, [typedef(Base)])), this), N), As) ; memberchk(refq(rvalue), Qs) -> Call = call(member(move(deref(this)), scoped([Base], N)), As) ; Call = call(arrow(this, scoped([Base], N)), As) ),   % (a `&&' one on an rvalue, 1.6.281)
     ( Ret = base(_, [void]) -> Stmt = expr(L, Call) ; Stmt = return(L, Call) ),

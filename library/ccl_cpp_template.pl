@@ -131,23 +131,42 @@ cpp_instantiate_type(N, Args, T) :- cpp_targs_check(N, Args), cpp_instantiate_ty
 %% `tc<int, int>' and `tc<>' over `template <class T> struct tc', `tc<1>' and `te<int, int>' over a `template <class T, int N>' made instances with no word; each is
 %% clang++'s, with the template's or the parameter's place. A pack takes what is left, a default, a redeclaration's among them, stands for what is not
 %% given, and an argument that the walk cannot tell a type from a value is taken
-cpp_targs_check(N, Args) :- ( nb_getval('$cpp_in_lib', no), atom(N), is_list(Args), catch(cpp_targs_fault(N, Args, W, Nt), _, fail) -> nb_setval('$ir_fail_note', Nt), cpp_refuse_stmt(fault(W)) ; true ).
+cpp_targs_check(N, Args) :- ( nb_getval('$cpp_in_lib', no), atom(N), is_list(Args), catch(cpp_targs_fault(N, Args, W, Nt), _, fail) -> nb_setval('$ir_fail_note', Nt), cpp_targs_refuse(W) ; true ).
+cpp_targs_refuse(W0) :- ( W0 = at(Pl, W) -> ( nb_current('$ccl_src_file', F), catch(dr_en_part_line(Pl, F, L), _, fail) -> cpp_refuse(L, fault(W)) ; cpp_refuse_stmt(fault(W)) ) ; cpp_refuse_stmt(fault(W0)) ).
+%% ... an alias template's argument for its template template parameter (1.6.291)
+cpp_targs_fault(N, Args, W, gnotes(Ns)) :- cpp_class_template(N, TPs0, typedef(_, _)), memberchk(ttp(_, _), TPs0), cpp_lib_origin(N, no), cpp_targs_params(TPs0, TPs), nth0(J, Args, A1), nth0(J, TPs, tparam(template, P2, _)), memberchk(ttp(P2, In), TPs0), cpp_ttp_unfit(In, A1, tparam(N, P2), W, Ns), !.
 cpp_targs_fault(N, Args, W, Nt) :- cpp_class_template(N, TPs0, Item), \+ Item = typedef(_, _), cpp_lib_origin(N, no), cpp_targs_fault_(N, TPs0, Args, class, 0, W, Nt).
 %% ... an alias template's that a class has, at its declaration's line (1.6.214)
-cpp_alias_targs_check(N, Args) :- ( nb_getval('$cpp_in_lib', no), is_list(Args), catch(( cpp_targs_params(N, TPs, in(alias, N, L)), cpp_targs_fault_(N, TPs, Args, alias, L, W, Nt) ), _, fail) -> nb_setval('$ir_fail_note', Nt), cpp_refuse_stmt(fault(W)) ; true ).
-cpp_targs_fault_(N, TPs0, Args, Kd, AL, W, Nt) :- cpp_targs_fault_at(N, TPs0, Args, Kd, AL, W, At, Ps), ( Ps == [] -> Nt = gnotes([]) ; Nt = gnotes([n(At, Ps)]) ).
+cpp_alias_targs_check(N, Args) :- ( nb_getval('$cpp_in_lib', no), is_list(Args), catch(( cpp_targs_params(N, TPs, in(alias, N, L)), cpp_targs_fault_(N, TPs, Args, alias, L, W, Nt) ), _, fail) -> nb_setval('$ir_fail_note', Nt), cpp_targs_refuse(W) ; true ).
+cpp_targs_fault_(N, TPs0, Args, Kd, AL, W, Nt) :- cpp_targs_fault_at(N, TPs0, Args, Kd, AL, W, At, Ps), ( At = notes(Ns) -> Nt = gnotes(Ns) ; Ps == [] -> Nt = gnotes([]) ; Nt = gnotes([n(At, Ps)]) ).
 cpp_targs_fault_at(N, TPs0, Args, Kd, AL, W, At, Ps) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ),
     cpp_targs_params(TPs0, TPs), ( sub_atom(N, _, 1, _, '.'), atomic_list_concat(Ss, '.', N), last(Ss, B) -> true ; B = N ), length(Args, NA), length(TPs, NP),
     (   \+ ( last(TPs, tparam(K, _, _)), cpp_pack_kind(K) ), NA > NP -> W = ['too many template arguments for ', Kd, ' template \'', B, '\''], ( AL > 0 -> At = line(AL) ; At = tmpl(B) ), Ps = ['template is declared here']
     ;   nth0(I, TPs, tparam(K1, _, none)), \+ cpp_pack_kind(K1), I >= NA, \+ ( '$cpp_tmpl'(N, TPs1, _), cpp_targs_params(TPs1, TPs2), nth0(I, TPs2, tparam(_, _, D)), D \== none ) -> W = ['too few template arguments for ', Kd, ' template \'', B, '\''], ( AL > 0 -> At = line(AL) ; At = tmpl(B) ), Ps = ['template is declared here']
     ;   nth0(J, TPs, tparam(pack, P2, _)), memberchk(ttp(P2, _), TPs0), nth0(J1, Args, A1), J1 >= J, cpp_targ_misfits(template, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = []   % a pack of templates
     ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_misfits(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), ( K2 == template -> Ps = [] ; Ps = ['template parameter is declared here'] )
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_unconv(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = ['template parameter is declared here']
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(template, P2, _)), memberchk(ttp(P2, In), TPs0), ( AL > 0 -> Pl = line(AL) ; Pl = tparam(B, P2) ), cpp_ttp_unfit(In, A1, Pl, W, Ns), At = notes(Ns), Ps = []
     ;   \+ ccl_std_at_least(20), nth0(J, Args, A1), nth0(J, TPs, tparam(K2, _, _)), compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), ( RT = ptr(_, _) ; RT = ref(_, _) ), cpp_targ_unfit(RT, KT, A1, W0) )), _, fail), W = [W0], At = none, Ps = [] ).   % (1.6.219)
+%% A TEMPLATE WHOSE LIST DOES NOT TAKE WHAT THE TEMPLATE TEMPLATE PARAMETER'S NAMES ([temp.arg.template]/3 and /4, P0522; 1.6.291): `S<P>' of `template <template <class> class C> struct S' over a `template <class A, class B> struct P' was an
+%% instance with no word. The parameter's own list is read as arguments of the template: too many, too few, one of another kind; a pack on either side takes the rest. The program's templates alone
+cpp_ttp_unfit(In, A, Pl, W, Ns) :- is_list(In), cpp_ttp_named(A, X), cpp_lib_origin(X, no), cpp_class_template(X, XPs0, Item), cpp_targs_params(XPs0, XPs), cpp_targs_params(In, IPs), IPs \== [], length(IPs, NI), length(XPs, NX), ( sub_atom(X, _, 1, _, '.') -> atomic_list_concat(Ss, '.', X), last(Ss, B) ; B = X ), ( Item = typedef(_, _) -> Kd = 'alias template' ; Kd = 'class template' ),
+    \+ ( member(tparam(K0, _, _), IPs), cpp_pack_kind(K0) ), nb_getval('$cpp_line', CL), integer(CL), Hd = [n(line(CL), ['template template argument has different template parameters than its corresponding template template parameter']), n(Pl, ['previous template template parameter is here'])],
+    (   \+ ( member(tparam(K1, _, _), XPs), cpp_pack_kind(K1) ), NI > NX -> W = ['too many template arguments for ', Kd, ' \'', B, '\''], append(Hd, [n(tmpl(B), ['template is declared here'])], Ns)
+    ;   nth0(I, XPs, tparam(K2, _, none)), I >= NI, \+ cpp_pack_kind(K2), \+ ( '$cpp_tmpl'(X, TPs1, _), cpp_targs_params(TPs1, TPs2), nth0(I, TPs2, tparam(_, _, D)), D \== none ) -> W = ['too few template arguments for ', Kd, ' \'', B, '\''], append(Hd, [n(tmpl(B), ['template is declared here'])], Ns)
+    ;   nth0(I, IPs, tparam(K3, _, _)), ( nth0(I, XPs, tparam(K4, XP, _)) -> true ; last(XPs, tparam(K4, XP, _)) ), cpp_ttp_kind(K3, KA), cpp_ttp_kind(K4, KB), KA \== KB, ( KB == value, KA == type -> W = at(Pl, ['template argument for non-type template parameter must be an expression']) ; KB == type, KA == value, W = at(Pl, ['template argument for template type parameter must be a type']) ),
+        ( atom(XP), XP \== anon -> XPl = tparam(B, XP) ; XPl = tmpl(B) ), append(Hd, [n(XPl, ['template parameter is declared here'])], Ns) ), !.
+cpp_ttp_named(A, X) :- ( A = tname(X) ; A = id(X) ; A = base(_, [typedef(X)]) ), atom(X), !.
+cpp_ttp_kind(type, type).
+cpp_ttp_kind(pack, type).
+cpp_ttp_kind(template, template).
+cpp_ttp_kind(vpack(_), value) :- !.
+cpp_ttp_kind(K, value) :- compound(K).
 %% ... and a function template's written ones, which make the candidate none ([temp.arg.explicit]/2, [temp.deduct.general]/2): more than it takes, or one of another kind
 cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ), cpp_targs_params(TPs0, TPs), length(Args, NA), length(TPs, NP),
     (   \+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ), NA > NP -> How = many, P = none
     ;   ( append(Pre, [tparam(K9, P9, D9)|_], TPs), cpp_pack_kind(K9) -> ( K9 == pack, \+ memberchk(ttp(P9, _), TPs0) -> K8 = type ; K9 = vpack(K8) -> true ; K8 = template ), length(Pre, N9), findall(tparam(K8, P9, D9), ( between(1, NA, X9), X9 > N9 ), Es), append(Pre, Es, TPs2) ; TPs2 = TPs ),   % the pack takes every argument after its place, `template <class... Ts, bool F = false>'
-        nth0(J, Args, A1), nth0(J, TPs2, tparam(K2, P, _)), ( cpp_targ_misfits(K2, A1, [W]) -> true ; compound(K2), \+ cpp_pack_kind(K2), A1 = id(V), atom(V), cpp_local(V), \+ ( catch(cpp_targ_bound(K2, A1, A2), _, fail), ( A2 \= id(_) -> true ; cpp_tpo_name(A2) ) ), W = 'non-type template argument is not a constant expression' ; compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), cpp_targ_unfit(RT, KT, A1, W) )), _, fail) ) -> How = kind(W) ).
+        nth0(J, Args, A1), nth0(J, TPs2, tparam(K2, P, _)), ( cpp_targ_misfits(K2, A1, [W]) -> true ; K2 == template, memberchk(ttp(P, In), TPs0), cpp_ttp_unfit(In, A1, line(0), W9, _), ( W9 = at(_, W8) -> true ; W8 = W9 ), atomic_list_concat(W8, W) -> true ; compound(K2), \+ cpp_pack_kind(K2), A1 = id(V), atom(V), cpp_local(V), \+ ( catch(cpp_targ_bound(K2, A1, A2), _, fail), ( A2 \= id(_) -> true ; cpp_tpo_name(A2) ) ), W = 'non-type template argument is not a constant expression' ; compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), cpp_targ_unfit(RT, KT, A1, W) )), _, fail) ) -> How = kind(W) ).
 %% ... or whose value its parameter's type does not take, a converted constant ([temp.arg.nontype]/2; 1.6.214): `f<1.5>()', `g<300>()' of a `char' and `h<0>()' of an `int *' were
 %% called with the value cut to the type, with no word; the read's faulty arguments are asked (ccl_targ_const/2)
 cpp_targ_unfit(ptr(_, _), KT, A, W) :- ( A = int(_) -> ir_type_aka(KT, T), atomic_list_concat(['conversion from \'int\' to \'', T, '\' is not allowed in a converted constant expression'], W) ; A = str(_), W = 'pointer to subobject of string literal is not allowed in a template argument' ), !.
@@ -160,6 +179,8 @@ cpp_targ_unfit(RT, KT, A, W) :- ccl_is_integer(RT), ( nb_current('$ccl_targ_faul
     ;   ( ccl_is_bool_type(RT) -> \+ memberchk(V, [0, 1]) ; ccl_cv_wrapped(RT, V, V1), V1 \== V ), atomic_list_concat(['non-type template argument evaluates to ', V, ', which cannot be narrowed to type \'', T, '\''], W) ).
 cpp_targ_part(index(E, I), S) :- !, ccl_const_eval(I, K), ( E = id(S0) -> atom(S0), catch(( ccl_type_of(E, T), ccl_resolve_type(T, arr(_, _)) ), _, fail) ; cpp_targ_part(E, S0) ), atomic_list_concat([S0, '[', K, ']'], S).
 cpp_targ_part(member(E, F), S) :- atom(F), ( E = id(S0) -> atom(S0) ; cpp_targ_part(E, S0) ), atomic_list_concat([S0, '.', F], S).
+%% ... a scoped enumeration's enumerator and a null pointer for an integral parameter ([temp.arg.nontype]/2, [expr.const]/10; 1.6.291): `S<E::A>' over `template <int N> struct S' was an instance of 0
+cpp_targ_unconv(K, A, ['value of type \'', AT, '\' is not implicitly convertible to \'', KT, '\'']) :- compound(K), \+ cpp_pack_kind(K), catch(cpp_type(K, T), _, fail), catch(ccl_resolve_type(T, R), _, fail), R = base(_, Rs), \+ ( member(Ry, Rs), compound(Ry) ), ccl_is_arith(R), ( A == nullptr -> AT = 'std::nullptr_t' ; compound(A), cpp_scoped_enum_typed(A, AT) ), ir_type_text(T, KT), !.
 cpp_targs_params(TPs0, TPs) :- findall(tparam(K, P, D), member(tparam(K, P, D), TPs0), TPs).
 cpp_targ_misfits(type, A, ['template argument for template type parameter must be a type']) :- !, cpp_targ_kind(A, value).
 cpp_targ_misfits(template, A, ['template argument for template template parameter must be a class template or type alias template']) :- !, ( A = int(_) -> true ; cpp_targ_kind(A, value) -> true ; A = base(_, [S|_]), atom(S) -> cpp_targ_kind(A, type) ; A = base(_, [typedef(X)]), atom(X), ( cpp_type_name_only(X) -> true ; \+ ccl_known_template(X), catch(ccl_tag(X, _), _, fail) ), \+ catch('$cpp_inst'(X, _), _, fail) ).
@@ -309,7 +330,7 @@ cpp_type(T0, _) :- nb_current('$cpp_amb_any', yes), cpp_amb_in(T0, SN), !, cpp_a
 %% compared a name with a type and answered 0 for every pointer. One door for every road.
 cpp_type(base(Q, [typedef(id(N))]), T) :- !, cpp_type(base(Q, [typedef(N)]), T).
 cpp_type(base(Q, [typedef(tmpl(N, Args))]), T) :- atom(N), cpp_nested_template(N, MN), !, cpp_type(base(Q, [typedef(tmpl(MN, Args))]), T).   % a MEMBER CLASS TEMPLATE named bare in its class (cpp_nested_template_put)
-cpp_type(base(Q, [typedef(scoped(Path, tmpl(N, Args)))]), T) :- atom(N), cpp_scope_class(Path, C), cpp_nested_template_of(C, N, MN), !, cpp_type(base(Q, [typedef(tmpl(MN, Args))]), T).   % ... or through its class
+cpp_type(base(Q, [typedef(scoped(Path, tmpl(N, Args)))]), T) :- atom(N), cpp_scope_class(Path, C), cpp_nested_template_of(C, N, MN), !, ( atom(C) -> ( cpp_class_ctx(Cx) -> true ; cpp_body_ctx(Cx) ), cpp_check_access(Cx, C, N) ; true ), cpp_type(base(Q, [typedef(tmpl(MN, Args))]), T).   % ... or through its class
 cpp_type(base(Q, [typedef(scoped(Path, tmpl(N, Args)))]), T) :-                            % C::template _Select<A, B>: the class's member ALIAS template, in the class's own words
     cpp_scope_class(Path, C0), cpp_member_alias_of(C0, N, C, TPs, T0), !,   % ... its own, or a BASE's (0.109): libc++'s `_ITER_CONCEPT' is `__iter_concept_cache<I>::type::template _Apply<I>', the tester's alias through two bases
     cpp_targ_values(Args, Args1), cpp_bind_targs(TPs, Args1, B), cpp_in_class(C, ( cpp_subst(T0, B, T1), cpp_type(T1, T2) )), cpp_merge_quals(Q, T2, T).
@@ -852,6 +873,7 @@ cpp_instantiate_class_(N, Args, Name) :-
     ( cpp_bind_targs(TPs, Args, B) -> true ; cpp_trace(bind_failed(N)), fail ),
     cpp_constraints_of('class template', N, TPs, B),
     ( cpp_class_instance_name(N, TPs, B, Name) -> ( nb_current('$cpp_where', W1) -> true ; W1 = top ), cpp_trace(want(Name, in(W1))) ; cpp_trace(name_failed(N)), fail ),
+    ( nb_getval('$cpp_in_lib', no), catch('$cpp_spec'(N, [_|_], _, _), _, fail), \+ catch('$cpp_lib'(N), _, fail), \+ cpp_instance_done(Name) -> b_setval('$cpp_tie_args', as(Args)), ( cpp_full_args(TPs, B, FullA), cpp_pick_spec(N, FullA, _, _) -> true ; true ), b_setval('$cpp_tie_args', none) ; true ),   % (an ambiguity is said where the instance is asked, 1.6.291)
     assertz('$cpp_iname'(N, Args, Name)),
     ( '$cpp_nested_tmpl'(EC, _, N) -> cpp_encloses(Name, EC) ; true ),   % an instance of a MEMBER class template is enclosed by the class that holds the template
     (   cpp_instance_done(Name) -> true
@@ -1503,8 +1525,15 @@ cpp_pick_spec(N, Args, SB, Item) :-
     %% `traits_type::copy' was a call to nothing. A declared-only specialization still stands where none is defined
     %% (an incomplete type a template argument may name).
     ( findall(M, ( member(M, Ms0), M = m(_, _, I2, _), cpp_template_class_def(I2) ), [D|Ds]) -> Ms = [D|Ds] ; Ms = Ms0 ),
-    cpp_most_special(Ms, Ms, m(TPs1, _, Item, SB0)),
+    cpp_most_special(Ms, Ms, M1), M1 = m(TPs1, _, Item, SB0), cpp_spec_tied(N, Args, Ms, M1),
     cpp_vbinds_typed(TPs1, SB0, SB).   % ITS VALUE PARAMETERS OF THEIR TYPES (0.205; [temp.arg.nontype]/1, as the primary's are since 0.199): `S<T[N]>' over `int[7]' with `size_t N' binds `7ul', where the bound was an `int' and `decltype(S<int[7]>::n)' of `static constexpr auto n = N;' no `const size_t'
+%% ... TWO OF WHICH NONE IS MORE SPECIALIZED ARE AMBIGUOUS ([temp.spec.partial.match]/1; 1.6.291): `S<int, int>' over `S<T, int>' and `S<int, U>' was the first declared, with no word. Asked of the program's own templates whose
+%% patterns have no name that the arguments do not give, no alias and no constraint
+cpp_spec_tied(N, Args, Ms, M) :- Ms = [_, _|_], nb_getval('$cpp_in_lib', no), \+ catch('$cpp_lib'(N), _, fail), cpp_spec_plain(M), member(Y, Ms), Y \== M, cpp_spec_plain(Y), \+ cpp_more_special(M, Y), \+ cpp_more_special(Y, M), !,
+    findall(n(L, ['partial specialization matches [with ', BS, ']']), ( member(m(TPs, _, It, B), Ms), arg(1, It, L), integer(L), cpp_del_binds(TPs, B, _, BS) ), Ns), ( cpp_variable_template(N) -> T = N ; ( nb_current('$cpp_tie_args', as(Args1)) -> true ; Args1 = Args ), findall(T1, ( member(A, Args1), cpp_rc_targ_text(A, T1) ), Ts), atomic_list_concat(Ts, ', ', TT), atomic_list_concat([N, '<', TT, '>'], T) ),
+    cpp_refuse_prog(with_notes(fault(['ambiguous partial specializations of \'', T, '\'']), Ns)).
+cpp_spec_tied(_, _, _, _).
+cpp_spec_plain(m(TPs, Pat, _, _)) :- \+ memberchk(requires(_), TPs), \+ ( ck_sub_term(X, Pat), compound(X), ( functor(X, F, _), memberchk(F, [scoped, decltype, bin, call, cond, sizeof_type, neg, not]) ; X = tmpl(A, _), atom(A), \+ memberchk(tparam(_, A, _), TPs), \+ catch(cpp_class_template(A, _, _), _, fail) ) ).
 %% A PARTIAL SPECIALIZATION'S ARGUMENT LIST IS FILLED FROM THE PRIMARY'S DEFAULTS ([temp.spec.partial]): libc++
 %% writes `template <class _Tp, class _Up, class = void> inline const bool __is_trivially_equality_comparable_impl
 %% = false;' and specializes it `<_Tp, _Tp>' -- TWO arguments where the primary takes three -- so the pattern's

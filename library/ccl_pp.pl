@@ -1188,10 +1188,15 @@ pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     ;   T = tok(id, VK, _), M \== marks, memberchk(VK, [introduced, deprecated, obsoleted]), pp_avail_version(Xs, E, V, Xs2) -> Out0 = [T, E, V|Out1], pp_toks(M, Xs2, Ls, Ls1, Out1, Out)   % an availability attribute's version, no constant (1.6.163, pp_avail_version/4)
     ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), \+ nb_current('$pp_spelled_out', yes), pp_num_fault(Cs, W) -> pp_num_refuse(L, W, n(Cs, HS)), Out0 = [tok(id, '$rc_num', L)|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
     ;   T = tok(lit, Sa, L), M \== marks, nb_current('$pp_strs', [_|_]), pp_str_said(Sa, HS, L), fail
+    ;   T = tok(lit, _, L), M \== marks, Xs = [tok(id, Sj, L)|_], ccl_lang(cpp), pp_sfx_joined(HS, Sj, F) -> pp_sfx_refuse(F, L), Out0 = [T|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % (1.6.291, pp_sfx_joined/3)
     ;   T = tok(id, N, L), nb_current('$pp_poison', Pz), Pz \== [], memberchk(N, Pz), pp_name_marks(HS, _, HS0), \+ ( member(Hx, HS0), ( atom(Hx) ; Hx = '$was'(_) ) ), \+ ( nb_current('$pp_poison_at', PF-L), pp_current_file(PF) ), pp_poison_use(L) -> true   % a poisoned name in the text, clang's words (1.6.84); one that a macro of earlier gives is no use of it, as GCC has it
     ;   T = tok(K, N, L), ( K == id ; K == kw ), \+ memberchk(N, HS), pp_expand(N, L, HS, Xs, Ls, Xs1, Ls2) -> ( nb_current('$pp_marks', [_|_]), pp_says(MF) -> pg_mark_use(N, L, HS, MF) ; true ), pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
     ;   M == marks -> ( T = tok(id, '_Pragma', _) -> ( X = h(_, HSp) -> Y = h(T, ['$parg'(_)|HSp]) ; Y = h(T, ['$parg'(_)]) ) ; Y = X ), Out0 = [Y|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a _Pragma of an argument, whose words have no note of the scratch space
     ;   Out0 = [T|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out) ).
+%% A NAME AGAINST A LITERAL'S CLOSING QUOTE IS ITS SUFFIX IN C++ ([lex.ext]/10; 1.6.291): `"%"PRId64', `"x"A"y"' and `operator""x' took the name for a word of its own; clang++ says an error and reads on so. None that begins with `_' or that the
+%% standard library's operators have; the program's files alone, the literal and the name as the line has them
+pp_sfx_joined(HS, S, F) :- ( HS == [] ; HS == ['$sp'] ), \+ sub_atom(S, 0, 1, _, '_'), \+ dr_suffix_valid(S), \+ nb_current('$ccl_lib_unit', yes), pp_current_file(F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !.
+pp_sfx_refuse(F, L) :- E = error(refusal('invalid suffix on literal; C++11 requires a space between literal and identifier [-Wreserved-user-defined-literal]', here(F, L)), _), ( ccl_rc_on -> ccl_soft(E) ; throw(E) ).
 %% AN AVAILABILITY ATTRIBUTE'S VERSION IS NO CONSTANT (1.6.162; clang's ParseAvailabilityAttribute and its version tuple):
 %% `introduced=10.15.4', `deprecated=10.15.2' and `obsoleted=' take a version of one to three numbers, dots or underscores
 %% between them, which the 1.6.85 check of a pp-number refused as `invalid suffix '.4' on floating constant' -- and Apple's

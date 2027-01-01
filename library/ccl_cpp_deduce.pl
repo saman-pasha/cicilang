@@ -565,7 +565,10 @@ cpp_targs_params(N, TPs, in(class, S, L)) :- atom(N), '$cpp_nested_tmpl'(_, S, N
 cpp_targs_params(N, TPs, N) :- cpp_class_template(N, TPs, _).
 cpp_targs_faulty_([tparam(K, P, _)|TPs], N, [A|As]) :- \+ cpp_pack_kind(K), !, cpp_targ_faulty(K, P-N, A), cpp_targs_faulty_(TPs, N, As).
 cpp_targs_faulty_(_, _, _).
-cpp_targ_faulty(K, At, A) :- ( nb_current('$ccl_targ_faults', Fs), Fs \== [], K = base(_, _), member(f(E, V), Fs), E == A, catch(cpp_type(K, KT), _, fail), catch(ccl_is_integer(KT), _, fail) -> cpp_targ_faulty_(V, KT, At) ; true ).
+cpp_targ_faulty(K, _, A1) :- nb_current('$ccl_targ_faults', Fs), Fs \== [], ( A1 = '$tref'(A) -> true ; A = A1 ), ( ( K = ptr(_, _) ; K = base(_, [auto]) ) -> A = addr(id(_)), W = pointer ; ( K = ref(_, _) ; K = rref(_, _) ), A = id(_), W = reference ), findall(aut(N0, L0, DL0), ( member(f(E, aut(N0, L0, DL0)), Fs), E == A ), As), As = [_|_], ( nb_current('$cpp_line', CL), memberchk(aut(N, CL, DL), As) -> L = CL ; As = [aut(N, L, DL)|_] ), !,   % (1.6.291, ccl_targ_auto/4)
+    nb_getval('$ccl_src_file', F), ccl_ref_note(F, L, ['non-type template argument is not a constant expression'], [n(F, L, [W, ' to \'', N, '\' is not a constant expression']), n(F, DL, ['declared here'])]), cpp_refuse(0, targ_not_constant).
+cpp_targ_faulty(K, _, A) :- nb_current('$ccl_targ_faults', Fs), compound(K), member(f(E, und(N)), Fs), E == A, !, cpp_refuse(0, undeclared_use(N)).
+cpp_targ_faulty(K, At, A) :- ( nb_current('$ccl_targ_faults', Fs), Fs \== [], K = base(_, _), member(f(E, V), Fs), E == A, V \= aut(_, _, _), catch(cpp_type(K, KT), _, fail), catch(ccl_is_integer(KT), _, fail) -> cpp_targ_faulty_(V, KT, At) ; true ).
 cpp_targ_faulty_(none, _, _) :- !, cpp_refuse(0, targ_not_constant).
 cpp_targ_faulty_(fp(FA), KT, P-N) :- !, ir_type_aka(KT, A), cpp_refuse(0, targ_conversion(FA, A, P, N)).
 cpp_targ_faulty_(V, KT, _) :- ( ccl_resolve_type(KT, RT), ( ccl_is_bool_type(RT) -> true ; catch(ccl_cv_wrapped(RT, V, V1), _, fail), V1 \== V ) -> ir_type_aka(KT, A), cpp_refuse(0, targ_narrowed(V, A)) ; true ).
@@ -1312,6 +1315,9 @@ cpp_subst_elems([pack_zip(Bp, X)|Xs], B, Ys) :- !, append(Bp, B, B2),
     (   cpp_later_names(X, B2, []) -> cpp_expand_pack(X, B2, Es), cpp_subst_elems(Xs, B, Ys1), append(Es, Ys1, Ys)
     ;   cpp_subst_elems([pack(X)], B2, [Z]), cpp_subst_elems(Xs, B, Ys1), Ys = [Z|Ys1] ).   % still waiting: deferred again, with more of its packs bound
 cpp_subst_elems([pack(X)|Xs], B, Ys) :- cpp_pack_names(X, B, [_|_]), !, cpp_expand_pack(X, B, Es), cpp_subst_elems(Xs, B, Ys1), append(Es, Ys1, Ys).
+%% ... AN INITIALIZER LIST'S ITEM AND A TRAIT'S ARGUMENT WAIT SO TOO (1.6.291): `int a[] = { (T(u))... };' in a member template over its own `U... u' and its class's `T...' was `not lowered yet: pack_unexpanded(u)', a valid program refused
+cpp_subst_elems([W0|Xs], B, [W|Ys]) :- cpp_pack_held(W0, pack(X), Y, W), cpp_pack_names(X, B, [_|_]), cpp_later_names(X, B, [_|_]), !, cpp_subst_elems([pack(X)], B, [Y]), cpp_subst_elems(Xs, B, Ys).
+cpp_subst_elems([W0|Xs], B, Ys) :- cpp_pack_held(W0, P, Y, W), P = pack_zip(_, _), !, cpp_subst_elems([P], B, Es), findall(W, member(Y, Es), Ws), cpp_subst_elems(Xs, B, Ys1), append(Ws, Ys1, Ys).
 cpp_subst_elems(['$braced'(X)|Xs], B, Ys) :- ( X = pack(_) ; X = pack_zip(_, _) ), !, cpp_subst_elems([X], B, Es), ( Es = [E1|Er] -> Es1 = ['$braced'(E1)|Er] ; Es1 = Es ), ( Es1 == [], Xs = [X2|Xs2] -> cpp_subst_elems(['$braced'(X2)|Xs2], B, Ys) ; cpp_subst_elems(Xs, B, Ys1), append(Es1, Ys1, Ys) ).   % A BRACED MEM-INITIALIZER OF A PACK, `a{t...}' (1.6.156): one element keeps the braces' mark, its narrowing asked (cpp_braced_args/3)
 cpp_subst_elems([base(A, pack(Q0))|Xs], B, Ys) :- atom(Q0), memberchk(Q0-Pk, B), cpp_pack_list(Pk, L), !,   % A BASE CLAUSE THAT IS A BARE PACK, `struct overloaded : Ts... {' (0.121): the reader writes the pack's name as an atom, the pattern below is a template-id or a path, and the atom named no pack to it -- every base of the expansion is the class its element is bound to (cpp_bound_base), as a single parameter's base is
     findall(base(A, X), ( member(E, L), cpp_bound_base(E, X) ), Bs), cpp_subst_elems(Xs, B, Ys1), append(Bs, Ys1, Ys).
@@ -1325,6 +1331,8 @@ cpp_subst_elems([item(D, pack(V))|Xs], B, Ys) :- cpp_pack_names(V, B, [_|_]), !,
 cpp_subst_elems([type(pack(T))|Xs], B, Ys) :- cpp_pack_names(T, B, [_|_]), !, cpp_expand_pack(T, B, Ts), findall(type(T1), member(T1, Ts), Ss), cpp_subst_elems(Xs, B, Ys1), append(Ss, Ys1, Ys).   % a builtin trait's argument: `__is_constructible(_Tp, _Args...)', which is how libc++ writes is_constructible
 cpp_subst_elems([param(pack(T), N)|Xs], B, Ys) :- cpp_pack_names(T, B, [_|_]), !, cpp_expand_pack(T, B, Ts), cpp_number_params(Ts, N, 1, Ps), cpp_subst_elems(Xs, B, Ys1), append(Ps, Ys1, Ys).
 cpp_subst_elems([X|Xs], B, [Y|Ys]) :- cpp_subst(X, B, Y), cpp_subst_elems(Xs, B, Ys).
+cpp_pack_held(item(D, P), P, Y, item(D, Y)) :- compound(P).
+cpp_pack_held(type(P), P, Y, type(Y)) :- compound(P).
 cpp_later_names(X, B, Ns) :- findall(P, ( member(P-'$later', B), cpp_names_in(X, P) ), Ns).
 %% a pattern over a bound pack and a pack that waits ('$later'): the bound packs' bindings kept for its expansion, the
 %% rest substituted now (the expansion's pack_zip and the fold's fold_zip, 0.201)
@@ -1417,10 +1425,12 @@ cpp_own_ids(X, S, Y) :- compound(X), !, X =.. [F|As], cpp_own_idss(As, S, Bs), Y
 cpp_own_ids(X, _, X).
 cpp_own_idss([], _, []).
 cpp_own_idss([A|As], S, [B|Bs]) :- cpp_own_ids(A, S, B), cpp_own_idss(As, S, Bs).
+%% ... the first of these names that the pattern has
+cpp_pack_first(X, Ns, N) :- ( atom(X) -> memberchk(X, Ns), N = X ; compound(X), X =.. [_|As], member(A, As), cpp_pack_first(A, Ns, N) ), !.
 cpp_expand_pack(X0, B, Xs) :-
     cpp_pack_names(X0, B, Ns), ( Ns == [] -> cpp_refuse(0, pack_expansion_without_pack) ; true ),
     Ns = [N1|_], memberchk(N1-Pk1, B), cpp_pack_list(Pk1, L1), length(L1, K),
-    ( forall(member(N, Ns), ( memberchk(N-Pk, B), cpp_pack_list(Pk, L), length(L, K) )) -> true ; cpp_refuse(0, pack_lengths_differ(Ns)) ),   % ill-formed C++, and a silent failure here cost an afternoon (pair's piecewise delegation with `_I1' deduced empty beside `_Args1')
+    ( member(N2, Ns), memberchk(N2-Pk2, B), cpp_pack_list(Pk2, L2), length(L2, K2), K2 =\= K -> ( cpp_pack_first(X0, [N1, N2], N1a), N1a == N2 -> Np = [N2, N1, K2, K] ; Np = [N1, N2, K, K2] ), Np = [A1, A2, C1, C2], cpp_refuse(0, fault(['pack expansion contains parameter packs \'', A1, '\' and \'', A2, '\' that have different lengths (', C1, ' vs. ', C2, ')'])) ; true ),   % ill-formed C++, and a silent failure here cost an afternoon (pair's piecewise delegation with `_I1' deduced empty beside `_Args1')
     cpp_whole_packs(X0, Ns, B, X, Bw),
     findall(Xk, ( between(1, K, I), cpp_pack_select(B, Ns, I, Bk0), append(Bw, Bk0, Bk), cpp_subst(X, Bk, Xk) ), Xs).
 %% A NESTED EXPANSION OF THE PACK BEING EXPANDED SEES THE WHOLE PACK ([temp.variadic]/5: a pack named inside a nested
