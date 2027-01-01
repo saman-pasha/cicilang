@@ -894,7 +894,8 @@ cpp_agg_member(MT, _, _) :- ccl_resolve_type(MT, arr(_, ET)), cpp_class_of_type(
 cpp_agg_member(MT, yes(init([item(_, X)])), X) :- \+ ccl_resolve_type(MT, arr(_, _)), cpp_scalar_member_type(MT), !.   % a braced scalar, `{true}': its one item (never an array's list: cpp_scalar_type answers yes for an array)
 cpp_agg_member(_, yes(X), X) :- !.
 cpp_agg_member(_, no, init([])).
-cpp_eval_construct(T, CName, Args, V) :- cpp_eval_agg_kind(T, K), cpp_eval_agg_init(K, none, [], _, Z), cpp_ec_new(Z, Id), Env = ['$obj'-'$cell'(Id), '$t'('$obj')-T],
+cpp_eval_construct(T, CName, Args0, V) :- ( memberchk(init(_), Args0), catch(cpp_copies(call(id(CName), [addr(id('$obj'))|Args0]), call(id(CName), [_|Args9])), _, fail) -> Args = Args9 ; Args = Args0 ),   % (a braced argument is its parameter's value, 1.6.294: `constexpr M c({5});' was no constant)
+    cpp_eval_agg_kind(T, K), cpp_eval_agg_init(K, none, [], _, Z), cpp_ec_new(Z, Id), Env = ['$obj'-'$cell'(Id), '$t'('$obj')-T],
     cpp_eval_reduce(call(id(CName), [addr(id('$obj'))|Args]), Env, R), R \= call(_, _), cpp_ec_get(Id, V).
 cpp_fold_const_inits_(_, _, _, [], []).
 %% A CONSTEXPR POINTER OR REFERENCE HOLDS ITS VALUE TO THE EVALUATOR, AND IS MADE AT COMPILE TIME (1.6.196; [expr.const]/4, [dcl.constexpr]/10):

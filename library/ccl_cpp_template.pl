@@ -1784,7 +1784,7 @@ cpp_vt_value(N, Args, VT1, VB, I1, E) :-
 %% object of the program by clang++'s symbol, `_Z2gvIiE', made where it is first named; a full specialization's a definition of its own. The program's
 %% templates alone: a library's are values
 cpp_vt_object_type(N, VT1, B, I, K, T) :- cpp_lib_origin(N, no), cpp_subst(VT1, B, VT2), cpp_storage_off(VT2, VT3),
-    ( cpp_has_auto(VT3) -> ( cpp_vt_type(VT1, B, I, T) -> true ; catch(cpp_unevaluated(cpp_expr(none, I, I9)), _, fail), cpp_vt_type(VT1, B, I9, T) )   % (an auto one's by its walked initializer, a template's call or a lambda called in place, 1.6.294: `template <class T> constexpr auto lut = [] { std::array<T, 4> a{}; ... return a; }();')
+    ( cpp_has_auto(VT3) -> ( cpp_vt_type(VT1, B, I, T) -> true ; catch(cpp_unevaluated(cpp_expr(none, I, I9)), _, fail), cpp_vt_type(VT1, B, I9, T), \+ ( cpp_class_of_type(T, CT), atom(CT), sub_atom(CT, 0, _, _, 'lambda.') ) )   % (an auto one's by its walked initializer, a template's call or a lambda called in place, 1.6.294: `template <class T> constexpr auto lut = [] { std::array<T, 4> a{}; ... return a; }();')
     ; cpp_type(VT3, T0), cpp_size_by_init(T0, I, T) ), \+ T = fn(_, _, _),
     ( K == yes -> true ; \+ cpp_vt_const(T) -> true ; cpp_class_of_type(T, C), cpp_has_ctors(C) ), !.   % an array of constants is an object too, `arr<4>[1]', and one that a constructor makes
 %% ... AND A CONSTANT ONE WHOSE ADDRESS IS TAKEN: `&pi<double>', which was the address of its value's temporary

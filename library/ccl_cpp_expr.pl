@@ -252,10 +252,10 @@ cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !
 %% type parameter: the call it was, where the braces and the parentheses mean one thing.
 %% AN EMPTY BRACED TEMPORARY, `T{}' (reader 224): an array's of no item, each element zero, and any other the call road's,
 %% which took it as `T()' before -- the parenthesized form's own check of the value it makes not asked (cpp_paren_value_fault/2).
-%% A TEMPORARY OF A CLASS TEMPLATE'S INSTANCE OVER A LAMBDA (1.6.294; [temp.arg.nontype]/1, [expr.type.conv]/1): `Fn<[](int a) { return a * 2; }>{}(6)' was `expected '(' for function-style cast or type construction', the
+%% A TEMPORARY OF A CLASS TEMPLATE'S INSTANCE OVER A LAMBDA, a string literal or a class's value (1.6.294; [temp.arg.nontype]/1, [expr.type.conv]/1): `Fn<[](int a) { return a * 2; }>{}(6)' was `expected '(' for function-style cast or type construction', the
 %% closure being made where a type is resolved alone
-cpp_expr(Ctx, X0, E) :- ( X0 = braced_temp(call(tmpl(N, As), Vs)) -> B = yes ; X0 = call(tmpl(N, As), Vs), B = no ), atom(N), is_list(As), nb_getval('$cpp_in_lib', no), member(A, As), compound(A), functor(A, lambda, _), catch(( cpp_class_template(N, _, It), cpp_template_class_def(It) ), _, fail), !,
-    cpp_type(base([], [typedef(tmpl(N, As))]), T), ( cpp_class_of_type(T, C) -> true ; cpp_rec_tag(T, C) ), ( B == yes -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; cpp_expr(Ctx, call(id(C), Vs), E) ).
+cpp_expr(Ctx, X0, E) :- ( X0 = braced_temp(call(F0, Vs)) -> B = yes ; X0 = call(F0, Vs), B = no ), nonvar(F0), ( F0 = tmpl(N, As) -> Sc = no ; F0 = scoped(_, tmpl(N, As)), Sc = yes ), atom(N), is_list(As), nb_getval('$cpp_in_lib', no), member(A, As), compound(A), functor(A, AF, _), memberchk(AF, [lambda, str, wstr, u8str, u16str, u32str, braced_temp, compound_lit]),
+    ( Sc == yes -> catch(cpp_type(base([], [typedef(F0)]), T), error(not_lowered(_), _), fail) ; catch(( cpp_class_template(N, _, It), cpp_template_class_def(It) ), _, fail), cpp_type(base([], [typedef(F0)]), T) ), ( cpp_class_of_type(T, C) -> true ; cpp_rec_tag(T, C) ), !, ( B == yes -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; cpp_expr(Ctx, call(id(C), Vs), E) ).
 %% A braced list that a member of the program's aggregate takes no item of is the list's fault (cpp_default_ctor_fault/3: `Y{}'
 %% over a reference member, 1.6.62), of the braces with items too
 cpp_expr(Ctx, X0, E) :- ( X0 = braced_temp(call(F, [V])) ; X0 = call(F, [V]) ), ( F = id(N) ; F = scoped(_, N) ), atom(N), nb_getval('$cpp_in_lib', no), V \= init(_), cpp_value_called_type(F, T), cpp_empty_copy(Ctx, T, V, E), !.
@@ -1280,7 +1280,9 @@ cpp_uneval_bad(Op, KA, KB, _, _) :- memberchk(Op, ['*', '/']), !, ( KA == ptr ; 
 cpp_uneval_bad(Op, KA, KB, _, _) :- memberchk(Op, ['%', '&', '|', '^', '<<', '>>']), !, \+ ( KA == int, KB == int ).
 cpp_uneval_bad('+', KA, KB, _, _) :- !, ( KA == ptr, KB \== int ; KB == ptr, KA \== int ), !.
 cpp_uneval_bad('-', KA, KB, _, _) :- !, ( KA == ptr, KB == fp ; KB == ptr, KA \== ptr ), !.
-cpp_uneval_bad(Op, KA, KB, A, B) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '<=>']), ( KA == ptr, KB \== ptr, B \== int(0) ; KB == ptr, KA \== ptr, A \== int(0) ), !.
+cpp_uneval_bad(Op, KA, KB, A, B) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '<=>']), ( KA == ptr, KB \== ptr, \+ cpp_uneval_zero(B) ; KB == ptr, KA \== ptr, \+ cpp_uneval_zero(A) ), !.
+%% ... a null pointer constant, `0L' and NULL too
+cpp_uneval_zero(E) :- nonvar(E), ( E = cast(base(_, _), X) -> cpp_uneval_zero(X) ; E =.. [F, 0], memberchk(F, [int, uint, long, ulong, llong, ullong]) ), !.
 cpp_ptr_operands(Op, A, B) :- cpp_memptr_operands(Op, A, B), fail.
 cpp_ptr_operands(Op, A, B) :-
     (   memberchk(Op, ['+', '-', '==', '!=', '<', '>', '<=', '>=', '<=>']), cpp_cxx_strict, cpp_sure_operand(A), cpp_sure_operand(B),

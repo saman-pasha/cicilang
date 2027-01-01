@@ -2200,7 +2200,7 @@ ccl_guide_type(L, N, T) :- ( ccl_prog_text, compound(T), \+ ( T = base(_, [typed
 ccl_guide_text(base([], [typedef(tmpl(M, As))]), S) :- !, atom(M), is_list(As), findall(A, ( member(A0, As), cpp_src_targ(A0, A) ), Ts), length(As, K), length(Ts, K), atomic_list_concat(Ts, ', ', AS), atomic_list_concat([M, '<', AS, '>'], S).
 ccl_guide_text(T, S) :- catch(ir_type_text(T, S), _, fail), atom(S).
 %% `if constexpr' and `if consteval' that stand outside a template, by their lines: the branch that is not taken is checked there ([stmt.if]/2; 1.6.294, cpp_ifc_dropped/2)
-ccl_ifc_plain(L) :- ( ccl_prog_text, \+ ccl_use_in_tmpl -> ( nb_current('$ccl_ifc_plain', Ls) -> true ; Ls = [] ), nb_setval('$ccl_ifc_plain', [L|Ls]) ; true ).
+ccl_ifc_plain(L) :- ( ccl_prog_text, \+ ccl_use_in_tmpl, \+ nb_current('$ccl_gen_lam', yes) -> ( nb_current('$ccl_ifc_plain', Ls) -> true ; Ls = [] ), nb_setval('$ccl_ifc_plain', [L|Ls]) ; true ).
 ccl_ifc_check(L, C) :- ccl_cpp_static_check(L, C, ['constexpr if condition is not a constant expression']).
 ccl_cpp_static_check(L, E, Ws) :- ccl_cpp_ub(E, U), !, dr_ub_words(U, Nt), ccl_here(F, _), ccl_refuse_noted_on(F, L, Ws, [n(F, L, Nt)]).
 ccl_cpp_static_check(L, E, Ws) :- ccl_cpp_sure(L, E, Ws), !.
@@ -11831,7 +11831,7 @@ ccl_primary_(p, '[', lambda(Caps4, Ps, Ret, Body)) --> ccl_cpp, !, ccl_line(LL),
     ccl_attrs, ( ccl_comma_here(Sp), ccl_p('('), !, { b_setval('$ccl_lam_params', yes) }, ccl_params(Env, Ps, LV), { b_setval('$ccl_lam_params', no) }, ccl_p(')'), { ccl_caps_shadow(Ps, Caps, Sc, Sp) } ; { Ps = [] } ), ccl_lambda_specs(Ms, Ws), { ccl_lambda_spec_words(Ws, Caps, Ps, At) }, ( ccl_p('->'), !, ccl_type_name(Env, Ret) ; { Ret = none } ),
     ( ccl_kw(requires), ccl_line(RL), ccl_comma_here(RS), ccl_constraint(R2), !, { ( To == none -> RT = none ; RT = TPs ), ccl_lam_treq_check(R2, RT, Ps, RL, RS) } ; { R2 = none } ), ccl_lambda_body_ahead,                                                      % C++20: a TRAILING requires-clause on a lambda (libc++'s __synth_three_way), kept too: the desugaring checks both as the operator template's constraint
     { ccl_lambda_reqs([R1, R2], Caps1, Caps2), append(Caps2, Ms, Caps3a), ( LV == true -> append(Caps3a, [lvariadic], Caps3) ; Caps3 = Caps3a ), append(Caps3, [At], Caps4) },               % `mutable' after the captures (0.117), its ellipsis `lvariadic' (1.6.58), its place last (0.236)
-    ccl_push_scope, { ccl_defaults_form(Ps, LL), ccl_declare_params(Ps), ( To == none -> true ; ccl_auto_mark(base([], [auto])) ), ccl_notes_mark(NM), ccl_lam_enter(Ret, LO) }, ccl_compound(Env, Body0), ccl_pop_scope, { ccl_lam_leave(LO, Ret, Ps, At), ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body0), ccl_anon_uses(LL, Caps4, Ps, Body0, Body), ( To == none -> true ; b_setval('$ccl_tp_open', To) ) }.
+    ccl_push_scope, { ccl_defaults_form(Ps, LL), ccl_declare_params(Ps), ( To == none -> true ; ccl_auto_mark(base([], [auto])) ), ccl_notes_mark(NM), ccl_lam_enter(Ret, LO), ( nb_current('$ccl_gen_lam', GO) -> true ; GO = no ), ( ccl_lam_generic(To, Ps) -> b_setval('$ccl_gen_lam', yes) ; true ) }, ccl_compound(Env, Body0), ccl_pop_scope, { b_setval('$ccl_gen_lam', GO), ccl_lam_leave(LO, Ret, Ps, At), ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body0), ccl_anon_uses(LL, Caps4, Ps, Body0, Body), ( To == none -> true ; b_setval('$ccl_tp_open', To) ) }.
 ccl_primary_(kw, typeid, typeid(X)) --> ccl_cpp, !, ccl_kw(typeid), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { Env = genv },   % RTTI's operator, which shared_ptr's __get_deleter compares: read as its own node and refused by name where a program writes one (nothing here emits a type_info)
     ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ( ccl_typeid_class(E) -> true ; ccl_uneval_cpp(E, L, S0) ) } ), ccl_p(')').
 ccl_primary_(id, N, E) --> ccl_typed_call_ahead(N), !, [tok(id, N, L)], { ccl_far(L) },
@@ -12087,6 +12087,8 @@ ccl_lam_enter(Ret, o(O, R, In)) :- ( nb_current('$ccl_lam_in', In) -> true ; In 
     ( Ret == none -> b_setval('$ccl_lit_ret', '$lam'), b_setval('$ccl_lam_ret', none) ; b_setval('$ccl_lit_ret', Ret), b_setval('$ccl_lam_ret', written) ).
 ccl_lam_leave(o(O, R, In), Ret, Ps, at(_, K)) :- b_setval('$ccl_lam_in', In), nb_getval('$ccl_lam_ret', R1), b_setval('$ccl_lit_ret', O), b_setval('$ccl_lam_ret', R), ( Ret == none -> T = R1 ; T = Ret ),
     ( ccl_inst_any -> ( nb_current('$ccl_lam_info', Is) -> true ; Is = [] ), nb_setval('$ccl_lam_info', [K-lam(T, Ps)|Is]) ; true ).
+%% a generic lambda's body is a template's ([expr.prim.lambda.closure]/4): a discarded `if constexpr' of it is not asked for its names (1.6.294)
+ccl_lam_generic(To, Ps) :- ( To \== none -> true ; is_list(Ps), member(P, Ps), compound(P), arg(1, P, T), ck_sub_term(X, T), nonvar(X), X = base(_, [auto]) ), !.
 ccl_lam_result(E) :- ( ccl_inst_any, nb_current('$ccl_lam_ret', none), E \= init(_), ccl_iop_type_of(E, T0), T0 \== unknown -> ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ), ccl_strip_quals(T1, T), b_setval('$ccl_lam_ret', T) ; true ).
 %% a name declared with a lambda for its initializer
 ccl_lam_named(N, E) :- ( ccl_lang(cpp), ccl_inst_any, nonvar(E), E = lambda(_, _, _, _), ccl_iop_cpp_fn(E, T, Ps) -> ccl_declare('$lam'(N), lam(T, Ps)) ; true ).
