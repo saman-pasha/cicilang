@@ -187,6 +187,12 @@ cpp_own_brace_vars_([], _, F, F, []).
 cpp_own_brace_vars_([var(N, T0, init([item(D, E)]))|Vs], Ctx, _, F, [var(N, T0, E)|Ws]) :- ( D == [] ; D == none ), nonvar(E), E \= init(_), E \= int(_), E \= str(_), cpp_own_brace(Ctx, T0, E), !, cpp_own_brace_vars_(Vs, Ctx, yes, F, Ws).
 cpp_own_brace_vars_([var(N, T0, I)|Vs], Ctx, _, F, [var(N, T0, E)|Ws]) :- cpp_conv_one(T0, I, E), !, cpp_own_brace_vars_(Vs, Ctx, yes, F, Ws).
 cpp_own_brace_vars_([V|Vs], Ctx, F0, F, [V|Ws]) :- cpp_own_brace_vars_(Vs, Ctx, F0, F, Ws).
+cpp_class_casts(Vs0, Vs) :- nb_getval('$cpp_in_lib', no), cpp_class_casts_(Vs0, Vs), Vs \== Vs0, !.
+cpp_class_casts_([], []).
+cpp_class_casts_([V0|Vs0], [V|Vs]) :- ( V0 = var(N, T0, I), cpp_class_casted(T0, I, C, A) -> V = var(N, T0, call(id(C), [A])) ; V = V0 ), cpp_class_casts_(Vs0, Vs).
+cpp_class_casted(T0, I, C, A) :- nonvar(I), ( I = cast(T1, A) ; I = ccast(static, T1, A) ), !, catch(( cpp_type(T0, T), cpp_type(T1, T2) ), _, fail), cpp_class_of_type(T, C), cpp_class_of_type(T2, C1), C1 == C, cpp_conv_to_class(A, C).
+%% ... AND A BRACED TEMPORARY OF ANOTHER CLASS THAT CONVERTS TO IT (1.6.294): `P g = Q{3};' over `struct Q { int k; operator P() const; }' took Q's item for P's first member, A WRONG VALUE WITH NO WORD
+cpp_class_casted(T0, I, C, I) :- nonvar(I), ( I = braced_temp(_) ; I = compound_lit(_, _) ), catch(cpp_type(T0, T), _, fail), cpp_rec_tag(T, C), cpp_conv_to_class(implicit, I, C).
 %% ... AND ONE VALUE WHOSE CLASS CONVERTS TO THE CLASS IS THE ARGUMENT OF ITS IMPLICIT COPY OR MOVE ([over.match.copy]/1, [dcl.init.general]/16.6.1; 1.6.294), `S x(C{});' over any class with no constructor of its
 %% own, `S u{C()};' over one that is no aggregate for a constructor that it declares: it was the item of the first member, `assigning to 'int' from incompatible type 'C''
 cpp_conv_one(T0, I, cast(T, A)) :- nb_getval('$cpp_in_lib', no), ( I = ctor([A]) -> B = no ; I = init([item(D, A)]), ( D == [] ; D == none ), B = yes ), nonvar(A), A \= init(_), A \= int(_), A \= str(_), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_aggregate_class(C),
@@ -1169,7 +1175,7 @@ cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_ty
     ;   cpp_static_floating_late(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, E)
     ;   cpp_static_scalar_late(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_at_line(L, cpp_in_class_if(C, cpp_dyn_init_fits(T, E))), cpp_dynamic_assign(L, C, linkonce, Name, E)
     ;   cpp_static_dynamic(C, N, T, ED, TC) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_init(C, linkonce, Name, T, TC, ED)   % its own initializer's form, not the written one's (1.6.214): `static inline const D f = D(two());' was defined nowhere
-    ;   \+ cpp_ctor_class_type(T), cpp_static_rt_value(C, N, T, E) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, E), cpp_static_dtor_reg(Name, T)
+    ;   \+ cpp_ctor_class_type(T), cpp_static_rt_value(C, N, T, ER) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, ER), cpp_static_dtor_reg(Name, T)
     ;   \+ cpp_sinit(C, N, _), catch('$cpp_sinline'(C, N), _, fail) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_static_default_init(C, Name, T)   % an inline one with no initializer (0.218, below)
     ;   cpp_static_late_items(L, C, N, Name, T, D) -> true
     ;   D = declaration(L, extern, T, [var(Name, T, none)]) ).
@@ -1184,7 +1190,8 @@ cpp_static_temp_items(C, N, T, E) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_cl
 cpp_agg_temp_items(T, E0, init(Is)) :- ( E0 = braced_temp(call(F, Vs)) -> cpp_value_called_type(F, TF), findall(item([], V), member(V, Vs), Is) ; E0 = compound_lit(TF0, init(Is)) -> cpp_type(TF0, TF) ; E0 = init([item([], E1)]), E1 = braced_temp(_), cpp_agg_temp_items(T, E1, init(Is)), TF = T ),
     cpp_strip_quals(T, _, T1), cpp_strip_quals(TF, _, T2), cpp_same_type(T1, T2), ( cpp_plain_record(T1) -> true ; cpp_class_of_type(T1, TC), cpp_aggregate_class(TC) ), \+ ( Is = [item(_, V1)], V1 \= init(_), cpp_past_type(V1, VT), cpp_list_copies(VT, T1) ), !.
 %% ... and an aggregate's value that the run time makes, `static inline L v = mk(3);', stored before `main' (1.6.294), which was declared and defined nowhere too
-cpp_static_rt_value(C, N, T, E) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, E), E \= init(_), E \= ctor(_), cpp_strip_quals(T, _, T1), ( cpp_plain_record(T1) -> true ; cpp_class_of_type(T1, TC), cpp_aggregate_class(TC) ), catch(cpp_in_class(C, cpp_quiet_type(C, E, _, ET)), _, fail), cpp_list_copies(ET, T1).
+cpp_static_rt_value(C, N, T, E) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, E0), E0 \= init(_), E0 \= ctor(_), cpp_strip_quals(T, _, T1), ( cpp_plain_record(T1) -> true ; cpp_class_of_type(T1, TC), cpp_aggregate_class(TC) ), catch(cpp_in_class(C, cpp_quiet_type(C, E0, _, ET)), _, fail),
+    ( cpp_list_copies(ET, T1) -> E = E0 ; cpp_rec_tag(T1, TC1), cpp_in_class(C, cpp_conv_to_class(implicit, E0, TC1)), E = call(id(TC1), [E0]) ).   % (the second: a value whose class converts to it, `static inline P p = Q{};')
 %% ... and a copy of a constant object, a template parameter's among them (1.6.294): `static constexpr T v = V;' over `template <class T, T V>' and a class with no constructor
 cpp_static_copied(C, N, T, I) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, E), ( E = id(_) ; E = scoped(_, _) ; E = member(_, _) ; E = index(_, _) ), !, catch(cpp_in_class(C, ( cpp_with_access_scope(C, cpp_expr(C, E, E1)), cpp_eval_init(T, E1, [], _, V) )), error(not_lowered(_), _), fail), V = obj(_), cpp_eval_init_term(V, I), !.
 cpp_static_late_items(L, C, N, Name, T, declaration(L, linkonce, T, [var(Name, T, I)])) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), ( cpp_static_temp_items(C, N, T, E) -> true ; cpp_sinit(C, N, E), E = init(_) ),
@@ -2314,7 +2321,7 @@ cpp_paren_aggregate(T, As) :- As = [_|_], once(ccl_resolve_type(T, R)), \+ R = r
     ;   R = arr(_, _) -> true
     ;   cpp_plain_aggregate(T), cpp_aggregate_args(As, T) ), !.
 %% ... nor one value of another class that converts to it, a conversion template's too, which the implicit copy constructor takes (1.6.214): `A<double> z(x);'
-cpp_conv_value([A], C, T) :- nb_getval('$cpp_in_lib', no), A \= init(_), catch(cpp_class_of_type_of(A, D), _, fail), D \== C, cpp_conv_by_any_(explicit, D, T).
+cpp_conv_value([A], C, T) :- nb_getval('$cpp_in_lib', no), A \= init(_), cpp_value_class(A, _, D), D \== C, cpp_conv_by_any_(explicit, D, T).
 %% ... BELOW C++20 ([dcl.init.general]/16.6.2.2 is C++20's, P0960): an aggregate class's object from parenthesized values is a
 %% construction that no constructor takes, clang++'s `no matching constructor for initialization of 'B'' at the declaration's
 %% line, in the program's code (1.6.89; it was `not lowered yet: expr(ctor(...))'); a copy from the class's own value is a

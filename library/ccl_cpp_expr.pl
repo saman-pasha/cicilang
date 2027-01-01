@@ -5817,6 +5817,7 @@ cpp_align_value(A, cast(base([], [typedef(align_val_t)]), ulong(A))).
 %% A NEW-EXPRESSION OF AN ARRAY TYPE BY ITS NAME IS THE ARRAY'S (1.6.219; [expr.new]/6): `new A2' and `new A2{1, 2}' over `typedef int A2[2];' are `new int[2]' and `new int[2]{1, 2}', an `int *'; they were `cannot initialize a
 %% variable of type 'int *' with an rvalue of type 'A2 *'' and `not lowered yet: new_with_constructor(...)', valid programs. AND AN ARRAY OF ARRAYS OF OBJECTS HAS EACH OBJECT CONSTRUCTED, and its cookie counts them ([expr.new]/10,
 %% [expr.delete]/6; Itanium 2.7): `new S[3][2]' over `S() { ... }' built with no word and ran no constructor, and `delete[]' of it no destructor
+cpp_new_expr(Ctx, G, Ps, N0, E) :- cpp_new_converted(N0, N), !, cpp_new_expr(Ctx, G, Ps, N, E).   % `new P(q)' over a class with no constructor of its own and a value that converts to it (1.6.294)
 cpp_new_expr(Ctx, G, Ps, N0, E) :- cpp_new_counted(N0, N1), !, cpp_new_expr(Ctx, G, Ps, N1, E).
 cpp_new_expr(Ctx, G, Ps, N0, E) :- cpp_new_named_array(N0, N1), !, cpp_new_expr(Ctx, G, Ps, N1, E).
 cpp_new_expr(Ctx, G, Ps, N0, E) :- cpp_new_nested(N0, T, N1), !, cpp_new_expr(Ctx, G, Ps, N1, E1), ( E1 = stmt_expr(block(Ss)), append(Ss1, [expr(L, V)], Ss) -> append(Ss1, [expr(L, cast(ptr([], T), V))], Ss2), E = stmt_expr(block(Ss2)) ; E = cast(ptr([], T), E1) ).
@@ -5861,6 +5862,8 @@ cpp_new_count(Ctx, N, N1) :- cpp_expr(Ctx, N, N0), ( nb_getval('$cpp_in_lib', no
         ( catch(( cpp_scalar_conv(N0, N9) ; cpp_conv_to(N0, base([], [unsigned, long]), N9), N9 \== N0 ), _, fail) -> N1 = N9 ; catch(cpp_conv_any(C, scalar), _, fail) -> N1 = N0 ; ir_unqual(T1, T), ir_type_aka(T, A), cpp_refuse_stmt(new_size_type(A)) ) ; N1 = N0 ).
 %% ... in a library's body over the program's class too (1.6.214): `std::make_unique<M>()' over a struct whose member's default constructor is deleted, or that holds a
 %% const or a reference, was built with no word, the member as the zeroed storage held it, and `std::unique_ptr<D>' over `~D() = delete' destroyed nothing
+cpp_new_converted(new_at(Ps, N0), new_at(Ps, N)) :- !, cpp_new_converted(N0, N).
+cpp_new_converted(new(T0, [A]), new(T0, [cast(T, A)])) :- nb_getval('$cpp_in_lib', no), nonvar(A), A \= init(_), A \= cast(_, _), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_aggregate_class(C), cpp_conv_to_class(A, C).
 cpp_new_own_class(N0) :- ( N0 = new_default(T0) ; N0 = new(T0, []) ), !, cpp_own_object(T0).
 cpp_own_object(T0) :- catch(( cpp_type(T0, T), cpp_object_class(T, _, _, Cls) ), _, fail), ( Cls = class(C) -> \+ cpp_lib_class(C) ; true ).
 cpp_called_own_class(id(N)) :- atom(N), \+ cpp_local(N), ( catch('$cpp_cls'(N, _), _, fail) -> \+ cpp_lib_class(N) ; catch(ccl_tag(N, Ms), _, fail), is_list(Ms) ), !.

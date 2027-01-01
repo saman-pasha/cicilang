@@ -362,7 +362,11 @@ cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), length(Args, N), \+ cpp_own_value_args(Args, C),
     catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(Ps, ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any ; N =< Max ) ), PsL), PsL \== [],
     forall(member(Ps, PsL), ( cpp_plain_class_misfit(Ps, Args, _, _) -> true ; \+ cpp_ctor_arg_own(C, Args), catch(cpp_in_class(C, cpp_int_ptr_misfit(Ps, Args)), _, fail) )).
-cpp_conv_to_class(A0, C) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), A0 \= init(_), ( catch(cpp_class_of_type_of(A0, D), _, fail) -> A = A0 ; ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_quiet_type(Cx, A0, A, T), cpp_class_of_type(T, D) ), D \== C, cpp_converts_out(D), catch(cpp_conv_op(explicit, A, D, base([], [typedef(C)]), _, _), _, fail), !.
+cpp_conv_to_class(A0, C) :- cpp_conv_to_class(explicit, A0, C).
+cpp_conv_to_class(How, A0, C) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), A0 \= init(_), cpp_value_class(A0, A, D), D \== C, cpp_converts_out(D), catch(cpp_conv_op(How, A, D, base([], [typedef(C)]), _, _), _, fail), !.
+%% ... the class of a value, one that is not desugared yet too
+cpp_value_class(A, A, D) :- catch(cpp_class_of_type_of(A, D), _, fail), !.
+cpp_value_class(A0, A, D) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_quiet_type(Cx, A0, A, T), cpp_class_of_type(T, D), !.
 cpp_ctor_arg_own(C, [A]) :- cpp_arg_type(A, AT0), ccl_unref(AT0, AT), cpp_static_class(AT, D), ( D == C -> true ; cpp_derives(D, C) -> true ; cpp_converts_out(D) ), !.
 %% ... an object of the class itself is its implicit copy's or move's (1.6.196): `Hd r = q;' over `struct Hd { Ag a; Hd(const Ag &); };' of a plain `Ag' was
 %% `no matching constructor for initialization of 'Hd''
