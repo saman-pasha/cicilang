@@ -7005,7 +7005,7 @@ ir_gitems(_, _, []).
 ir_gitems_arr([], _, []).
 ir_gitems_arr([item(D, X)|Is], E, Ps) :-
     (   X \= init(_), D == [], \+ ir_string_literal(X), ccl_resolve_type(E, arr(B, _)), ccl_const_eval(B, K), integer(K), K >= 1 -> K1 is K - 1, ir_elide_take(K1, Is, More, Rest), findall(item([], W), member(W, [X|More]), Sub), ir_gitems(E, init(Sub), Qs)
-    ;   X \= init(_), D == [], ccl_record_elided(E, X) -> ccl_elide_record(E, [item([], X)|Is], Sub, Rest), ir_gitems(E, init(Sub), Qs)
+    ;   X \= init(_), D == [], ccl_record_elided(E, X) -> ccl_elide_record(E, [item([], X)|Is], Sub, Rest), ir_elided_none(Rest, X, Is), ir_gitems(E, init(Sub), Qs)
     ;   Rest = Is, ( D = [_, _|_] -> Qs = [] ; ir_gitems(E, X, Qs) ) ),
     ir_gitems_arr(Rest, E, Rs), append(Qs, Rs, Ps).
 ir_gitem_type(X, T) :- ( X = id(N) ; X = addr(id(N)) ), ir_weak_amb_value(N), !, ir_site(initializing, X, ir_convert(_, _, _, T, _, _)).   % a weak alias's ambiguous name in a file's initializer: it was built with no word (1.6.214)
@@ -7126,7 +7126,7 @@ ir_ginit_rec([item(Ds, X)|Is], Ms, I, Ps) :- length(Is, Back),   % each pair by 
         ;   X \= init(_), catch(ccl_resolve_type(MT, MR), _, fail), MR = arr(B, ET), \+ ir_string_literal(X), catch(ccl_const_eval(B, K), _, fail), integer(K), K >= 1
         ->  K1 is K - 1, ir_elide_take(K1, Is, More, Rest), findall(item([], W), member(W, [X|More]), Sub), Bk is -Back, Ps = [p(I0, Bk, arr(int(K), ET), init(Sub), yes)|Ps1], ir_ginit_rec(Rest, Ms, I1, Ps1)
         ;   X \= init(_), catch(ccl_record_elided(MT, X), _, fail)
-        ->  ccl_elide_record(MT, [item([], X)|Is], Sub, Rest), Bk is -Back, Ps = [p(I0, Bk, MT, init(Sub), yes)|Ps1], ir_ginit_rec(Rest, Ms, I1, Ps1)
+        ->  ccl_elide_record(MT, [item([], X)|Is], Sub, Rest), ir_elided_none(Rest, X, Is), Bk is -Back, Ps = [p(I0, Bk, MT, init(Sub), yes)|Ps1], ir_ginit_rec(Rest, Ms, I1, Ps1)
         ;   Bk is -Back, Ps = [p(I0, Bk, MT, X, no)|Ps1], ir_ginit_rec(Is, Ms, I1, Ps1) )
     ;   Ps = [] ).
 ir_char_item_ok(E, X) :- catch(ccl_resolve_type(E, base(_, S)), _, fail), memberchk(char, S), catch(ccl_const_eval(X, N), _, fail), integer(N),
@@ -10967,6 +10967,7 @@ ir_init_slot(Addr, ST, I, Ds, V) :-
 %% (`[&] { __emplace_back_assume_capacity(std::forward<_Args>(__args)...); }' over `const char (&)[6]') was bound to a temporary
 %% holding the address, and the string was made from the temporary's bytes
 ir_init_sub(P, T, [], V) :- ( T = ref(_, R) ; T = rref(_, R) ), V \= init(_), \+ ir_address_item(V, R), !, ir_bind_into(P, T, V).
+ir_init_sub(P, T, [], V) :- nonvar(V), V = init([item([], X)]), X \= init(_), ( T = ref(_, _) ; T = rref(_, _) ), !, ir_init_sub(P, T, [], X).   % a reference member bound to its braces' one item (1.6.295; [dcl.init.list]/3.9)
 ir_init_sub(P, T, [], V) :- !, ( nonvar(V), V = init([item([], X)]), X \= init(_), ir_braced_scalar(T) -> ir_scalar_braced ; true ), ir_init(P, T, V).   % braces around a scalar sub-object's item (1.6.122, ir_gbraced/3)
 ir_init_sub(P, T, Ds, V) :- ir_init_items([item(Ds, V)], P, T, 0).
 ir_address_item(V, R) :- catch(ccl_type_of(V, VT), _, fail), ccl_resolve_type(VT, ptr(_, E0)), ccl_unref(E0, E), ccl_type_canon(E, K), ccl_type_canon(R, K1), ir_canon_core(K, U), ir_canon_core(K1, U1), U == U1.
@@ -13756,7 +13757,7 @@ ir_gelide([item([], V)|Is], Ms, I, [item([], init(Sub))|Out]) :- V \= init(_), I
     K1 is K - 1, ir_elide_take(K1, Is, More, Rest), findall(item([], W), member(W, [V|More]), Sub), ir_gelide(Rest, Ms, I1, Out).
 ir_gelide([item([], V)|Is], Ms, I, [item([], init(Sub))|Out]) :- I1 is I + 1,   % ... and a struct or union member's (0.194)
     ccl_nth(I1, Ms, member(MT, _, _)), ccl_record_elided(MT, V), !,
-    ccl_elide_record(MT, [item([], V)|Is], Sub, Rest), ir_gelide(Rest, Ms, I1, Out).
+    ccl_elide_record(MT, [item([], V)|Is], Sub, Rest), ir_elided_none(Rest, V, Is), ir_gelide(Rest, Ms, I1, Out).
 ir_gelide([It|Is], Ms, I, [It|Out]) :- I1 is I + 1, ir_gelide(Is, Ms, I1, Out).
 ir_gvalues([], _, _, []).
 ir_gvalues([item([], X)|Xs], Ms, I, Vs) :- ccl_init_at(Ms, I, I1), I1 > I, !, ir_gvalues([item([], X)|Xs], Ms, I1, Vs).

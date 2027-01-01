@@ -122,7 +122,7 @@ cpp_ics_narrows(Fs) :- \+ ( member(F, Fs), \+ ( F = p(_, T, V), \+ catch(cpp_int
 cpp_ics_unfit(T, V) :- nonvar(V), V \= init(_), cpp_ics_arg(V, X), cpp_ics_type(T, N), cpp_ics_of(N, T, X, user, S), !, S == none.
 %% ... an item at its own member that the member's type is not made of: `{nullptr}' makes no aggregate of an int (an item whose braces are elided is not asked)
 cpp_ics_agg_unfit(T, Is) :- is_list(Is), cpp_bad_kind(T, parts(_, Ts)), cpp_ics_agg_walk(Ts, Is).
-cpp_ics_agg_walk([T|Ts], [item(D, V)|Is]) :- ( D == [] ; D == none ), !, cpp_bad_kind(T, K), ( V = init(Js) -> ( K = parts(_, _), cpp_ics_agg_unfit(T, Js) -> true ; cpp_ics_agg_walk(Ts, Is) ) ; K = parts(_, _) -> fail ; cpp_ics_unfit(T, V) -> true ; cpp_ics_agg_walk(Ts, Is) ).
+cpp_ics_agg_walk([T|Ts], [item(D, V)|Is]) :- ( D == [] ; D == none ), !, cpp_bad_kind(T, K), ( V = init(Js) -> ( K = parts(_, _), cpp_ics_agg_unfit(T, Js) -> true ; cpp_ics_agg_walk(Ts, Is) ) ; K = parts(_, [_|_]) -> fail ; cpp_ics_unfit(T, V) -> true ; cpp_ics_agg_walk(Ts, Is) ).
 cpp_ics_list_one(T, [V], V) :- V = v(U, _, _, _, _), U \== list, cpp_ics_related(T, U), !.
 cpp_ics_rebound(std(C, _, _), B, T, std(C, B, T)) :- !.
 cpp_ics_rebound(user(F, std(C, _, _)), B, T, user(F, std(C, B, T))) :- !.

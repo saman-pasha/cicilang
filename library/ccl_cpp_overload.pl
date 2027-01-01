@@ -1139,10 +1139,17 @@ cpp_ref_args_([P|Ps], [A|As], [cast(PT1, A)|Bs]) :- ( P = param(PT, _) ; P = par
     ( PT = ref(_, _) ; PT = rref(_, _) ), \+ cpp_nullptr_param(PT), cpp_null_to_pointer(PT, A), ccl_unref(PT, PT1), !, cpp_ref_args_(Ps, As, Bs).
 cpp_ref_args_([P|Ps], [A0|As], [A1|Bs]) :- nonvar(A0), A0 = init(Is), ( Is == [] -> A = nullptr ; Is = [item([], A)] ), ( P = param(PT, _) ; P = param(PT, _, _) ), nb_getval('$cpp_in_lib', no), ccl_unref(PT, PT1), catch(ccl_resolve_type(PT1, memptr(_, _, _)), _, fail), !,   % braces for a pointer to member (1.6.295; [dcl.init.list]/3.9): `f({})' over `f(int S::*)' was `not lowered yet: expr(init([]))'
     ( cpp_null_arg(A) -> Bs0 = [cast(PT1, nullptr)] ; Bs0 = [A] ), cpp_ref_args_([P], Bs0, [A1]), cpp_ref_args_(Ps, As, Bs).
+cpp_ref_args_([P|Ps], [A0|As], Bs) :- nonvar(A0), A0 = init([item([], A)]), nonvar(A), A \= init(_), nb_getval('$cpp_in_lib', no), ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_braced_through(PT, A), !, cpp_ref_args_([P|Ps], [A|As], Bs).
 cpp_ref_args_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_ref_made(PT, A, A1), !, cpp_ref_args_(Ps, As, Bs).
 cpp_ref_args_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_conv_to(A, PT, A1), A1 \== A, !, cpp_ref_args_(Ps, As, Bs).   % a class value through its conversion operator
 cpp_ref_args_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( ( PT = rref(_, _) ; PT = ref(_, _) ), cpp_unmoved(A, X), \+ cpp_made_of_moved(PT, X) -> A1 = X ; A1 = A ), cpp_ref_args_(Ps, As, Bs).
 cpp_ref_args_([_|Ps], [A|As], [A|Bs]) :- cpp_ref_args_(Ps, As, Bs).
+%% ... A LIST OF ONE ITEM THAT IS THE ITEM ([dcl.init.list]/3.9; 1.6.295): an object that the reference binds to itself, `f({p})' over `f(P &)', and a class's value that a conversion function makes a scalar, `f({p})' over `f(int)',
+%% were `not lowered yet: expr(init(...))' and `no conversion from 'P' to 'int'', valid programs
+cpp_braced_through(PT, A) :- ( PT = ref(_, X) ; PT = rref(_, X) ), cpp_ics_type(X, N), cpp_ics_arg(A, v(U, _, _, _, _)), cpp_ics_related(N, U), !.
+cpp_braced_through(PT0, A) :- ccl_unref(PT0, PT), cpp_braced_scalar_type(PT), cpp_ics_arg(A, v(b(_, class(_)), _, _, _, _)), cpp_narrow_check(PT, A).
+%% ... of an item that no walk has met, by its type
+cpp_braced_through(Ctx, PT, A) :- cpp_quiet_type(Ctx, A, _, T0), T0 \== unknown, ccl_unref(T0, T), ( ( PT = ref(_, X) ; PT = rref(_, X) ) -> cpp_ics_type(X, N), cpp_ics_type(T, U), cpp_ics_related(N, U) ; cpp_class_of_type(T, _), cpp_braced_through(PT, deref(cast(ptr([], T), int(0)))) ), !.
 %% ... and of a temporary that the read made of the value, `gt(row(3, 4))' over a vector<int>, the temporary, not what a move takes out of it (1.6.214): the reference bound a copy that nothing dropped
 %% ... BUT WHERE THE REFERENCE IS BOUND TO A TEMPORARY OF ANOTHER CLASS THAT THE MOVED VALUE MAKES (1.6.295; [dcl.init.ref]/5.4.1): `f(std::move(b))' over `f(G &&)' and `G(B &&)' handed b's own bytes for a G, in every
 %% version, since the constructor was asked with b an lvalue and none took it

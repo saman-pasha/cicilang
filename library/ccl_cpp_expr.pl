@@ -756,6 +756,7 @@ cpp_list_itemwise(T, Is) :- cpp_list_itemwise(T, member_init, Is).
 cpp_list_itemwise(T, S, Is) :- ( nb_getval('$cpp_in_lib', no), cpp_list_bad(T, S, Is, Ps) -> ( nb_current('$cpp_uneval', yes) -> cpp_refuse_stmt(fault(['no matching constructor for initialization'])) ; cpp_list_words(Ps, Ws), Ws \== [] -> cpp_list_refuse(Ws) ; true ) ; true ).
 %% ... and in an evaluated one each such scalar's word, in the items' order: `(void)H{i};' over `struct H { int *t; };' and an int i was taken with no word
 cpp_list_words([], []).
+cpp_list_words([empty|Ps], [fault(['initializer for aggregate with no elements requires explicit braces'])|Ws]) :- !, cpp_list_words(Ps, Ws).
 cpp_list_words([P|Ps], Ws) :- ( P = p(S, T, V), ( catch(cpp_int_ptr_words(S, T, V, W), _, fail) -> true ; catch(cpp_narrow_words(T, V, W), _, fail) ) -> Ws = [W|Ws1] ; Ws = Ws1 ), cpp_list_words(Ps, Ws1).
 cpp_list_refuse([W]) :- !, cpp_refuse_stmt(W).
 cpp_list_refuse(Ws) :- ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), findall(L-W, member(W, Ws), Fs), cpp_refuse_stmt(faults(Fs)).
@@ -780,6 +781,7 @@ cpp_bad_take(T, S, [item(D, V)|Is0], Is, Ps) :- ( cpp_past_type(V, VT) -> true ;
     ;   ( VT == unknown ; cpp_list_copies(VT, T) ; cpp_string_literal(V, _) ) -> Is = Is0, Ps = []
     ;   cpp_bad_kind(T, class(_)) -> Is = Is0, ( ( catch(cpp_convertible(VT, T), _, true) -> true ; ccl_unref(VT, VT2), cpp_item_conv_tmpl(VT2, V, T) ) -> Ps = [] ; Ps = [p(S, T, V)] )
     ;   ccl_unref(VT, VT1), cpp_class_of_type(VT1, _), ( \+ \+ catch(cpp_convertible(VT, T), _, fail) -> true ; cpp_item_conv_tmpl(VT1, V, T) ) -> Is = Is0, Ps = []
+    ;   cpp_bad_kind(T, parts(_, [])) -> Is = Is0, Ps = [empty]   % (an aggregate with no elements takes no item, 1.6.295)
     ;   cpp_bad_kind(T, parts(S1, Ts)), cpp_bad_walk(Ts, S1, [item(D, V)|Is0], Is, Ps) ).
 cpp_item_bad(T, V0) :- ( cpp_past_type(V0, VT0) -> true ; VT0 = unknown ), ( ( VT0 == unknown ; catch(ccl_type_of(V0, X0), _, fail), X0 \== unknown ) -> V = V0 ; ccl_unref(VT0, VX), V = deref(cast(ptr([], VX), int(0))) ),   % (a call that no walk has met, by its type)
     ( catch(cpp_int_ptr_words(value, T, V, _), _, fail) -> true ; catch(cpp_narrow_words(T, V, _), _, fail) -> true ; VT0 \== unknown, ccl_unref(VT0, VT), ( cpp_plain_record(VT) -> true ; cpp_class_of_type(VT, _) ), \+ catch(cpp_convertible(VT0, T), _, true), \+ cpp_item_conv_tmpl(VT, V, T) ), !.
