@@ -797,7 +797,9 @@ cpp_lvalue_deep(A) :- cpp_lvalue(A), !, \+ cpp_xvalue_part_of(A).
 cpp_lvalue_deep(A) :- cpp_deep_form(A, A1), cpp_lvalue(A1), !, \+ cpp_xvalue_part_of(A1).
 %% ... a member of a call's value is an xvalue (1.6.246; [expr.ref]/6.2, [temp.deduct.call]/3): `U &&' over `mk(1).a' deduced `S &', so a set of `U &&' and `U &'
 %% took no one of them, a generic lambda's `auto &&' was refused, and a wrapper copied what it moves
-cpp_xvalue_part_of(A) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(A), !.
+%% ... and in the library's code (1.6.294): `__union::__get_alt(std::forward<_Vp>(__v).__data, ...)' of std::variant deduced an lvalue, so that `a = std::move(b)' of a std::variant<int, std::vector<T>> copied, and one of a std::unique_ptr was refused
+cpp_xvalue_part_of(A) :- cpp_xvalue_object(A), !.
+cpp_xvalue_part_of(member(X, M)) :- nb_getval('$cpp_in_lib', yes), nonvar(X), X = call(F, _), ( F = scoped(_, tmpl(Fw, _)) ; F = tmpl(Fw, _) ; F = scoped(_, Fw) ), memberchk(Fw, [forward, move]), cpp_deep_form(X, X1), cpp_xvalue_object(X1), \+ cpp_member_is_ref(X1, M), !.
 %% ... A CALL THAT IS DESUGARED ALREADY, of a function whose result is a value, is its own form (1.6.233): its arguments were walked again at each level of
 %% `O(r / "a" / "b" / "c") << "h"', six times as long with each operator more -- std::ofstream(p / "a" / "b" / "c") took minutes
 cpp_value_call(call(id(F), _)) :- atom(F), once(sub_atom(F, _, _, _, '.')), catch(ccl_declared(F, fn(R, _, _)), _, fail), nonvar(R), R \= ref(_, _), R \= rref(_, _), !.

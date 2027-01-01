@@ -486,6 +486,9 @@ cpp_implicit_assign(C, B, Name) :- ( B \= move(_), cpp_lvalue(B) -> Kind = copy 
 %% around every value std::format wrote (`implicitassign.cpp').
 cpp_written_copy_assign(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator('='), [param(PT, _)], _, _), Ms),
     catch(cpp_in_class(C, cpp_type(PT, T)), _, fail), ccl_unref(T, T1), cpp_class_of_type(T1, C), !.
+%% A CLASS THAT WRITES ONE OF ITS TWO AND DEFAULTS THE OTHER (1.6.294; [class.copy.assign]/6, /12, [over.match.best]): `A &operator=(const A &) { ... } A &operator=(A &&) = default;' copied an rvalue by the written one, and the
+%% other way round an lvalue was copied as its bytes, a member's own assignment never run, each A WRONG VALUE WITH NO WORD; `a = std::move(b)' of a std::variant, whose classes are written so, copied
+cpp_assign_defaulted(C, B, Kind) :- ( B = move(_) -> true ; cpp_arg_lvalue(B) -> Kind = copy ; true ), ( Kind == copy -> cpp_sdecl(C, copy_assign, default) ; Kind = move, cpp_sdecl(C, move_assign, default), cpp_move_assign_kind(C, ok) ), !.
 cpp_assign_from_own(B, C, B0) :- ( B = move(B0) -> true ; B0 = B ), cpp_class_of_type_of(B0, C), !.
 cpp_own_assigns(C) :- \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(method(_, _, _, operator('='), Ps, _, _), Ms), \+ cpp_own_class_param(C, Ps) ).
 %% AN OBJECT OF A DERIVED CLASS ASSIGNED TO A BASE'S IS ITS BASE SUB-OBJECT, the slicing copy ([class.copy.assign]: the implicit
@@ -550,7 +553,7 @@ cpp_fixed_operand(cast(_, X)) :- !, cpp_fixed_operand(X).
 cpp_fixed_operand(ccast(_, _, X)) :- !, cpp_fixed_operand(X).
 cpp_fixed_operand(E) :- functor(E, F, 1), memberchk(F, [int, uint, long, ulong, big, float, ldbl, chr, wchr, u8chr, u16chr, u32chr, str, wstr, u8str, u16str, u32str, sizeof_type, alignof_type, alignof_expr, imag, imagf, imagl]), !.
 cpp_implicit_assign_(C, Kind, Name) :- '$cpp_implicit_assign'(C, Kind, Name), !.
-cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Defaults, _)), \+ cpp_written_copy_assign(C),
+cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Defaults, _)), ( \+ cpp_written_copy_assign(C) -> true ; Kind == copy -> cpp_sdecl(C, copy_assign, default) ; cpp_sdecl(C, move_assign, default) ),
     \+ cpp_holds_uncloned(base([], [typedef(C)])),
     ( Kind == copy -> cpp_copy_src_ref(C, PT) ; PT = rref([], base([], [typedef(C)])) ),   % (1.6.283, as the copy constructor's)
     cpp_assign_part_stmts(C, Base, Data, Kind, '$src', Stmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
@@ -576,7 +579,9 @@ cpp_memberwise_assign(_, D, S, Kind, expr(0, assign('=', D, Src))) :- cpp_member
 %% assignment is trivial only where each base's and each member's is), a base, a member or an array's element, at any depth: `struct W {
 %% M m; int k; };' with no destructor was copied by its bytes, and M's operator= never ran. The program's classes alone: a library class
 %% whose parts assign writes its own
-cpp_assigns_parts(C) :- atom(C), \+ cpp_lib_class(C), cpp_class_l(C, cls(B, Data, _, _, _)),
+%% ... and a library class's (1.6.294): std::variant's two are `= default' over bases that write theirs, and `a = b' over one of a class with no destructor copied the bytes
+cpp_assigns_parts(C) :- atom(C), ( cpp_lib_class(C) -> ( '$cpp_asparts'(C, V) -> true ; ( cpp_assigns_parts_(C) -> V = yes ; V = no ), assertz('$cpp_asparts'(C, V)) ), V == yes ; cpp_assigns_parts_(C) ).
+cpp_assigns_parts_(C) :- cpp_class_l(C, cls(B, Data, _, _, _)),
     (   B \== none, P = B ; '$cpp_extra'(C, Es), member(P, Es) ; member(member(MT, N, _), Data), N \== '$vptr', N \== anon, ( cpp_class_of_type(MT, P) -> true ; catch(ccl_resolve_type(MT, arr(_, ET)), _, fail), cpp_elem_class(ET, P) ) ),
     P \== C, ( cpp_written_copy_assign(P) ; cpp_assigns_parts(P) ), !.
 %% the base sub-objects a memberwise assignment assigns: the first base's where it has one (a virtual one where the table puts
