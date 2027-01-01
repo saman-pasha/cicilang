@@ -244,12 +244,29 @@ cpp_ics_kind_cmp(_, _, _, _, same).
 cpp_ics_less_cv(r(_, _), r(_, _), T, U, R) :- cpp_ics_top(T, CT, T1), cpp_ics_top(U, CU, U1), T1 == U1, !, ( CT == CU -> R = same ; cpp_ics_sub(CT, CU) -> R = better ; cpp_ics_sub(CU, CT) -> R = worse ; R = same ).
 cpp_ics_less_cv(_, _, T0, U0, R) :- cpp_ics_bare(T0, T), cpp_ics_bare(U0, U), ( T \== U, cpp_ics_similar(T, U) -> ( cpp_ics_qual(T, U) -> ( cpp_ics_qual(U, T) -> R = same ; R = better ) ; cpp_ics_qual(U, T) -> R = worse ; R = same ) ; R = same ).
 %% A FREE FUNCTION'S CALL by the set of its name, the program's plain functions and templates: the call made, or refused where none or several are the best. It fails where a type is not told
-cpp_ics_free(F, As, V) :- nb_getval('$cpp_in_lib', no), atom(F), As = [_|_], \+ cpp_local(F), once(( catch('$cpp_fn'(F, _, _, _, _), _, fail) ; catch(cpp_template(F, _, _), _, fail) )), cpp_ics_args(As, _), length(As, N),
+cpp_ics_free(F, As, V) :- nb_getval('$cpp_in_lib', no), atom(F), As = [_|_], \+ cpp_local(F), once(( catch('$cpp_fn'(F, _, _, _, _), _, fail) ; catch(cpp_template(F, _, _), _, fail) )), cpp_ics_args(As, _), cpp_ics_fn_rows(F, As, Ks), Ks = [_|_], !, cpp_ics_best(Ks, As, V), cpp_trace(ics(F, V)).
+%% ... the candidates of one name, each with its parameters: the plain functions that the call saw and the templates that hold; it fails for a library's name
+cpp_ics_fn_rows(F, As, Ks) :- length(As, N),
     ( once(catch('$cpp_fn'(F, _, _, _, _), _, fail)) -> cpp_fn_ready(F), cpp_fn_of_program(F),
         findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C) ), Cs0), cpp_seen_cands(F, As, Cs0, Cs1), cpp_enif_cands(Cs1, As, Cs)
     ; Cs = [] ),
-    ( \+ \+ ( catch(cpp_template(F, _, I), _, fail), cpp_fn_item(I, _) ) -> \+ cpp_lib_origin(F, yes), cpp_held_quietly(F, [], As, Hs0), cpp_ics_tmpl_once(Hs0, Hs) ; Hs = [] ), ( Cs = [_|_] ; Hs = [_|_] ), !,
-    cpp_ics_free_ks(F, Cs, Hs, Ks), cpp_ics_best(Ks, As, V), cpp_trace(ics(F, V)).
+    ( \+ \+ ( catch(cpp_template(F, _, I), _, fail), cpp_fn_item(I, _) ) -> \+ cpp_lib_origin(F, yes), cpp_held_quietly(F, [], As, Hs0), cpp_ics_tmpl_once(Hs0, Hs) ; Hs = [] ), cpp_ics_free_ks(F, Cs, Hs, Ks).
+%% A CALL WHOSE ARGUMENTS BRING THE FUNCTIONS OF THEIR NAMESPACES IS ONE SET ([basic.lookup.argdep], [over.match.funcs.general]/2): the name's own, where the call's place sees them, those of each such namespace and those
+%% of the block's using-declarations, each by its own key. It fails where the name's own functions are the whole set
+cpp_ics_adl(F, As, V) :- cpp_ics_args(As, _), cpp_ics_adl_keys(F, As, Ks0), ( cpp_ics_named(F), \+ ( cpp_ics_unseen(F), \+ cpp_ics_by_adl(F, As) ) -> Ks1 = [F|Ks0] ; Ks1 = Ks0 ),
+    findall(K-Rs, ( member(K, Ks1), cpp_ics_fn_rows(K, As, Rs) ), KRs), length(Ks1, L), length(KRs, L), findall(k(at(K, Id), Ps, Va, Kd), ( member(K-Rs, KRs), member(k(Id, Ps, Va, Kd), Rs) ), Ks),
+    ( Ks == [] -> \+ ( member(K9, Ks1), catch('$cpp_fn'(K9, _, C9, _, _), _, fail), cpp_raw_params(C9) ), V = none(Ks1) ; cpp_ics_best(Ks, As, V0), ( V0 == none -> V = none(Ks1) ; V = V0 ) ), !, cpp_trace(ics_adl(F, Ks1, V)).
+cpp_ics_adl_keys(F, As, Ks) :- ( sub_atom(F, 0, _, _, '$uj') -> cpp_bare_name(F, Fb) ; Fb = F ),
+    findall(K0, ( ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_adl_key(CP, Fb, K0) ; catch('$cpp_using_join'(F, K0), _, fail) ), K0 \== F, cpp_ics_named(K0) ), Ks0), sort(Ks0, Ks), Ks \== [].
+cpp_ics_named(K) :- once(( catch('$cpp_fn'(K, _, _, _, _), _, fail) ; catch(cpp_template(K, _, I), _, fail), cpp_fn_item(I, _) )).
+cpp_ics_by_adl(F, As) :- catch('$cpp_type_ns'(F, FP), _, fail), member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP == FP, !.
+%% ... a name whose functions are another namespace's than those around the place, which no using names ([basic.lookup.unqual]/4): the flattened names give the first namespace of a name the bare one
+cpp_ics_unseen(F) :- nb_getval('$cpp_making', []), \+ nb_current('$cpp_ci', [_|_]), catch('$cpp_type_ns'(F, FP), _, fail), ( nb_current('$cpp_ns_at', At), cpp_ns_named_path(At, Cur) -> true ; Cur = [] ), \+ append(FP, _, Cur),
+    \+ ( nb_current('$ccl_nsh_used', Us), member(U, Us), ( U = ns(X), memberchk(X, FP) ; U = name(F) ) ), !.
+cpp_ics_adl_go(best(at(K, Id)), _, As, E) :- !, cpp_ics_go(best(Id), K, As, E).
+cpp_ics_adl_go(none(Ks), F, As, _) :- !, ( member(K, Ks), catch('$cpp_tmpl'(K, _, _), _, fail) -> Ns = [] ; findall(cand(fn(K1, L), 'candidate function', Ps, V, fn), ( member(K1, Ks), cpp_fn_cand(K1, L, Ps, V), \+ cpp_friend_elsewhere(K1, L, Ps, As) ), Cs), ( catch(cpp_cand_notes(call, none, Cs, As, Ns), _, fail) -> true ; Ns = [] ) ),
+    ( Ns == [] -> W = no_matching_call(F) ; cpp_noted(no_matching_call(F), Ns, W) ), cpp_refuse_prog(W).
+cpp_ics_adl_go(V, F, As, E) :- cpp_ics_go(V, F, As, E).
 %% ... the candidates of some plain functions and some templates that hold
 cpp_ics_free_ks(F, Cs, Hs, Ks) :- cpp_ics_once_each(Cs, [], Cs9), findall(k(p(Ps), Ps, Va, plain), ( member(Ps, Cs9), ( '$cpp_fn'(F, _, Ps, _, O1), cpp_fn_variadic(O1) -> Va = yes ; Va = no ) ), Ks1),
     findall(k(t(H), Qs, Va, H), ( member(H, Hs), H = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Qs), ( arg(6, Fn, true) -> Va = yes ; Va = no ) ), Ks2), length(Hs, NH), length(Ks2, NH), append(Ks1, Ks2, Ks).
@@ -323,6 +340,7 @@ cpp_ics_sig(ell, 2, 0).
 cpp_ics_sig(ellist, 2, 0).
 cpp_ics_sig(il(S), K, R) :- cpp_ics_sig(S, K, R).
 cpp_ics_sig(strw, 3, 0).
+cpp_ics_note(_, at(K, Id), L, N) :- !, cpp_ics_note(fn([K]), Id, L, N).
 cpp_ics_note(Who, t(H), L, n(Pl, ['candidate ', Kd, ' [with ', BS, ']'])) :- ( Who = ctor(_, _) -> Kd = constructor ; Kd = function ), cpp_tie_fn(H, H1), arg(3, H1, Fn), arg(1, Fn, L), cpp_ics_place(Who, L, Pl), cpp_tmpl_with(H1, BS), !.
 cpp_ics_note(ctor(C, _), own(K), 0, n(class(C), ['candidate constructor (the implicit ', K, ' constructor)'])) :- !.
 cpp_ics_note(member(C, M, _), m(Qs, Ps), L, n(in(C, L), ['candidate function'])) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, Q0, _, M, P0, _, _), Ms), Q0 == Qs, P0 == Ps, !.

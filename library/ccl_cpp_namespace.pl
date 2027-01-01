@@ -1030,6 +1030,8 @@ cpp_cross_kind_item(object, declaration(_, _, _, [var(_, T, _)])) :- T \= fn(_, 
 cpp_cross_kind_item(function, function(_, _, _, _, _, _, B)) :- B \== none.   % a declared-only function is the shipped library's symbol, and keeps its name
 %% a name the outer namespace also declares as a function (a plain overload or a function template): the fallback of a keyed qualified call
 cpp_bare_fn(F) :- ( ccl_declared(F, fn(_, _, _)) ; catch('$cpp_fn'(F, _, _, _, _), _, fail) ; catch('$cpp_tmpl'(F, _, Item), _, fail), cpp_fn_item(Item, _) ), !.
+%% ... a key of the program's own namespace, whose functions alone a qualified call finds (1.6.295; [namespace.qual]/2): the bare name is another namespace's, and `b::f(x)' that no f of b takes, or that two take alike, called `a::f' with no word
+cpp_own_key(Path, K) :- nb_getval('$cpp_in_lib', no), catch('$cpp_ns_own'(K), _, fail), \+ ( member(S, Path), memberchk(S, [std, '__1']) ), !.
 %% the NAMESPACE PATH is kept beside each indexed name ('$cpp_hdr_ns'), since a function a header only
 %% DECLARES must be called by the symbol the shipped library exports, which is its qualified name mangled
 %% (cpp_mangled_name/3); `extern "C"' is the path `c', which never mangles
