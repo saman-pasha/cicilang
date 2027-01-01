@@ -1092,3 +1092,16 @@ mended|r|oq_r10.cpp|-std=c++20 -w
 mended|w|oq_w6.cpp|-std=c++20 -ferror-limit=0
 mended|r|oq_r11.cpp|-std=c++20 -w
 mended|r|oq_r12.cpp|-std=c++20 -w
+mended|r|lk_r1.cpp|-std=c++20 -w
+mended|r|lk_r2.cpp|-std=c++20 -w
+mended|r|lk_r3.cpp|-std=c++20 -w
+mended|r|lk_r4.cpp|-std=c++20 -w
+mended|r|lk_r5.cpp|-std=c++20 -w
+mended|r|lk_r6.cpp|-std=c++20 -w
+mended|r|lk_r7.cpp|-std=c++20 -w
+mended|w|lk_w1/00.cpp|-std=c++20 -ferror-limit=0 lk_w1/01.cpp lk_w1/02.cpp lk_w1/03.cpp lk_w1/04.cpp lk_w1/05.cpp lk_w1/06.cpp lk_w1/07.cpp lk_w1/08.cpp lk_w1/09.cpp lk_w1/10.cpp lk_w1/11.cpp lk_w1/12.cpp lk_w1/13.cpp lk_w1/14.cpp lk_w1/15.cpp lk_w1/16.cpp lk_w1/17.cpp lk_w1/18.cpp lk_w1/19.cpp lk_w1/20.cpp
+mended|w|lk_w2/00.cpp|-std=c++20 -ferror-limit=0 lk_w2/01.cpp lk_w2/02.cpp lk_w2/03.cpp lk_w2/04.cpp lk_w2/05.cpp lk_w2/06.cpp lk_w2/07.cpp lk_w2/08.cpp lk_w2/09.cpp lk_w2/10.cpp lk_w2/11.cpp lk_w2/12.cpp lk_w2/13.cpp lk_w2/14.cpp lk_w2/15.cpp lk_w2/16.cpp lk_w2/17.cpp lk_w2/18.cpp lk_w2/19.cpp lk_w2/20.cpp lk_w2/21.cpp lk_w2/22.cpp lk_w2/23.cpp lk_w2/24.cpp lk_w2/25.cpp lk_w2/26.cpp lk_w2/27.cpp lk_w2/28.cpp
+mended|r|lk_r8.cpp|-std=c++20 -w
+mended|w|lk_w3/00.cpp|-std=c++20 -ferror-limit=0 lk_w3/01.cpp lk_w3/02.cpp lk_w3/03.cpp
+mended|r|lk_r9.cpp|-std=c++20 -w
+mended|r|lk_r10.cpp|-std=c++20 -w

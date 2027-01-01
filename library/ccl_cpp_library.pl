@@ -106,7 +106,7 @@ cpp_seen_cands(F, As, Cs0, Cs) :- cpp_seen_later(F, D, Later), \+ ( D == dep, cp
 cpp_seen_cands(_, _, Cs, Cs).
 cpp_seen_later(F, Later) :- cpp_seen_later(F, call, Later).
 cpp_seen_later(F, call, Later) :- atom(F), atom_concat('op.', W0, F), !, atom_concat(W1, N0, W0), atom_concat(W, '.', W1), \+ sub_atom(N0, _, _, _, '.'), cpp_word_op(W, Op), findall(K, ( '$cpp_fn'(F, K, Ps, _, _), cpp_op_unseen(Op, F, K, Ps) ), Later), Later \== [], !.
-cpp_seen_later(F, D, Later) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), ( memberchk(F-L-PsL-All, CS), D = call ; memberchk(dep(F)-L-PsL-All, CS), D = dep ),
+cpp_seen_later(F, D, Later) :- \+ catch('$lk_nm'(F), _, fail), nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', CS), CS \== [], nb_current('$cpp_line', L), ( memberchk(F-L-PsL-All, CS), D = call ; memberchk(dep(F)-L-PsL-All, CS), D = dep ),
     findall(K1, ( member(P1, PsL), catch(cpp_params_key(P1, K1), _, fail) ), Ks), findall(K2, ( member(P2, All), catch(cpp_params_key(P2, K2), _, fail), \+ memberchk(K2, Ks) ), Later), Later \== [],
     forall(member(K3, Later), ( '$cpp_fn'(F, K3, _, _, _) -> true ; '$cpp_fn'(G, K3, _, _, _), G \== F, atom(G), cpp_bare_name(G, F) )), !.   % each later key one of the name's, or of a namespace's function of the name (1.6.282)
 %% ... AND AN OPERATOR THAT ONLY A LATER DECLARATION GIVES (1.6.280; [basic.lookup.unqual]/4, [basic.scope.namespace]/1): `return a < 3;' before `bool operator<(V, int)' called it, and before

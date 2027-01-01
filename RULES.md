@@ -3282,6 +3282,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - **A static assertion's first failing conjunct is said by its value** (`dr_as_first/1`, `cpp_logic_words/2`,
   `cpp_quiet_value/3`): `static_assert(a && b)` whose operand is an int, and `-Wconstant-logical-operand` in one that
   holds. Fixture `iw_w16.cpp`. (1.6.294)
+- A NAME THAT THE READ SAID UNDECLARED SILENCES THE FAULTS OF ITS OWN STATEMENT ALONE (`cpp_rc_mentions/2`,
+  `cpp_rc_reaches/3`): the statement that begins at a line reaches the word's line where no line between them ends in
+  `;`, `{` or `}`. `ka(U());` in a class with a member `int ka(int)` lost `no viable conversion from 'U' to 'int'`
+  where a later class's function called a `ka` that it does not see, in every version. Fixture `lk_w3/`. (1.6.299)
 
 ## The lexers
 
@@ -10015,6 +10019,60 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - AN OPERATOR NAMED BY A PATH TAKES ITS TEMPLATE ARGUMENTS (`ccl_qseg//1`, `ccl_qrest//1`, `ccl_member_qrest//1`;
   [expr.prim.id.qual]): `a::operator""_m<'1', '2'>()`, `a::operator+<int>(s, 2)`, `S::operator()<int>(2)`,
   `S::template operator()<int>(2)` and `d.S::operator()<int>(1)` were syntax errors. Fixture `ix_r6.cpp`. (1.6.295)
+- EACH NAME OF A FUNCTION THAT A NAMESPACE HAS IS LOOKED UP FROM ITS OWN PLACE (`library/ccl_cpp_lookup.pl`;
+  [basic.lookup.unqual], [namespace.qual], [namespace.udir], [namespace.udecl]): before the walk that keys the names,
+  a walk of the unit in its order holds what each namespace declared so far, by its whole path, and each use of such a
+  name, a call's callee or a value, is written `'$lk'(I)`, the number of a row, which the later walks pass by; at the
+  unit's end a row is the key or the path of the one namespace that the name finds, a set's name where several are
+  found (`$uj+K1+K2.f`), or a set of none that the arguments' namespaces may fill. A block's using-declarations come
+  first, then the namespaces outwards, each with those that a using-directive nominates as if they stood in the
+  nearest namespace that holds both; an inline namespace's names are its enclosing one's; a path's are the namespace's
+  own, else those of its using-directives. A name that a library header declares too, and one that a local, a
+  parameter, a template's or a requirement's parameter or a member of the name hides, keep the older roads
+  (`cpp_lk_hides/5`; `requires(T f) { f(1); }` beside a namespace's f was true of an int, with no word). `f(s)` in `namespace c { using b::f; ... }` beside an
+  a::f and an ::f called another namespace's function, WRONG VALUES WITH NO WORD in every version (of the generator
+  `genu`'s 18 programs none was right whole). A name that only a class's hidden friend has is found by the argument's
+  namespace alone ('$cpp_lk_fr'(Name, Namespace)). Each function is told by
+  its line, and of several of one name on a line, a macro's, by its order among them (`cpp_lk_at/5`,
+  `cpp_ics_fn_place/4`, `cpp_ics_tmpl_place/4`). Fixtures `lk_r1.cpp` to `lk_r5.cpp`, `lk_r8.cpp` to `lk_r10.cpp`.
+  (1.6.299)
+- A FUNCTION THAT IS DECLARED AFTER THE USE, OR AFTER THE USING-DECLARATION THAT BROUGHT ITS NAMESPACE'S, IS NOT SEEN,
+  plain or a template ([basic.lookup.unqual]/4, [namespace.udecl]/11; `cpp_lk_lates/4`, `cpp_lk_hidden/4`,
+  `cpp_ics_set_rows/5`): the set's name has a number of its own, `$uj~7+b.f.f`, and `'$cpp_lk_late'(Set, Road, Key,
+  Lines)` the lines of the declarations that the use does not see, on the road of the name itself, own, and on the
+  arguments' namespaces', adl, where a template's dependent call sees each at its instance, `'$cpp_lk_dep'(Set)`. A
+  value's name that a later declaration overloads is a cast to the type of the one function that its place sees,
+  `static_cast<int (&)(long)>(f)` (`cpp_lk_seen_fn/3`). Two functions of one line are not told apart. Fixtures
+  `lk_r2.cpp`, `lk_r4.cpp`, `lk_r5.cpp`. (1.6.299)
+- A NAME THAT ITS PLACE OR ITS PATH DOES NOT FIND HAS CLANG'S CORRECTION (`cpp_lk_sug/5`, `cpp_lk_far/5`,
+  `cpp_lk_none/6`; Sema::CorrectTypo, NamespaceSpecifierSet): the name alone where the place finds it, `did you mean
+  simply 'f'?`, else with the path of the one namespace that changes the fewest names, `did you mean 'd::f'?`, an
+  unqualified call's by a function that takes as many arguments; then the fault of the call of that function is the
+  second error. A path whose first name no namespace around the place has is `use of undeclared identifier 'b'; did
+  you mean 'a::b'?` (`cpp_lk_headless/4`): `b::f(t)` of an a::b was built. The reader's own correction of an
+  undeclared name takes the nearest of several namespaces too (`cpp_nsh_fix/3`, `cpp_nsh_far/4`). Fixtures `lk_w1/`,
+  `lk_w2/`. (1.6.299)
+- A CALL'S NAME IN A TEMPLATE'S SIGNATURE IS MANGLED AS IT IS WRITTEN (`cpp_ita_expr/5`): `decltype(f(x))` over a name
+  that two namespaces have was `DTcl3b.ffp_E` for clang++'s `DTcl1ffp_E`, a symbol that no other unit has, in every
+  version. Fixture `lk_r7.cpp`, which calls the instances by clang++'s symbols. (1.6.299)
+- A USING-DECLARATION OF A NAMESPACE BRINGS ITS FUNCTIONS TO THE CALLS OVER THAT NAMESPACE'S CLASSES TOO
+  ([basic.lookup.argdep]/4; `cpp_lk_brought/0`, `'$cpp_lk_brings'(Name, Namespace, Key)`, asked by
+  `cpp_ics_arg_key/4`): `h(s)` over `namespace a { struct S {}; using d::h; }` was `no matching function`; a call that
+  stands before the using-declaration sees none of them, `'$cpp_lk_unbrought'(Set, Namespace, Key)`. The classes that
+  an instance's template arguments bring are all those of each argument, a pointer's pointee, a base and a nested
+  instance's among them (`cpp_adl_assoc/3`). Using-declarations that name one another in a ring had no end, in every
+  version (`cpp_ns_key/3`, each namespace once). Fixture `lk_r3.cpp`. (1.6.299)
+- A PATH ASKS EACH NAMESPACE THAT A USING-DIRECTIVE NOMINATES BY ITSELF ([namespace.qual]/2; `cpp_lk_qual/3`,
+  `cpp_lk_quals/5`): the namespace's own functions, else the union of what each nominated one's own lookup finds, each
+  asked once; `a::h(t)` over an unnamed namespace's h in a and a `using namespace d;` whose d nominates a third one
+  saw the nearer one alone. A using-directive of a namespace that is declared further down, or nowhere that its place
+  sees, is `expected namespace name` (`cpp_lk_no_space/2`); it was taken with no word. A block's using-declaration
+  hides a member of the class around it (`cpp_lk_enter/3`). Fixtures `lk_r1.cpp`, `lk_w1/`. (1.6.299)
+- A CLASS, AN ENUMERATION OR A TYPEDEF THAT HAS A NAMESPACE'S NAME HIDES IT FROM ITS PLACE ON ([basic.lookup.qual]/1;
+  '$lk_tag'(Name, Path), `cpp_lk_head/5`): `p::f()` in a namespace is the namespace's function before `struct p {
+  static int f(); };` there, and the class's after it; `::p::f()` is the namespace's still (`cpp_lk_tagged/1`), where
+  a `typedef S p;` of another namespace gave S's function, with no word, in every version. Fixture `lk_r9.cpp`.
+  (1.6.299)
 
 ## Includes, summaries and the store
 
@@ -20233,6 +20291,13 @@ is in `test/cpp/run/`.
   std::rel_ops;` or `using std::rel_ops::operator>;`, were `invalid operands to binary expression` in 1.6.296 and
   1.6.297, since the set holds the program's operators; the using's own table ('$cpp_relops') says which are in force.
   Fixtures `oq_r12.cpp` and `test/cpp/run/relops.cpp`. (1.6.298)
+- A FUNCTION THAT A CLASS ALONE DECLARES, ITS FRIEND, IS SEEN BY THE ARGUMENTS OF ITS CLASS, AND BY NO PATH
+  ([namespace.memdef]/3, [basic.lookup.argdep]/4.2; `cpp_ics_friend_hid/3`, `cpp_ics_friend_tmpl_hid/3`): it is keyed
+  by its class's namespace, as that namespace's own function of the name is (`cpp_lk_friend_pairs/3`,
+  `cpp_lk_friend/3`), and a set leaves it out where no argument has its class and in a call by a path or by a name in
+  parentheses. `f(1)` over `struct S { S(int); friend int f(const S &); };` called the friend, and so did `::f(s)` and
+  `a::f(s)`, in every version. And an argument's namespace brings no function of an unnamed namespace in it
+  ([basic.lookup.argdep]/4.1). Fixtures `lk_w1/`, `lk_r3.cpp`, `lk_r6.cpp`. (1.6.299)
 
 ## Lambdas
 
@@ -39105,17 +39170,14 @@ gate's do.
   assertion that fails; the place of `-Wbraced-scalar-init` in an elided list; `std::` before the file opens std; the
   order of several faults of one line; and a use of the pointer that a `std::unique_ptr` still owns after a deleter
   that the program called freed it. And a static member of an instance is emitted where no use asks it.
-- WHAT 1.6.295 LEAVES. Wrong, with no word: a name that several nested, inline and sibling namespaces declare, with
-  using-directives and using-declarations at namespace and at block scope, and hidden friends of a nested namespace's
-  class: a call may take another function than clang++'s, and a path may find a hidden friend (the generator `genu` of
-  the step's work; of its 18 programs none is right whole). A reference result bound to a temporary, `const int &u() {
-  return 1; }`, is taken with no word, where a reference to a local is refused. The words: a type in a note by its namespace, `'n1::Q *'` for `'Q *'` as the declaration writes
-  it; a call of a name that nothing declares and that clang++ corrects, which it checks with the one function that it
-  found, and which here hides the faults of the calls of that function in its own namespace; the note `cannot convert
-  initializer list argument to 'G'` of a class whose constructors are templates alone; `-Wliteral-conversion` of an
-  aggregate's list that is a constructor's argument, and `address of array 'a' will always evaluate to 'true'`, beside
-  a narrowing error. And C's item for GNU's struct of no members in an array or in a struct whose own braces are
-  elided too, `struct S ga[2] = { 1, 2 };`, is built.
+- WHAT 1.6.295 LEAVES. A reference result bound to a temporary, `const int &u() { return 1; }`, is taken with no word,
+  where a reference to a local is refused. The words: a type in a note by its namespace, `'n1::Q *'` for `'Q *'` as
+  the declaration writes it; a call of a name that nothing declares and that clang++ corrects, which it checks with
+  the one function that it found, and which here hides the faults of the calls of that function in its own namespace;
+  the note `cannot convert initializer list argument to 'G'` of a class whose constructors are templates alone;
+  `-Wliteral-conversion` of an aggregate's list that is a constructor's argument, and `address of array 'a' will
+  always evaluate to 'true'`, beside a narrowing error. And C's item for GNU's struct of no members in an array or in
+  a struct whose own braces are elided too, `struct S ga[2] = { 1, 2 };`, is built.
 - WHAT 1.6.296 LEAVES. The notes of an ambiguous operator whose candidates are built-in ones (`built-in candidate
   operator+(float, int)`, `because of ambiguity in conversion of 'L' to 'float'`); the order of the words where one line
   has several warnings and errors; clang++'s `-Wdangling` of a pointer given a temporary's array member, `int *p =
@@ -39124,4 +39186,12 @@ gate's do.
 - A VALID PROGRAM THAT STAYS REFUSED (1.6.294): an inline namespace whose unnamed namespace has a function or a class of
   the enclosing unnamed one's name, LLVM's `invalid redefinition`. A reference that `this` is bound to names the
   function's own parameter: `C *&&q = this; q = nullptr;` changes it.
+- WHAT 1.6.299 LEAVES: two functions or templates of one head in an inline namespace and in the namespace around it
+  are not told apart, where the call is ambiguous to clang++; a name that a library header declares too, and a call
+  with its template arguments written, `f<int>(x)`, keep the older roads; `target of using declaration conflicts with
+  declaration already in scope` where the two parameter lists write one type by two names, `const S &` in a and `const
+  a::S &`, and in a block beside a function that the block declares; the second error of a value's name that the
+  correction gives another function, `int (*p)(long) = ::h;`; the correction of a name that an unnamed namespace has;
+  a callee that a template's signature names by a path, `decltype(a::f(x))`, `decltype((f)(x))`, whose instance keeps
+  an internal name where clang++ writes the function's encoding, `cl L_Z...E`, or `sr1aE1h`.
 

@@ -253,25 +253,51 @@ cpp_ics_free(F, As, V) :- nb_getval('$cpp_in_lib', no), atom(F), As = [_|_], \+ 
 %% ... the candidates of one name, each with its parameters: the plain functions that the call saw and the templates that hold; it fails for a library's name
 cpp_ics_fn_rows(F, As, Ks) :- length(As, N),
     ( once(catch('$cpp_fn'(F, _, _, _, _), _, fail)) -> cpp_fn_ready(F), cpp_fn_of_program(F),
-        findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C) ), Cs0), cpp_seen_cands(F, As, Cs0, Cs1), cpp_enif_cands(Cs1, As, Cs)
+        findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C), \+ cpp_ics_friend_hid(F, C, As) ), Cs0), cpp_seen_cands(F, As, Cs0, Cs1), cpp_enif_cands(Cs1, As, Cs)
     ; Cs = [] ),
-    ( \+ \+ ( catch(cpp_template(F, _, I), _, fail), cpp_fn_item(I, _) ) -> \+ cpp_lib_origin(F, yes), cpp_held_quietly(F, [], As, Hs0), cpp_ics_tmpl_once(Hs0, Hs) ; Hs = [] ), cpp_ics_free_ks(F, Cs, Hs, Ks).
+    ( \+ \+ ( catch(cpp_template(F, _, I), _, fail), cpp_fn_item(I, _) ) -> \+ cpp_lib_origin(F, yes), cpp_held_quietly(F, [], As, Hs0), cpp_ics_tmpl_once(Hs0, Hs1), findall(H, ( member(H, Hs1), \+ cpp_ics_friend_tmpl_hid(F, H, As) ), Hs) ; Hs = [] ), cpp_ics_free_ks(F, Cs, Hs, Ks).
+%% ... A FUNCTION THAT A CLASS ALONE DECLARES, ITS FRIEND, IS SEEN BY THE ARGUMENTS OF ITS CLASS, AND BY NO PATH ([namespace.memdef]/3, [basic.lookup.argdep]/4.2; 1.6.299): `f(1)' over `struct S { S(int); friend int f(const S &); };'
+%% called the friend, and so did `::f(s)'
+cpp_ics_friend_hid(F, Ps, As) :- once(catch('$cpp_friend_inst'(_, _), _, fail)), ( cpp_qualified_hides(F) -> As1 = [] ; As1 = As ), cpp_ics_friend_alone(F, Ps, As1).
+cpp_ics_friend_alone(F, Ps, As) :- cpp_params_key(Ps, K), catch('$cpp_fn_at'(F, K, _, _, L), _, fail), cpp_friend_elsewhere(F, L, Ps, As), !.
+cpp_ics_friend_tmpl_hid(F, H, As) :- once(catch('$cpp_friend_inst'(_, _), _, fail)), ( cpp_qualified_hides(F) -> As1 = [] ; As1 = As ), cpp_ics_friend_tmpl_alone(F, H, As1).
+cpp_ics_friend_tmpl_alone(F, h(_, TPs, Fn, _, _), As) :- Fn = function(L, _, _, _, Ps, _, _), findall(C, ( '$cpp_friend_inst'(C, Fs), member(template(_, _, function(L, _, _, F, Qs, _, _)), Fs), length(Qs, N), length(Ps, N) ), Cs), Cs \== [], length(TPs, NT),
+    \+ ( catch('$cpp_tmpl'(F, TPs2, function(L2, _, _, _, Ps2, _, _)), _, fail), L2 \== L, length(TPs2, NT), Ps2 == Ps ), \+ ( member(A, As), cpp_adl_arg_class(A, C1), memberchk(C1, Cs) ), !.
+%% ... AND ONE THAT IS DECLARED AFTER THE CALL, OR AFTER THE USING-DECLARATION THAT BRINGS ITS NAMESPACE'S, IS NOT SEEN (1.6.299; [basic.lookup.unqual]/4, [namespace.udecl]/11): by the lines of its declarations, where the lookup's set has
+%% those that it does not see (cpp_lk_hidden/4); and a path's set has no friend
+cpp_ics_set_rows(F, K, As, Rs0, Rs) :- ( sub_atom(F, 0, _, _, '$uj') -> cpp_ics_set_roads(F, K, As, Rds), findall(R, ( member(R, Rs0), \+ cpp_ics_row_hidden(F, K, Rds, R) ), Rs) ; Rs = Rs0 ).
+cpp_ics_set_roads(F, K, As, Rds) :- findall(Rd, ( catch('$cpp_using_join'(F, K), _, fail), Rd = own ; \+ sub_atom(F, 0, _, _, '$ujq'), cpp_bare_name(F, Fb), cpp_ics_arg_key(F, Fb, As, K), Rd = adl ), Rds0), sort(Rds0, Rds).
+cpp_ics_row_hidden(F, K, Rds, k(Id, _, _, _)) :- ( Id = p(Ps) -> cpp_ics_set_hides(F, K, Rds, Ps) ; Id = t(H) -> ( sub_atom(F, 0, _, _, '$ujq'), cpp_ics_friend_tmpl_alone(K, H, []) -> true ; H = h(_, TPs, Fn, _, _),
+    findall(A, ( catch('$cpp_tmpl'(K, TPs2, I2), _, fail), cpp_fn_item(I2, Fn2), Fn2 = function(L, _, _, _, _, _, _), cpp_fn_params_alike(h(0, TPs, Fn, [], 0), h(0, TPs2, Fn2, [], 0)), cpp_ics_tmpl_place(K, L, h(0, TPs, Fn, [], 0), A) ), Ls), cpp_lk_hidden(F, K, Rds, Ls) ) ), !.
+%% ... the place of a function and of a template among those of its name on its line, as the lookup counted them (cpp_lk_at/5)
+cpp_ics_tmpl_place(K, L, H, A) :- findall(h(0, TPs, Fn, [], 0), ( catch('$cpp_tmpl'(K, TPs, I), _, fail), cpp_fn_item(I, Fn), arg(1, Fn, L) ), Hs), ( nth0(J, Hs, H1), cpp_fn_params_alike(H, H1) -> true ; J = 0 ), cpp_lk_place(tmpl, L, J, A), !.
+cpp_ics_fn_place(K, PK, L, A) :- findall(PK1, ( catch('$cpp_fn_at'(K, PK1, Ps, _, L), _, fail), \+ ( once(catch('$cpp_friend_inst'(_, _), _, fail)), cpp_ics_friend_alone(K, Ps, []) ) ), Ks0), ( Ks0 = [_] -> A = L ; cpp_ics_first_each(Ks0, [], Ks), ( nth0(J, Ks, PK2), PK2 == PK -> true ; J = 0 ), cpp_lk_place(plain, L, J, A) ), !.
+cpp_ics_first_each([], _, []).
+cpp_ics_first_each([X|Xs], Seen, Ys) :- ( memberchk(X, Seen) -> Ys = Ys1 ; Ys = [X|Ys1] ), cpp_ics_first_each(Xs, [X|Seen], Ys1).
+cpp_ics_set_hides(F, K, _, Ps) :- once(catch('$cpp_friend_inst'(_, _), _, fail)), cpp_ics_friend_alone(K, Ps, []), !, sub_atom(F, 0, _, _, '$ujq').
+cpp_ics_set_hides(F, K, Rds, Ps) :- cpp_params_key(Ps, PK), findall(A, ( catch('$cpp_fn_at'(K, PK, _, _, L), _, fail), cpp_ics_fn_place(K, PK, L, A) ), Ls), cpp_lk_hidden(F, K, Rds, Ls), !.
 %% A CALL WHOSE ARGUMENTS BRING THE FUNCTIONS OF THEIR NAMESPACES IS ONE SET ([basic.lookup.argdep], [over.match.funcs.general]/2): the name's own, where the call's place sees them, those of each such namespace and those
 %% of the block's using-declarations, each by its own key. It fails where the name's own functions are the whole set
 cpp_ics_adl(F, As, V) :- cpp_ics_args(As, _), cpp_ics_adl_keys(F, As, Ks0), ( cpp_ics_named(F), \+ ( cpp_ics_unseen(F), \+ cpp_ics_by_adl(F, As) ) -> Ks1 = [F|Ks0] ; Ks1 = Ks0 ),
-    findall(K-Rs, ( member(K, Ks1), cpp_ics_fn_rows(K, As, Rs) ), KRs), length(Ks1, L), length(KRs, L), findall(k(at(K, Id), Ps, Va, Kd), ( member(K-Rs, KRs), member(k(Id, Ps, Va, Kd), Rs) ), Ks),
+    findall(K-Rs, ( member(K, Ks1), cpp_ics_fn_rows(K, As, Rs0), cpp_ics_set_rows(F, K, As, Rs0, Rs) ), KRs), length(Ks1, L), length(KRs, L), findall(k(at(K, Id), Ps, Va, Kd), ( member(K-Rs, KRs), member(k(Id, Ps, Va, Kd), Rs) ), Ks),
     ( Ks == [] -> \+ ( member(K9, Ks1), catch('$cpp_fn'(K9, _, C9, _, _), _, fail), cpp_raw_params(C9) ), V = none(Ks1) ; cpp_ics_best(Ks, As, V0), ( V0 == none -> V = none(Ks1) ; V = V0 ) ), !, cpp_trace(ics_adl(F, Ks1, V)).
-cpp_ics_adl_keys(F, As, Ks) :- ( sub_atom(F, 0, _, _, '$uj') -> cpp_bare_name(F, Fb) ; Fb = F ),
-    findall(K0, ( ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), ( CP == [] -> cpp_bare_name(Fb, K0), \+ catch('$cpp_type_ns'(K0, _), _, fail) ; cpp_adl_key(CP, Fb, K0) ) ; catch('$cpp_using_join'(F, K0), _, fail) ), K0 \== F, cpp_ics_named(K0) ), Ks0), sort(Ks0, Ks), Ks \== [].
+cpp_ics_arg_key(F, Fb, As, K0) :- member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), ( CP == [], cpp_bare_name(Fb, K0), \+ catch('$cpp_type_ns'(K0, _), _, fail) ; CP \== [], ( cpp_adl_key(CP, Fb, K0), \+ ( catch('$cpp_type_ns'(K0, P0), _, fail), P0 \== CP ) ; catch('$cpp_type_ns'(Fb, CP), _, fail), K0 = Fb ; catch('$cpp_lk_fr'(Fb, CP), _, fail), \+ cpp_adl_key(CP, Fb, _), K0 = Fb ) ; cpp_bare_name(Fb, Fn), catch('$cpp_lk_brings'(Fn, CP, K0), _, fail), \+ catch('$cpp_lk_unbrought'(F, CP, K0), _, fail) ).   % (not one of an unnamed namespace in it, [basic.lookup.argdep]/4.1)
+cpp_ics_adl_keys(F, As, Ks) :- ( sub_atom(F, 0, _, _, '$uj') -> cpp_bare_name(F, Fb) ; Fb = F ), ( sub_atom(F, 0, _, _, '$ujq') -> Bs = [] ; Bs = As ),   % (a path's functions are its own, 1.6.299)
+    findall(K0, ( ( cpp_ics_arg_key(F, Fb, Bs, K0) ; catch('$cpp_using_join'(F, K0), _, fail) ), K0 \== F, cpp_ics_named(K0) ), Ks0), sort(Ks0, Ks), Ks \== [].
 cpp_ics_named(K) :- once(( catch('$cpp_fn'(K, _, _, _, _), _, fail) ; catch(cpp_template(K, _, I), _, fail), cpp_fn_item(I, _) )).
 cpp_ics_by_adl(F, As) :- catch('$cpp_type_ns'(F, FP), _, fail), member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP == FP, !.
 %% ... a name whose functions are another namespace's than those around the place, which no using names ([basic.lookup.unqual]/4): the flattened names give the first namespace of a name the bare one
-cpp_ics_unseen(F) :- \+ sub_atom(F, _, _, _, '.'), nb_getval('$cpp_making', []), \+ nb_current('$cpp_ci', [_|_]), catch('$cpp_type_ns'(F, FP), _, fail), ( nb_current('$cpp_ns_at', At), cpp_ns_named_path(At, Cur) -> true ; Cur = [] ), \+ append(FP, _, Cur),
+cpp_ics_unseen(F) :- \+ sub_atom(F, _, _, _, '.'), \+ catch('$lk_nm'(F), _, fail), nb_getval('$cpp_making', []), \+ nb_current('$cpp_ci', [_|_]), catch('$cpp_type_ns'(F, FP), _, fail), ( nb_current('$cpp_ns_at', At), cpp_ns_named_path(At, Cur) -> true ; Cur = [] ), \+ append(FP, _, Cur),
     \+ ( nb_current('$ccl_nsh_used', Us), member(U, Us), ( U = ns(X), memberchk(X, FP) ; U = name(F) ) ), !.
 cpp_ics_adl_go(best(at(K, Id)), _, As, E) :- !, cpp_ics_go(best(Id), K, As, E).
-cpp_ics_adl_go(none(Ks), F, As, _) :- !, ( member(K, Ks), catch('$cpp_tmpl'(K, _, _), _, fail) -> Ns = [] ; findall(cand(fn(K1, L), 'candidate function', Ps, V, fn), ( member(K1, Ks), cpp_fn_cand(K1, L, Ps, V), \+ cpp_friend_elsewhere(K1, L, Ps, As) ), Cs), ( catch(cpp_cand_notes(call, none, Cs, As, Ns), _, fail) -> true ; Ns = [] ) ),
+cpp_ics_adl_go(none(Ks), F, As, _) :- !, ( member(K, Ks), cpp_ics_tmpl_seen(F, K, As) -> Tm = yes ; Tm = no ),
+    findall(cand(fn(K1, L), 'candidate function', Ps, V, fn), ( member(K1, Ks), cpp_fn_cand(K1, L, Ps, V), \+ cpp_friend_elsewhere(K1, L, Ps, As), \+ ( sub_atom(F, 0, _, _, '$uj'), cpp_ics_set_roads(F, K1, As, Rds), cpp_ics_set_hides(F, K1, Rds, Ps) ) ), Cs),
+    ( Tm == no, Cs == [], sub_atom(F, 0, _, _, '$uj'), \+ catch('$cpp_using_join'(F, _), _, fail) -> cpp_bare_name(F, Fb), ( catch('$cpp_lk_sug'(F, Sg8), _, fail) -> true ; Sg8 = none ), cpp_lk_none(none, none, Fb, Sg8, As, _) ; true ),   % (nothing that the place or an argument sees, 1.6.299)
+    ( Tm == yes -> Ns = [] ; catch(cpp_cand_notes(call, none, Cs, As, Ns), _, fail) -> true ; Ns = [] ),
     ( Ns == [] -> W = no_matching_call(F) ; cpp_noted(no_matching_call(F), Ns, W) ), cpp_refuse_prog(W).
 cpp_ics_adl_go(V, F, As, E) :- cpp_ics_go(V, F, As, E).
+%% ... a template of the key that the set sees
+cpp_ics_tmpl_seen(F, K, As) :- catch('$cpp_tmpl'(K, TPs, Fn), _, fail), ( sub_atom(F, 0, _, _, '$uj') -> functor(Fn, function, _), cpp_ics_set_roads(F, K, As, Rds), \+ cpp_ics_row_hidden(F, K, Rds, k(t(h(0, TPs, Fn, [], 0)), [], no, none)) ; \+ cpp_ics_friend_tmpl_hid(K, h(0, TPs, Fn, [], 0), As) ), !.
 %% ... the candidates of some plain functions and some templates that hold
 cpp_ics_free_ks(F, Cs, Hs, Ks) :- cpp_ics_once_each(Cs, [], Cs9), findall(k(p(Ps), Ps, Va, plain), ( member(Ps, Cs9), ( '$cpp_fn'(F, _, Ps, _, O1), cpp_fn_variadic(O1) -> Va = yes ; Va = no ) ), Ks1),
     findall(k(t(H), Qs, Va, H), ( member(H, Hs), H = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Qs), ( arg(6, Fn, true) -> Va = yes ; Va = no ) ), Ks2), length(Hs, NH), length(Ks2, NH), append(Ks1, Ks2, Ks).
@@ -287,6 +313,7 @@ cpp_ics_go(best(p(Ps)), F, As, E) :- cpp_ics_listed(fn([F]), p(Ps), As), cpp_fn_
 cpp_ics_go(best(t(H)), F, As, E) :- cpp_ics_listed(fn([F]), t(H), As), nb_setval('$cpp_ics_held', F-H), cpp_tmpl_call(F, As, E).   % (of the template that the sequences chose, cpp_instantiate_function__/4)
 cpp_ics_go(ellist, _, _, _) :- cpp_refuse_prog(fault(['cannot pass initializer list to variadic function'])).
 cpp_ics_go(amb(_), F, _, _) :- cpp_refuse_prog(ambiguous_call(F)).
+cpp_ics_go(none, F, As, E) :- atom(F), \+ \+ catch('$cpp_tmpl'(F, _, _), _, fail), \+ cpp_ics_tmpl_seen(F, F, As), !, cpp_ics_adl_go(none([F]), F, As, E).   % (a template that is a class's hidden friend alone is no candidate, 1.6.299)
 cpp_ics_go(none, F, As, _) :- cpp_refuse_nofn(F, As).
 cpp_ics_go(tie(Ws), F, As, _) :- cpp_ics_tied(fn([F]), Ws, As).
 %% ... A MEMBER FUNCTION'S, in its class's words; not where its candidates differ in the object that they take, nor where a using-declaration brings a base's

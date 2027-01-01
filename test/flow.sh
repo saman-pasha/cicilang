@@ -51,7 +51,7 @@ FLOW_STACK=${FLOW_STACK:-2147483648}
 FLOW_JOBS=${FLOW_JOBS:-4}; FLOW_LAUNCH_MB=${FLOW_LAUNCH_MB:-9000}; FLOW_HARD_MB=${FLOW_HARD_MB:-14000}
 FLOW_TIMES=${FLOW_TIMES:-$HOME/.cicilang/flow-times}
 FILES="ccl_syntax ccl_alike ccl_recover ccl_pp ccl_pragma ccl_include ccl_infer ccl_format ccl_cpp ccl_cpp_namespace ccl_cpp_mangle ccl_cpp_library
-ccl_cpp_class ccl_cpp_layout ccl_cpp_overload ccl_cpp_ics ccl_cpp_virtual ccl_cpp_init ccl_cpp_stmt ccl_cpp_expr ccl_cpp_eval
+ccl_cpp_class ccl_cpp_layout ccl_cpp_overload ccl_cpp_ics ccl_cpp_lookup ccl_cpp_virtual ccl_cpp_init ccl_cpp_stmt ccl_cpp_expr ccl_cpp_eval
 ccl_cpp_template ccl_cpp_deduce ccl_cpp_traits ccl_cpp_lambda ccl_cpp_concept ccl_check ccl_ir ccl_build ccl_fflags ccl_san ccl_tbuiltin ccl_mv ccl_blocks ccl_wextra ccl_driver"   # ccl_cpp and its seventeen parts (0.223)
 # THE DESUGARING'S SEVENTEEN FILES ARE CHARTED EACH ALONE AGAIN (1.6.225), as the library's others are: joined into one program
 # (0.230 to 1.6.224) their chart passed the stack's 2 GB at 1.6.218 and held 2.76 GB under a larger one, at the cap of a run.
