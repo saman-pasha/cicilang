@@ -19700,6 +19700,12 @@ is in `test/cpp/run/`.
   A POINTER WITH AN INTEGER OR WITH A POINTER OF ANOTHER TYPE, AND AN ORDERING BESIDE A NUMBER THAT IS NO ZERO, are
   clang++'s errors (`cpp_spaceship_operands/2`, `cpp_ordering_operand/3`; [expr.spaceship]/5, [cmp.categories.pre]/3):
   `(1 <=> 2) == 1' compared with zero (iv_w9.cpp, iv_r2.cpp). (1.6.291)
+- - AN AGGREGATE WHOSE MEMBERS CONSTRUCT TAKES A BRACED LIST WHERE A LIBRARY CLASS'S CONSTRUCTOR TEMPLATE IS ASKED
+  ([over.ics.list]/8, [dcl.init.aggr]/1; `cpp_list_class_takes/2`): the class has a constructor of the desugaring's
+  own making, which takes no argument, so 1.6.290's rule of a list that its parameter does not take left out
+  `pair(const T1 &, const T2 &)` for `std::pair<const int, Val> p = {4, {"d", 4}};` and `m.insert({4, {"d", 4}})` over
+  `struct Val { std::string name; int n; };`, valid programs. Found by the pool of test/cpp/run (`stdmapown.cpp`);
+  `test/c/group207/R/pairagg.cpp`. (1.6.292)
 
 ## Lambdas
 

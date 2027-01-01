@@ -1005,3 +1005,4 @@ mended|r|iv_r2.cpp|-std=c++20
 mended|r|iv_r3.cpp|-std=c++20
 mended|r|iv_r4.cpp|-std=c++20
 mended|w|iv_w11.cpp|-std=c++20 -ferror-limit=0
+mended|r|pairagg.cpp|-std=c++17
