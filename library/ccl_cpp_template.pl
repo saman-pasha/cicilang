@@ -967,11 +967,14 @@ cpp_instance_body(N, Name, FullArgs, Item1) :-
 %% clang++'s at the member's line with `in instantiation of template class 'A<void>' requested here', and most of them built or were a word of another rule at the asking line. The
 %% faults of what depends on no argument are the template's own. Asked before the instance is registered, all of them, the notes with the first
 cpp_instance_faults(N, Item0, B, Item1) :- nb_getval('$cpp_in_lib', no), cpp_lib_origin(N, no), cpp_instance_class(Item0, L, _, Bs0, Ms0), cpp_instance_class(Item1, _, _, Bs1, Ms1),
-    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), nth1(I, Ms1, M1), nth1(I, Ms0, M0), M0 \=@= M1, cpp_inst_member_line(L, M0, Ms0, ML), ( cpp_inst_mutable(M0, Ms0, M1, W) -> true ; cpp_at_line(ML, cpp_inst_member_fault(M1, Ms1, W9)), ( W9 = spec_field(_, X9), M0 = member(T9, _, _) -> cpp_unfolded(T9, B, T8), W = spec_field(T8, X9) ; W = W9 ) )
+    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), cpp_struct_types(Ms1, TB), nth1(I, Ms1, M1z), nth1(I, Ms0, M0), M0 \=@= M1z, cpp_inst_own_typed(M1z, TB, M1), cpp_inst_member_line(L, M0, Ms0, ML), ( cpp_inst_mutable(M0, Ms0, M1, W) -> true ; cpp_at_line(ML, cpp_inst_member_fault(M1, Ms1, W9)), ( W9 = spec_field(_, X9), M0 = member(T9, _, _) -> cpp_unfolded(T9, B, T8), W = spec_field(T8, X9) ; W = W9 ) )
         ; cpp_inst_override_fault(Bs0, Bs1, Ms1, ML, W) ), Fs), Fs = [f(ML1, W1)|_], !,
     ( nb_current('$cpp_ci', Cs), is_list(Cs) -> true ; Cs = [] ), cpp_inst_fault_words(W1, W2, Nt),
     ( Fs = [_] -> W3 = W2 ; findall(ML2-W4, ( member(f(ML2, W0), Fs), cpp_inst_fault_words(W0, W4, _) ), Xs), W3 = faults(Xs) ), E = error(not_lowered(W3), where(file, line(ML1))), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$cpp_inst_fault_said', said(E, insts(Cs, Nt, W3))), nb_setval('$ir_fail_note', insts(Cs, Nt, W3)), throw(E).
 cpp_instance_faults(_, _, _, _).
+%% ... a member whose type begins with a type of its own class, `std::unordered_map<K, typename L::iterator> m;' over `using L = std::list<K>;' (1.6.294): the class is not registered yet, and the map of a bare
+%% `iterator' was `not lowered yet: no_member_type(iterator,value_type)', and the usual LRU cache was refused
+cpp_inst_own_typed(M0, B, M) :- ( B \== [], ck_sub_term(X, M0), compound(X), X = scoped([P|_], _), atom(P), memberchk(P-_, B) -> cpp_subst(M0, B, M) ; M = M0 ).
 %% ... a type under the bindings, nothing folded, as clang writes a member's: `A<1 - 1>'
 cpp_unfolded(T, _, T) :- \+ compound(T), !.
 cpp_unfolded(id(P), B, V) :- atom(P), memberchk(P-V, B), !.

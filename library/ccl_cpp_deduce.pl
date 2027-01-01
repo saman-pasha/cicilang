@@ -401,9 +401,10 @@ cpp_scalar_mismatch(RP, AT) :- RP = ptr(_, PE), \+ ccl_resolve_type(PE, fn(_, _,
 cpp_scalar_mismatch(RP, AT) :- RP = ptr(_, PE), ccl_resolve_type(PE, fn(_, _, _)), ccl_resolve_type(AT, RA), RA = ptr(_, AE), \+ ccl_resolve_type(AE, fn(_, _, _)), !.
 cpp_scalar_mismatch(RP, AT) :- RP = ptr(_, PE), \+ ccl_resolve_type(PE, base(_, [void])), ccl_resolve_type(AT, RA), RA = ptr(_, AE), \+ cpp_pointees_agree(PE, AE), !.   % nor an object pointer for a function pointer
 %% ... NOR A PLAIN STRUCT FOR ANOTHER, A SCALAR FOR ONE OR ONE FOR A SCALAR (1.6.196; [over.ics.ref], [over.best.ics]/7): `get<0>(m)' of `template <int I>
-%% int &get(U &)' beside `K get(const M &)' over an M took the first, whose body read the M as a U. The program's code
-cpp_scalar_mismatch(RP, AT) :- nb_getval('$cpp_in_lib', no), cpp_plain_rec(RP, N), ccl_resolve_type(AT, RA), ( cpp_plain_rec(RA, K) -> K \== N ; ccl_is_arith(RA) -> true ; RA = ptr(_, _) -> true ; RA = arr(_, _) ), !.
-cpp_scalar_mismatch(RP, AT) :- nb_getval('$cpp_in_lib', no), ( ccl_is_arith(RP) -> true ; RP = ptr(_, _) ), ccl_resolve_type(AT, RA), cpp_plain_rec(RA, _), !.
+%% int &get(U &)' beside `K get(const M &)' over an M took the first, whose body read the M as a U. The library's code too (1.6.294): std::variant<A, B> of two structs of the program chose the
+%% alternative A for a B, and `v.emplace_back(B{'x'})' of a vector of them was `no matching constructor for initialization of 'std::variant<A, B>''
+cpp_scalar_mismatch(RP, AT) :- cpp_plain_rec(RP, N), ccl_resolve_type(AT, RA), ( cpp_plain_rec(RA, K) -> K \== N ; ccl_is_arith(RA) -> true ; RA = ptr(_, _) -> true ; RA = arr(_, _) ), !.
+cpp_scalar_mismatch(RP, AT) :- ( ccl_is_arith(RP) -> true ; RP = ptr(_, _) ), ccl_resolve_type(AT, RA), cpp_plain_rec(RA, _), !.
 cpp_plain_rec(base(_, [S]), N) :- compound(S), ( S = struct(N, _) ; S = union(N, _) ), !, atom(N), N \== anon, \+ catch(cpp_class_l(N, _), _, fail).
 cpp_class_fits(C, C) :- !.
 cpp_class_fits(D, C) :- cpp_class_l(D, cls(B, _, _, _, _)), B \== none, cpp_class_fits(B, C).
@@ -470,8 +471,11 @@ cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name) :-
     ;   cpp_making(Name) -> true
     ;   nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]), cpp_lib_enter(Name, fn(F, B), L, AL),
         (   catch(\+ \+ cpp_rc_inst(F, cpp_fn_emit(F, M0, F, TPs, B, L, Sto, Ret, Ps, V, Body, Name)), E, ( nb_setval('$cpp_making', M0), ( cpp_typed_only(Name, M0, E) -> true ; cpp_inst_failed(E, Name, F, TPs, B, Ps), cpp_lib_frame(E, fn(F, TPs, B), L, AL), throw(E) ) ))   % inside `\+ \+': the instance's items go to the facts, its walk is reclaimed
-        ->  nb_setval('$cpp_making', M0), ( nonvar(E) -> true ; cpp_instance_note(Name, F), cpp_lib_origin(F, LibF), cpp_note_unev(LibF, Name), cpp_dbg_note_targs(Name, TPs, B), cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V) )
+        ->  nb_setval('$cpp_making', M0), ( nonvar(E) -> true ; cpp_instance_note(Name, F), cpp_tmpl_fn_origin(F, L, Body, LibF), cpp_note_unev(LibF, Name), cpp_dbg_note_targs(Name, TPs, B), cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V) )
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, function_not_emitted(Name)) ) ).
+%% ... THE PROGRAM'S OWN TEMPLATE OF A LIBRARY FUNCTION'S NAME IS THE PROGRAM'S (1.6.294): `template <class T> int count(const std::vector<T> &t) { return helper(t); }' beside <algorithm>, whose std::count has
+%% the name, had its body walked as the library's, where the program's other templates are not looked up, `not lowered yet: no_matching_template(helper)'; a `reverse', a `find', a `sort' alike
+cpp_tmpl_fn_origin(F, L, Body, Lib) :- ( atom(F), catch('$cpp_own_tmplfn'(F, L, B0), _, fail), B0 == Body -> Lib = no ; cpp_lib_origin(F, Lib) ).
 cpp_fn_emit(K, M0, F, TPs, B, L, Sto, Ret, Ps, V, Body, Name) :- cpp_fn_deep(K, M0), cpp_instantiate_function_emit(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name).
 %% AN UNEVALUATED OPERAND ASKS A CALL'S TYPE, NEVER ITS CALLEE'S BODY (1.6.214; [temp.inst]/5, [expr.context]/1): `decltype((void)fr(p))', a requirement
 %% and a specialization matched by one hold where the callee's declaration takes the call, whatever its body does with the type. Each instance is made where it is
@@ -525,7 +529,7 @@ cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V) :- ( atom(F), \+ catch(cpp_hdr_ns(F
 %% function's is (cpp_fn_auto_ret/4): it was deduced as `auto', decayed, and `template <class A> decltype(auto) f(A &&a) {
 %% return std::forward<A>(a); }' returned a copy where clang++ returns the reference -- `f(a).val += 1' changed the copy
 cpp_instantiate_function_emit(F, TPs, B, L0, Sto00, Ret, Ps, V0, Body, Name) :-
-    cpp_lib_origin(F, Lib), cpp_nx_sto(Sto00, StoP, Cond0),
+    cpp_tmpl_fn_origin(F, L0, Body, Lib), cpp_nx_sto(Sto00, StoP, Cond0),
     cpp_where(subst(F), cpp_subst(fn(Ret, Ps, nxb(Cond0, Body)), B, fn(Ret10, Ps10, nxb(Cond10, Body10)))),   % ITS NOEXCEPT CONDITION TOO (0.199), under the instance's bindings, the parameter packs' among them
     (   Cond10 \== none -> Sto0 = nxif(Cond10, StoP)   % the program's plain noexcept among them, its pattern's own `bool(true)' since 0.232 (ccl_nx_sto/3), where the name's set answered for every overload of the name
     ;   Sto0 = StoP ),

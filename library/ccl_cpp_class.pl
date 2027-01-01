@@ -22,7 +22,7 @@ cpp_union_defines(Ms) :- is_list(Ms), member(M, Ms), ( M = nested(B) ; M = membe
 cpp_defines_class(base(_, [S])) :- compound(S), ( S = class(_, N, _, Is) ; S = struct(N, Is) ; S = union(N, Is) ), atom(N), N \== anon, is_list(Is), !.
 cpp_defines_class(T) :- compound(T), ( T = arr(_, E) ; T = ptr(_, E) ), cpp_defines_class(E).
 cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_static_type(T, _), !.   % ... AND ONE WITH A STATIC DATA MEMBER (0.112): a C struct has none, and laid out as C's the static took bytes and its out-of-class definition, `const bool Holder::flags[3] = {...}', found no class
-cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
+cpp_struct_promotes(_, Ms) :- cpp_struct_types(Ms, B), member(member(T, _, _), Ms), cpp_inst_own_typed(T, B, T0), cpp_type(T0, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
 %% ... AND A PLAIN STRUCT NAMED AS A BASE IS A CLASS: `struct Tag { }; struct X : Tag { ... }' is
 %% everyday C++ (tag dispatch, and every empty base there is), and the reader keeps a struct of data
 %% members as C's -- so nothing registered Tag and the derived class refused base_not_registered.
@@ -30,6 +30,8 @@ cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_
 %% since a base is named after its own item and the decision must be made once, for the registration
 %% and the emission alike ('$cpp_promoted').
 cpp_struct_promotes(N, _) :- '$cpp_base_named'(N), !.
+%% ... the struct's own types, whose names a member's type may begin with (1.6.294, cpp_inst_own_typed/3)
+cpp_struct_types(Ms, B) :- findall(N-T, ( member(typedef(_, Vs), Ms), is_list(Vs), member(var(N, T, _), Vs), atom(N) ), B0), ( B0 == [] -> B = [] ; cpp_td_close(B0, B0, B) ).
 cpp_note_bases([]).
 cpp_note_bases([I|Is]) :- cpp_note_bases_(I), cpp_note_bases(Is).
 cpp_note_bases_(namespace(_, _, Js)) :- !, cpp_note_bases(Js).

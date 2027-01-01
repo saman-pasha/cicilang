@@ -450,6 +450,9 @@ ir_hdr_incs([I|Is], Lib0, Top0, S0, S, C0, C) :-
 %% alone at each inclusion, is once
 ir_hdr_lib_path(P) :- cpp_system_path(P), !.
 ir_hdr_lib_path(P) :- ccl_own_include_dirs(Ds), member(D, Ds), atom_concat(D, '/', D1), sub_atom(P, 0, _, _, D1), !.
+%% ... AND THE COMPILER'S OWN HEADER BY ANOTHER PATH (1.6.294): a kept C++ header's summary names the headers that it read by the path of the library that read them, and a link to the library's directory, or a
+%% library that has moved since, has another; such a header was the program's own, and a rule that asks for one took no step
+ir_hdr_lib_path(P) :- sub_atom(P, B, 17, _, '/library/include/'), B1 is B + 17, sub_atom(P, B1, _, 0, N), ccl_own_include_dirs(Ds), member(D, Ds), atomic_list_concat([D, '/', N], F), exists_file(F), !.
 ir_hdr_items([], _, _, S, S, C, C).
 ir_hdr_items([I|Is], Lib, Src, S0, S, C0, C) :- ir_hdr_item(I, Lib, Src, S0, S1, C0, C1), ir_hdr_items(Is, Lib, Src, S1, S, C1, C).
 ir_hdr_item(I, Lib, s(Top, _, _), S0, S, C0, C) :- I = include(_, _, _), !, ir_hdr_incs([I], Lib, Top, S0, S, C0, C).
