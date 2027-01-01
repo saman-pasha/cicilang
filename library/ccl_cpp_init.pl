@@ -1229,7 +1229,7 @@ cpp_static_scalar_const(C, N, T, int(V)) :- cpp_sinit(C, N, E0), ( E0 = init([it
 cpp_static_narrow(L, C, T, E) :- catch(cpp_static_narrows(L, C, T, E), X, ( cpp_rc_on -> cpp_at_line(L, cpp_rc_err(X, [], K)), nb_setval('$cpp_static_refused', ['$refused'(L, K)]) ; throw(X) )).   % the build goes on from it, the class whole
 cpp_static_narrows(L, C, T, E) :- nb_getval('$cpp_in_lib', no), E = init(_), !, cpp_at_line(L, cpp_in_class_if(C, cpp_narrow_list(T, E))).
 cpp_static_narrows(_, _, _, _).
-cpp_narrow_list(T, init([item([], V)])) :- V \= init(_), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_narrow_list(T, V).
+cpp_narrow_list(T, init([item([], V)])) :- V \= init(_), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_narrow_entity(T, V, T1), cpp_narrow_list(T1, V).
 cpp_narrow_list(T, init(Is)) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), !, forall(member(item(_, V), Is), cpp_item_at(V, cpp_narrow_list(ET, V))).
 cpp_narrow_list(T, init(Is)) :- catch(ccl_resolve_type(T, RT), _, fail), RT = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Is), D \== [], D \== none ),
     ccl_members_of(RT, Ms0), ccl_initialized_members(Ms0, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), cpp_agg_all_braced(MTs, Is), !, forall(( nth0(K, Is, item(_, V)), nth0(K, MTs, MT) ), cpp_item_at(V, cpp_narrow_list(MT, V))).

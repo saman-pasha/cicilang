@@ -3447,7 +3447,7 @@ dr_diag(F, not_lowered(case_nonconst), where(_, line(L))) :- !, dr_value_text(ca
 dr_diag(F, not_lowered(case_nonconst_cpp), where(_, line(L))) :- !, dr_error(F, L, ['case value is not a constant expression']), dr_refusal_notes('case value is not a constant expression', F, L).   % ... and a case's (1.6.196)   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(narrow_enum(W)), where(_, line(L))) :- !, dr_value_text(W, Ps), dr_error(F, L, Ps).   % an enumeration's, which clang++ gives no note (1.6.196)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- functor(W, N, _), memberchk(N, [narrow_type, narrow_nonconst, narrow_const]), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % a narrowing's note, clang++'s (1.6.122)
-    dr_inst_say(F), dr_place(F, L), write(': note: insert an explicit cast to silence this issue'), nl.   % after the instance's note (1.6.214)
+    dr_inst_say(F), ( arg(2, W, cref(_)) -> true ; dr_place(F, L), write(': note: insert an explicit cast to silence this issue'), nl ).   % after the instance's note (1.6.214); none at a reference's own item (1.6.295)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- W = aligned_unavailable(_, _), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % ... and an over-aligned new's note, clang++'s (1.6.165)
     dr_place(F, L), write(': note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic'), nl.
 dr_diag(F, not_lowered(deleted_use), where(_, line(L))) :- !, dr_value_text(deleted_use, Ps), dr_error(F, L, Ps), dr_deleted_say(F, use, none, L).   % (1.6.214)
@@ -3588,7 +3588,7 @@ dr_value_text(ret_only(_), ['functions that differ only in their return type can
 dr_value_text(deleted_late(_), ['deleted definition must be first declaration']).   % (1.6.291)
 %% A USER-DEFINED LITERAL THAT NO LITERAL OPERATOR TAKES (1.6.85; [lex.ext]/3-/8; cpp_udl_note/3): clang++'s words by the literal's
 %% kind (cpp_udl_check/2)
-dr_value_text(udl_none(Sfx, K), ['no matching literal operator for call to ''operator""', Sfx, '''', Tail]) :- dr_udl_tail(K, Tail).
+dr_value_text(udl_none(Sfx0, K), ['no matching literal operator for call to ''operator""', Sfx, '''', Tail]) :- cpp_lit_real(Sfx0, Sfx), dr_udl_tail(K, Tail).
 dr_value_text(base_twice(B), ['base class ''', S, ''' specified more than once as a direct base class']) :- dr_class_spelled(B, S).   % (1.6.196)
 dr_value_text(base_flexible(B), ['base class ''', S, ''' has a flexible array member']) :- dr_class_spelled(B, S).   % (1.6.214)
 dr_value_text(base_union, ['unions cannot be base classes']).
@@ -3676,11 +3676,11 @@ dr_value_text(dup_case2(P, C, V), ['duplicate case value: ''', P, ''' and ''', C
 dr_value_text(ret_novalue(F), ['non-void function ''', F, ''' should return a value [-Wreturn-mismatch]']).   % a return's value and a function's result (1.6.76)
 dr_value_text(ret_value(F), ['void function ''', F, ''' should not return a value [-Wreturn-mismatch]']).
 dr_value_text(paren_init_list(A), ['cannot initialize non-class type ''', A, ''' with a parenthesized initializer list']).   % 1.6.196 (cpp_braced_args/3)
-dr_value_text(narrow_type(A, B), ['type ''', A, ''' cannot be narrowed to ''', B, ''' in initializer list [-Wc++11-narrowing]']).   % a narrowing conversion in a braced list (1.6.75, cpp_narrow_words/3)
-dr_value_text(narrow_nonconst(A, B), ['non-constant-expression cannot be narrowed from type ''', A, ''' to ''', B, ''' in initializer list [-Wc++11-narrowing]']).
+dr_value_text(narrow_type(A, B0), ['type ''', A, ''' cannot be narrowed to ''', B, ''' in initializer list [-Wc++11-narrowing', G, ']']) :- dr_narrow_to(B0, B, G).   % a narrowing conversion in a braced list (1.6.75, cpp_narrow_words/3)
+dr_value_text(narrow_nonconst(A, B0), ['non-constant-expression cannot be narrowed from type ''', A, ''' to ''', B, ''' in initializer list [-Wc++11-narrowing', G, ']']) :- dr_narrow_to(B0, B, G).
 dr_value_text(enum_narrowed(V, B), ['enumerator value evaluates to ', V, ', which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).   % (1.6.214, cpp_enum_fits/3)
 dr_value_text(enum_past(V, B), ['enumerator value ', V, ' is not representable in the underlying type ''', B, '''']).
-dr_value_text(narrow_const(V, B), ['constant expression evaluates to ', V, ' which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).
+dr_value_text(narrow_const(V, B0), ['constant expression evaluates to ', V, ' which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing', G, ']']) :- dr_narrow_to(B0, B, G).
 dr_value_text(not_callable(B), ['called object type ''', B, ''' is not a function or function pointer']).   % a call of an object that is no function (1.6.74, ir_uncallable/2)
 dr_value_text(void_value(initializing, B), ['initializing ''', B, ''' with an expression of incompatible type ''void''']).
 dr_value_text(void_value(assigning, B), ['assigning to ''', B, ''' from incompatible type ''void''']).
@@ -3957,6 +3957,9 @@ dr_value_text(address_of_vector_element, ['address of vector element requested']
 dr_value_text(arm64e(K), ['not lowered yet: arm64e''s pointer authentication of ', W]) :- memberchk(K-W, [block-'a block', virtual-'a virtual table', typeinfo-'a type''s information', member_function-'a pointer to a member function', coroutine-'a coroutine']).   % (1.6.196, ir_arm64e_check/1)
 dr_value_text(vector_swizzle_place(N), ['not lowered yet: the swizzle ''', N, ''' of several elements as a place']).   % `v.xy += ...', `&v.xy' (1.6.165)
 dr_value_text(vector_duplicate_components, ['vector is not assignable (contains duplicate components)']).   % `v.xx = w' (1.6.165)
+%% ... a narrowing's target, a reference's own item with the flag of its own (1.6.295, cpp_narrow_entity/3)
+dr_narrow_to(cref(B), B, '-const-reference') :- !.
+dr_narrow_to(B, B, '').
 %% ... A RECORD OF NO NAME IN A RECORD WITH THE NAMES THAT HOLD IT (1.6.214; clang names the declaration here, not the type): `p->pos.z' of a `struct person { struct { int x; } pos; };' has no member named 'z' in
 %% 'struct person::(unnamed at f.c:1:17)'; a typedef's record by the typedef, one with neither `(unnamed struct)'. One in a function's braces, whose words hold its whole head, is left as it was
 dr_anon_scoped(T0, T) :- atom(T0), sub_atom(T0, B, _, A, ' (unnamed at '), sub_atom(T0, 0, B, _, K), memberchk(K, [struct, union]), sub_atom(T0, _, A, 0, R0), nb_current('$ccl_src_file', F), atom_concat(F, R1, R0), atom_concat(R2, ')', R1), atomic_list_concat(['', LA, CA], ':', R2),

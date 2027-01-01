@@ -14,7 +14,7 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_anon_ns_units(Units000, Units00),      % an unnamed namespace is its unit's own, a using-directive after it (0.192, below)
     cpp_qual_members_in_ns(Units00, Units0a),  % a definition by a namespace-qualified name is moved into its namespace first (0.166, below)
     cpp_anon_reopen_units(Units0a, Units0b),   % a namespace's unnamed namespace's directive in the namespace's later blocks too (1.6.165, below)
-    cpp_ns_declarators_units(Units0b, Units0), % each declarator of a declaration is a declaration of its own (1.6.172, below)
+    cpp_ns_declarators_units(Units0b, Units0c), cpp_lit_units(Units0c, Units0), % (the literal operators of one suffix in two namespaces, 1.6.295) each declarator of a declaration is a declaration of its own (1.6.172, below)
     cpp_reset('$cpp_ns_own'/1), cpp_reset('$cpp_ns_tag'/1), cpp_reset('$cpp_ns_td'/1),
     findall(F, ( member(unit(Is), Units0), cpp_own_flat([], Is, F) ), Fs), append(Fs, Flat0), ccl_flat_quals(Flat0, Flat),   % a qualified declarator's namespace is the item's (ccl_flat_quals)
     cpp_ns_members_note(Flat0), cpp_reset('$cpp_ns_path'/1), findall(NPx, ( member(in(Px, _), Flat0), Px \== c, cpp_ns_named_path(Px, NPx0), append(NPx, _, NPx0), NPx \== [] ), NPs0), sort(NPs0, NPs), forall(member(NPx1, NPs), assertz('$cpp_ns_path'(NPx1))),
@@ -41,6 +41,60 @@ cpp_ns_resolve(Units000, Units) :-
         forall(( member(q(Ns, N, NP), Qs), Ns \== bare, member(in(TP, TI), Flat), ( cpp_ns_tag_item(TI, N), Kd = tag ; TI = typedef(_, TVs), member(var(N1, _, _), TVs), N1 == N, Kd = td ), cpp_ns_named_path(TP, NP) ), ( atomic_list_concat([Ns, '.', N], K), ( Kd == tag -> assertz('$cpp_ns_tag'(K)) ; assertz('$cpp_ns_td'(K)) ) )),   % the keys that a class or an enumeration has, which an elaborated name finds (cpp_rename_names/3)
         cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0e, Qs, Units1), nb_setval('$cpp_nsrw_at', none), cpp_nd_units(Flat, Units1, Units),
         ccl_scope_init, forall(member(unit(Is1), Units), ccl_items_note_program(Is1)) ).
+%% THE LITERAL OPERATORS OF ONE SUFFIX IN TWO NAMESPACES (1.6.295; [over.literal]/8, [lex.ext]/2, [basic.lookup.unqual]): each namespace's are a suffix of their own, `_m$lit$a', whose symbol and words have the
+%% written one (cpp_lit_real/2), and a literal is the operator's that its place finds: a block's using-declaration's, else the nearest enclosing namespace's that has the suffix, its inline namespaces' and what a
+%% using-directive brings there with it, several a set that the literal's kind tells apart. `operator""_m' in two namespaces was LLVM's `invalid redefinition of function', and two templates of one suffix `call to '0' is ambiguous'
+cpp_lit_units(Us0, Us) :- findall(S-P, ( member(unit(Is), Us0), cpp_lit_decl(Is, [], S, P) ), Ds0), sort(Ds0, Ds), findall(S, ( member(S-P1, Ds), member(S-P2, Ds), P1 @< P2 ), Ss0), sort(Ss0, Ss),
+    (   Ss == [] -> Us = Us0
+    ;   findall(S-P, ( member(S-P, Ds), memberchk(S, Ss) ), Ds1), findall(n(Q), ( member(unit(Is1), Us0), cpp_lit_ns(Is1, [], Q) ), Ns0), sort(Ns0, Ns), nb_setval('$cpp_lit_dirs', []),
+        findall(U, ( member(U0, Us0), ( U0 = unit(Is0) -> cpp_lit_walk(Is0, lit([], ns, [], Ds1, Ns), Is2), U = unit(Is2) ; U = U0 ) ), Us) ).
+cpp_lit_decl(Is, P, S, D) :- is_list(Is), member(I, Is), nonvar(I), cpp_lit_decl_(I, P, S, D).
+cpp_lit_decl_(namespace(_, N, Is), P, S, D) :- !, cpp_lit_into(P, N, P1), cpp_lit_decl(Is, P1, S, D).
+cpp_lit_decl_(extern_c(_, Is), P, S, D) :- !, cpp_lit_decl(Is, P, S, D).
+cpp_lit_decl_(include(_, _, file(_, raw, unit(Is))), P, S, D) :- !, cpp_lit_decl(Is, P, S, D).
+cpp_lit_decl_(template(_, _, I), P, S, D) :- !, cpp_lit_decl_(I, P, S, D).
+cpp_lit_decl_(function(_, _, _, operator(literal(S)), _, _, _), P, S, D) :- atom(S), sub_atom(S, 0, 1, _, '_'), cpp_lit_canon(P, D).
+cpp_lit_decl_(declaration(_, _, _, Vs), P, S, D) :- is_list(Vs), member(var(operator(literal(S)), _, _), Vs), atom(S), sub_atom(S, 0, 1, _, '_'), cpp_lit_canon(P, D).
+cpp_lit_into(P, N, P1) :- ( N = inline(M), atom(M) -> append(P, [inline(M)], P1) ; atom(N), N \== anon, \+ cpp_anon_seg(N) -> append(P, [N], P1) ; P1 = P ).
+cpp_lit_canon(P, D) :- findall(N, ( member(N, P), atom(N) ), D).
+cpp_lit_ns(Is, P, Q) :- is_list(Is), member(I, Is), nonvar(I), ( I = namespace(_, N, Js) -> cpp_lit_into(P, N, P1), ( Q = P1 ; cpp_lit_ns(Js, P1, Q) ) ; ( I = extern_c(_, Js) ; I = include(_, _, file(_, raw, unit(Js))) ), cpp_lit_ns(Js, P, Q) ).
+cpp_lit_key(S, [], S) :- !.
+cpp_lit_key(S, P, K) :- atomic_list_concat([S, '$lit'|P], '$', K).   % (`_m$$lit$a')
+cpp_lit_real(K, S) :- ( atom(K), sub_atom(K, B, _, _, '$$lit$') -> sub_atom(K, 0, B, _, S) ; S = K ), !.
+%% ... the walk: lit(Path, Dirs, Decls, All, Names), the namespace, the block's directives (`ns' outside any block, where a directive is the namespace's for the rest of the unit) and using-declarations; a list's item sees those before it
+cpp_lit_walk(T, _, T) :- ( var(T) ; atomic(T) ), !.
+cpp_lit_walk([I|Is], E, [J|Js]) :- !, cpp_lit_item(I, E, J, E1), cpp_lit_walk(Is, E1, Js).
+cpp_lit_walk(block(Is), lit(P, ns, Us, Al, Ns), block(Js)) :- !, cpp_lit_walk(Is, lit(P, [], Us, Al, Ns), Js).
+cpp_lit_walk(udl(S, X), E, udl(K, X1)) :- atom(S), !, cpp_lit_walk(X, E, X1), cpp_lit_pick(S, E, K).
+cpp_lit_walk(scoped(P, operator(literal(S))), E, scoped(P, operator(literal(K)))) :- atom(S), is_list(P), !, cpp_lit_at(P, S, E, K).
+cpp_lit_walk(scoped(P, tmpl(operator(literal(S)), As)), E, scoped(P, tmpl(operator(literal(K)), As))) :- atom(S), is_list(P), !, cpp_lit_at(P, S, E, K).
+cpp_lit_walk(operator(literal(S)), E, operator(literal(K))) :- atom(S), !, cpp_lit_pick(S, E, K0), ( K0 = any([K|_]) -> true ; K = K0 ).
+cpp_lit_walk(T, E, T1) :- T =.. [F|As], findall(B, ( member(A, As), cpp_lit_walk(A, E, B) ), Bs), length(As, N), length(Bs, N), T1 =.. [F|Bs].
+cpp_lit_item(namespace(L, N, Is), E, namespace(L, N, Js), E) :- !, E = lit(P, _, _, Al, Ns), cpp_lit_into(P, N, P1), cpp_lit_walk(Is, lit(P1, ns, [], Al, Ns), Js).
+cpp_lit_item(function(L, Q, R, operator(literal(S)), Ps, V, B), E, function(L, Q, R1, operator(literal(K)), Ps1, V, B1), E) :- atom(S), !, cpp_lit_own(S, E, K), cpp_lit_walk(R, E, R1), cpp_lit_walk(Ps, E, Ps1), cpp_lit_walk(B, E, B1).
+cpp_lit_item(template(L, TPs, I), E, template(L, TPs1, J), E) :- !, cpp_lit_walk(TPs, E, TPs1), cpp_lit_item(I, E, J, _).
+cpp_lit_item(declaration(L, Q, B, Vs), E, declaration(L, Q, B1, Ws), E) :- is_list(Vs), member(var(operator(literal(_)), _, _), Vs), !, cpp_lit_walk(B, E, B1),
+    findall(W, ( member(V, Vs), ( V = var(operator(literal(S)), T, I), atom(S) -> cpp_lit_own(S, E, K), cpp_lit_walk(T, E, T1), W = var(operator(literal(K)), T1, I) ; cpp_lit_walk(V, E, W) ) ), Ws).
+cpp_lit_item(using(L, namespace(Q)), E, using(L, namespace(Q)), E1) :- !, E = lit(P, Ds, Us, Al, Ns), ( \+ cpp_lit_space(Q, P, Ns, _) -> E1 = E ; cpp_lit_space(Q, P, Ns, D), ( Ds == ns -> cpp_lit_canon(P, CP), nb_getval('$cpp_lit_dirs', G), nb_setval('$cpp_lit_dirs', [d(CP, D)|G]), E1 = E ; E1 = lit(P, [D|Ds], Us, Al, Ns) ) ).
+cpp_lit_item(using(L, name(scoped(Q, operator(literal(S))))), E, using(L, name(scoped(Q, operator(literal(K))))), E1) :- atom(S), is_list(Q), !, cpp_lit_at(Q, S, E, K), E = lit(P, Ds, Us, Al, Ns), E1 = lit(P, Ds, [S-K|Us], Al, Ns).
+cpp_lit_item(I, E, J, E) :- cpp_lit_walk(I, E, J).
+cpp_lit_own(S, lit(P, _, _, Al, _), K) :- cpp_lit_canon(P, D), ( memberchk(S-D, Al) -> cpp_lit_key(S, D, K) ; K = S ).
+%% ... a path's namespace from the place P, the nearest; its segments as written, an inline one named or not
+cpp_lit_space(Q00, P, Ns, D) :- ( nonvar(Q00), Q00 = scoped(QP, QN) -> append(QP, [QN], Q0) ; Q0 = Q00 ), ( is_list(Q0) -> findall(X, ( member(X, Q0), atom(X), X \== global ), Q) ; atom(Q0), Q = [Q0] ), cpp_lit_canon(P, CP), length(CP, N), between(0, N, I), K is N - I, length(Pre, K), append(Pre, _, CP), append(Pre, Q, W), member(n(Segs), Ns), cpp_lit_match(Segs, W), !, cpp_lit_canon(Segs, D).
+cpp_lit_match([], []).
+cpp_lit_match([inline(N)|Ss], Q) :- ( Q = [N|R], cpp_lit_match(Ss, R) -> true ; cpp_lit_match(Ss, Q) ).
+cpp_lit_match([N|Ss], [N|Q]) :- atom(N), cpp_lit_match(Ss, Q).
+cpp_lit_at(Q, S, E, K) :- E = lit(P, _, _, Al, Ns), ( memberchk(S-_, Al) -> ( ( Q == [global] -> D = [] ; cpp_lit_space(Q, P, Ns, D) ), memberchk(S-D, Al) -> cpp_lit_key(S, D, K) ; cpp_lit_pick(S, E, K0), ( K0 = any([K|_]) -> true ; K = K0 ) ) ; K = S ).
+%% ... the suffix's operators that the place finds, one or a set
+cpp_lit_pick(S, lit(_, _, _, Al, _), S) :- \+ memberchk(S-_, Al), !.
+cpp_lit_pick(S, lit(_, _, Us, _, _), K) :- memberchk(S-K0, Us), !, findall(K1, member(S-K1, Us), Ks0), sort(Ks0, Ks), ( Ks = [_] -> K = K0 ; K = any(Ks) ).
+cpp_lit_pick(S, lit(P, Ds0, _, Al, _), K) :- ( Ds0 == ns -> Ds = [] ; Ds = Ds0 ), cpp_lit_canon(P, CP), nb_getval('$cpp_lit_dirs', G), findall(d(CP, D), member(D, Ds), G1), findall(d(Q, D), ( member(d(Q, D), G), append(Q, _, CP) ), G2), append(G1, G2, G3), length(CP, N),
+    (   between(0, N, I), M is N - I, length(Pre, M), append(Pre, _, CP), findall(D, ( member(S-D, Al), ( D == Pre -> true ; member(d(Q, R), G3), cpp_lit_reach(R, G, 4, D), cpp_lit_common(Q, D, Pre) ) ), Ts0), sort(Ts0, Ts), Ts \== [] -> true
+    ;   findall(D, member(S-D, Al), Ts) ), findall(K1, ( member(T, Ts), cpp_lit_key(S, T, K1) ), Ks), ( Ks = [K] -> true ; K = any(Ks) ).
+cpp_lit_reach(R, _, _, R).
+cpp_lit_reach(R, G, N, D) :- N > 0, member(d(R, R1), G), N1 is N - 1, cpp_lit_reach(R1, G, N1, D).
+cpp_lit_common([A|As], [A|Bs], [A|Cs]) :- !, cpp_lit_common(As, Bs, Cs).
+cpp_lit_common(_, _, []).
 %% ... AND A NAME OF THE PROGRAM'S LINKAGE SPECIFICATION AT FILE SCOPE, WHICH KEEPS ITS SYMBOL ([dcl.link]/1, [basic.scope.namespace]; 1.6.294): `extern "C" { int w = 2; } namespace c { int w = 5; }' was one
 %% object, A WRONG VALUE WITH NO WORD in every version, and two functions of the name were LLVM's `invalid redefinition of function'
 cpp_ns_c_names(Units, Ps0, Ps) :- findall(N-[], ( member(unit(Is), Units), member(extern_c(_, Js), Is), is_list(Js), member(I, Js), ( catch(once(cpp_own_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ), atom(N), once(( member(N-NP, Ps0), NP \== [] )) ), Cs), append(Cs, Ps0, Ps).
@@ -976,6 +1030,8 @@ cpp_cross_kind_item(object, declaration(_, _, _, [var(_, T, _)])) :- T \= fn(_, 
 cpp_cross_kind_item(function, function(_, _, _, _, _, _, B)) :- B \== none.   % a declared-only function is the shipped library's symbol, and keeps its name
 %% a name the outer namespace also declares as a function (a plain overload or a function template): the fallback of a keyed qualified call
 cpp_bare_fn(F) :- ( ccl_declared(F, fn(_, _, _)) ; catch('$cpp_fn'(F, _, _, _, _), _, fail) ; catch('$cpp_tmpl'(F, _, Item), _, fail), cpp_fn_item(Item, _) ), !.
+%% ... a key of the program's own namespace, whose functions alone a qualified call finds (1.6.295; [namespace.qual]/2): the bare name is another namespace's, and `b::f(x)' that no f of b takes, or that two take alike, called `a::f' with no word
+cpp_own_key(Path, K) :- nb_getval('$cpp_in_lib', no), catch('$cpp_ns_own'(K), _, fail), \+ ( member(S, Path), memberchk(S, [std, '__1']) ), !.
 %% the NAMESPACE PATH is kept beside each indexed name ('$cpp_hdr_ns'), since a function a header only
 %% DECLARES must be called by the symbol the shipped library exports, which is its qualified name mangled
 %% (cpp_mangled_name/3); `extern "C"' is the path `c', which never mangles

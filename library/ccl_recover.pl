@@ -2253,13 +2253,15 @@ cpp_rc_list_of(X, T, I) :- \+ X = var(_, _, _), nonvar(X), ( X = init([_|_]) -> 
 cpp_rc_il(arr(int(N), T), init(Is)) :- nb_current('$cpp_il_last', il(T, Is)), is_list(Is), length(Is, N).
 cpp_rc_unbrace_one(X, Y) :- ( nonvar(X), X = init([item([], X1)]) -> cpp_rc_unbrace_one(X1, Y) ; Y = X ).
 cpp_rc_narrow_word(W0) :- compound(W0), ( W0 = narrow_enum(W) -> true ; W = W0 ), functor(W, F, _), memberchk(F, [narrow_type, narrow_nonconst, narrow_const]).
+cpp_narrows(T, I, L, L1, W, X, XT) :- nonvar(I), I = init(_), ( T = ref(_, U) ; T = rref(_, U) ), !, cpp_narrows(U, I, L, L1, W, X, XT).   % (1.6.295)
 cpp_narrows(T, init(Is), L, L1, W, X, XT) :- !, catch(ccl_resolve_type(T, R), _, fail),
     (   R = arr(_, ET) -> member(item(_, V), Is), ( V \= init(_), \+ catch(cpp_braced_scalar_type(ET), _, fail) -> W = elided, L1 = L ; cpp_narrows(ET, V, L, L1, W, X, XT) )
     ;   catch(cpp_braced_scalar_type(T), _, fail) -> Is = [item([], V)], cpp_narrows(T, V, L, L1, W, X, XT)
     ;   cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_aggregate_class(C) -> findall(V, member(item(_, V), Is), Vs), catch(( cpp_unevaluated(cpp_exprs(none, Vs, As)), cpp_braced_pick(C, As, Ps) ), _, fail),
         nth0(K, Vs, V), nth0(K, Ps, P), arg(1, P, PT0), ccl_unref(PT0, PT), V \= init(_), catch(cpp_braced_scalar_type(PT), _, fail), cpp_narrows(PT, V, L, L1, W, X, XT)
     ;   R = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), ccl_members_of(R, Ms),
-        ( Is = [item([field(_)|_], _)|_] -> member(item([field(N)], V), Is), memberchk(member(MT, N, _), Ms) ; \+ ( member(item(D, _), Is), D \== [], D \== none ), nth0(K, Is, item(_, V)), nth0(K, Ms, member(MT, _, _)) ), (   % (each designated item at its member, 1.6.279)
+        ( \+ ( member(item(D0, _), Is), D0 \== [], D0 \== none ), member(item(_, V0), Is), V0 \= init(_), catch(ccl_elide_record(T, Is, Is1, []), _, fail) -> true ; Is1 = Is ),   % (the items whose braces are elided in braces of their own, 1.6.295)
+        ( Is1 = [item([field(_)|_], _)|_] -> member(item([field(N)], V), Is1), memberchk(member(MT, N, _), Ms) ; \+ ( member(item(D, _), Is1), D \== [], D \== none ), nth0(K, Is1, item(_, V)), nth0(K, Ms, member(MT, _, _)) ), (   % (each designated item at its member, 1.6.279)
              V \= init(_), \+ catch(cpp_braced_scalar_type(MT), _, fail) -> W = elided, L1 = L ; cpp_narrows(MT, V, L, L1, W, X, XT) ) ).
 cpp_narrows(T, V0, L, L1, W, V, T) :- ( catch('$ccl_item_line'(V0, L, L2), _, fail) -> L1 = L2 ; L1 = L ),
     ( \+ catch(ccl_const_eval(V0, _), _, fail), catch(( ccl_type_of(V0, ET), ET \== unknown, cpp_const_value(V0, I) ), _, fail), integer(I) -> V = cast(ET, int(I)) ; V = V0 ), cpp_narrow_told(T, V, W).
@@ -2268,11 +2270,12 @@ cpp_narrows(T, V0, L, L1, W, V, T) :- ( catch('$ccl_item_line'(V0, L, L2), _, fa
 cpp_rc_convs(K, E, L, X) :- X \= var('$il', _, _), E = error(not_lowered(W0), _), cpp_rc_narrow_word(W0), cpp_rc_il(T, I), !, nb_setval('$cpp_il_last', none), cpp_rc_convs(K, E, L, var('$il', T, I)).
 cpp_rc_convs(K, E, L, X) :- X \= var('$il', _, _), E = error(not_lowered(W0), _), cpp_rc_narrow_word(W0), ( X = var(_, _, I0) -> nonvar(I0), I0 \= init(_), cpp_rc_list_of(I0, T, I), Vn = none ; cpp_rc_list_of(X, T, I), ( ( X = init(_) ; cpp_rc_list_arg(X, _, _) ) -> Vn = '$sub' ; Vn = none ) ), !, cpp_rc_convs(K, E, L, var(Vn, T, I)).
 cpp_rc_convs(K, error(not_lowered(W0), _), L, var(Vn, T, I)) :- cpp_rc_narrow_word(W0), nonvar(I), !, ( nb_getval('$cpp_in_lib', no), catch(cpp_rc_braces(Vn, T, I, L, Bs), _, fail) -> true ; Bs = [] ),
-    findall(L1-CW, ( cpp_narrows(T, I, L, L1, W, V, VT), W \== elided, catch(( ccl_type_of(V, ET), ir_const_conv_word(V, ET, VT, CW) ), _, fail), nonvar(CW), \+ ( catch(ccl_resolve_type(VT, RT), _, fail), ccl_is_float(RT) ) ), Cs0), reverse(Cs0, Cs1), append(Bs, Cs1, Cs),
+    findall(L1-CW, ( cpp_narrows(T, I, L, L1, W, V, VT), W \== elided, catch(( ccl_type_of(V, ET), ccl_unref(VT, VT1), ir_const_conv_word(V, ET, VT1, CW) ), _, fail), nonvar(CW), \+ ( catch(ccl_resolve_type(VT, RT), _, fail), ccl_is_float(RT) ) ), Cs0), reverse(Cs0, Cs1), append(Bs, Cs1, Cs),
     ( Cs == [] -> true ; ( nb_current('$cpp_rc_convs', Ks) -> true ; Ks = [] ), nb_setval('$cpp_rc_convs', [K-Cs|Ks]) ).
 cpp_rc_convs(_, _, _, _).
+cpp_rc_braces(Vn, T, I, L, Bs) :- ( T = ref(_, U) ; T = rref(_, U) ), !, ( catch(cpp_braced_scalar_type(U), _, fail) -> Bs = [] ; cpp_rc_braces(Vn, U, I, L, Bs) ).   % a reference's temporary says none (1.6.295)
 cpp_rc_braces(Vn, T, init(Is), L, Bs) :- !, catch(ccl_resolve_type(T, R), _, fail),
-    (   catch(cpp_braced_scalar_type(T), _, fail) -> ( Vn == '$sub', Is = [item([], V)], V \= init(_) -> cpp_rc_item_line(V, L, L1), Bs = [L1-braced_scalar] ; Bs = [] )
+    (   catch(cpp_braced_scalar_type(T), _, fail) -> ( Vn == '$sub', Is = [item([], V)], V \= init(_), \+ ( catch(cpp_class_of_type_of(V, _), _, fail) ) -> cpp_rc_item_line(V, L, L1), Bs = [L1-braced_scalar] ; Bs = [] )   % (a class's value is converted with no word of its braces, 1.6.295)
     ;   R = arr(_, ET) -> cpp_rc_braces_each(Is, arr(ET), L, Bs)
     ;   R = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Is), D \== [], D \== none ), ccl_members_of(R, Ms) -> cpp_rc_braces_each(Is, Ms, L, Bs)
     ;   Bs = [] ).
@@ -2282,7 +2285,7 @@ cpp_rc_braces_each([item(_, V)|Is], Ms, L, Bs) :- ( Ms = arr(MT) -> Ms1 = Ms ; M
 cpp_rc_braces_each(_, _, _, []).
 cpp_rc_item_line(V, L, L1) :- ( catch('$ccl_item_line'(V, L, L2), _, fail) -> L1 = L2 ; L1 = L ).
 %% ... a function's one argument in braces, whose list is its parameter's
-cpp_rc_list_arg(X, T, I) :- findall(F0-As0, ( ck_sub_term(Y, X), nonvar(Y), Y = call(id(F0), As0), atom(F0), is_list(As0), member(A0, As0), nonvar(A0), A0 = init([_|_]) ), [F-As]), findall(Ps0, catch('$cpp_fn'(F, _, Ps0, _, _), _, fail), Pss), ( Pss = [Ps] -> true ; Pss == [], catch(ccl_declared(F, fn(_, Ps, _)), _, fail) ), findall(K, ( nth0(K, As, A), nonvar(A), A = init([_|_]) ), [K]), nth0(K, As, I), nth0(K, Ps, P), cpp_param_type_of(P, T), T \= ref(_, _), T \= rref(_, _).
+cpp_rc_list_arg(X, T, I) :- findall(F0-As0, ( ck_sub_term(Y, X), nonvar(Y), Y = call(id(F0), As0), atom(F0), is_list(As0), member(A0, As0), nonvar(A0), A0 = init([_|_]) ), [F-As]), findall(Ps0, catch('$cpp_fn'(F, _, Ps0, _, _), _, fail), Pss), ( Pss = [Ps] -> true ; Pss == [], catch(ccl_declared(F, fn(_, Ps, _)), _, fail) ), findall(K, ( nth0(K, As, A), nonvar(A), A = init([_|_]) ), [K]), nth0(K, As, I), nth0(K, Ps, P), cpp_param_type_of(P, T).
 ir_rc_narrowed(K) :- nb_current('$cpp_rc_convs', Ks), memberchk(K-Cs, Ks), nb_getval('$cpp_rc_errs', Es), memberchk(r(K, E, Nt, Ns), Es), forall(member(N, Ns), ir_rc_gpoison(N)),
     ( E = several(Es1) -> forall(member(E1, Es1), ir_rc_note(E1)) ; nb_setval('$ir_fail_note', Nt), ir_rc_note(E) ), forall(member(L-W, Cs), ir_rc_put(w(W, none, L))).
 ir_rc_convs(K) :- ( nb_current('$cpp_rc_convs', Ks), memberchk(K-Cs, Ks) -> forall(member(L-W, Cs), ir_warn_at(L, W)) ; true ).

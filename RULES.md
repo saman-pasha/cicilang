@@ -346,7 +346,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - THE LISTS' GATE, `test/lists.sh`, HOLDS A PROGRAM A LINE TO CLANG'S OWN RUN: `test/c/GROUP/AREA/LIST` has the lines
   `TOPIC|MODE|FILE|FLAGS`, a `.c` for cicilang and clang, a `.cpp` for cicilang++ and clang++ over libc++, and the lines of
   one topic are one line of the gate. The modes: `w`, the words and the exit status of `-fsyntax-only`; `l`, those of `-c`;
-  `r`, the program built and run, its words, output and exit status; `k`, the words twice over the user's store, then the
+  `n`, the errors alone and the exit status of `-fsyntax-only`, for an ill-formed program of many calls (1.6.295); `r`, the program built and run, its words, output and exit status; `k`, the words twice over the user's store, then the
   run; `e` and `f`, where clang cannot judge -- ccllib, the language's own forms, the safe part --, the program's output
   and a refusal's words held to `NAME.expect`. A probe that was written for a rule is a line here and needs no check of
   the driver gate and no kept output, so nothing that clang says can be copied wrong. `LISTS_ONLY='ERE'` runs the lines
@@ -10002,6 +10002,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `[[assume(e)]]` ON A STATEMENT THAT IS NOT EMPTY ([dcl.attr.assume]/1), `auto{}` AND `auto(a, b)`
   ([expr.type.conv]/1; `ccl_auto_cast//3`) ARE ERRORS in clang++'s words, where the item was a syntax error.
   `test/c/group207/R/iw_w7.cpp`. (1.6.294)
+- THE LITERAL OPERATORS OF ONE SUFFIX IN TWO NAMESPACES ARE EACH NAMESPACE'S OWN (`cpp_lit_units/2`, `cpp_lit_pick/3`,
+  `cpp_lit_real/2`; [over.literal]/8, [lex.ext]/2, [basic.lookup.unqual]): the suffix is keyed by its namespace,
+  `_m$$lit$a`, where two namespaces have it, its symbol and its words have the written one, and a literal is the
+  operator's that its place finds, a block's using-declaration's, else the nearest enclosing namespace's, its inline
+  namespaces' and what a using-directive brings with it. It was LLVM's `invalid redefinition of function`. A number's
+  operator takes one parameter and a string's two (`cpp_udl_taken/2`). Fixture `ix_r6.cpp`. (1.6.295)
+- A CLASS THAT A NAMESPACE DECLARES BEFORE IT DEFINES IT IS THAT NAMESPACE'S NAME (`ccl_tag_kind//2`, `cpp_nsh_now/2`,
+  `cpp_names_no_type/1`; [basic.scope.namespace]): `namespace b { struct C; C *p; struct C { int c; }; }` beside
+  `a::C` was `unknown type name 'C'; did you mean 'a::C'?`, a valid program refused in every version since 1.6.214.
+  Fixture `ix_r7.cpp`. (1.6.295)
+- AN OPERATOR NAMED BY A PATH TAKES ITS TEMPLATE ARGUMENTS (`ccl_qseg//1`, `ccl_qrest//1`, `ccl_member_qrest//1`;
+  [expr.prim.id.qual]): `a::operator""_m<'1', '2'>()`, `a::operator+<int>(s, 2)`, `S::operator()<int>(2)`,
+  `S::template operator()<int>(2)` and `d.S::operator()<int>(1)` were syntax errors. Fixture `ix_r6.cpp`. (1.6.295)
 
 ## Includes, summaries and the store
 
@@ -10854,7 +10867,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 
 ## Classes
 
-Every C++ form is desugared by `library/ccl_cpp.pl` and its sixteen parts (0.223; a class's registration in
+Every C++ form is desugared by `library/ccl_cpp.pl` and its seventeen parts (0.223; a class's registration in
 `ccl_cpp_class.pl`, its layout and tables in `ccl_cpp_layout.pl`, the tables and RTTI in `ccl_cpp_virtual.pl`, the
 initialization of globals, members and bases in `ccl_cpp_init.pl`, the rest in CLAUDE.md's list) into the C that the
 check and the lowering already have; no form gets lowering of its own, so the safe part reads C++ as it reads C.
@@ -15214,6 +15227,34 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - **A move that the class has not declared is the copy that its other move member deletes, in the notes too**
   (`cpp_gone_notes/4`): `copy constructor is implicitly deleted because 'C' has a user-declared move assignment
   operator` after a base's `has a deleted move constructor`. Fixture `iw_r21.cpp`. (1.6.294)
+- A LIST'S ITEM NARROWS NOT WHEREVER AN AGGREGATE IS MADE MEMBER BY MEMBER (`cpp_agg_narrow/2`, `cpp_agg_listed/3`;
+  [dcl.init.list]/7), a class with a base and elided braces among them, and the parts of an aggregate with bases are
+  its bases and then its members (`cpp_bad_kind/2`; [dcl.init.aggr]/4.2): `D d{1, 2.5};` over `struct B { int a, b; };
+  struct D : B { };` was built, with the warning of the constant alone, and so were a member's, an argument's, a
+  return's and an assignment's. A parenthesized value may narrow. Fixtures `ix_w3.cpp`, `ix_w6.cpp`. (1.6.295)
+- A NARROWING IS SAID AS CLANG 23 SAYS IT (`cpp_narrow_words/3`, `cpp_narrow_entity/3`, `cpp_narrow_spell/2`,
+  `dr_narrow_to/3`; clang's DiagnoseNarrowingInInitList): the target's type has no qualifier of its own, `to 'int'` of
+  `const int i{d};`; a reference's own item, a constructor's parameter, an aggregate's member and a class's value in
+  braces, has the flag `-Wc++11-narrowing-const-reference` and no note of a cast; a string literal is its array, `type
+  'const char[2]'`; and a class's value narrows as the result of the conversion function that is chosen does, `int
+  i{p};` over `operator unsigned()` being built with no word until 1.6.295. Fixtures `ix_w4.cpp`, `ix_w5.cpp`,
+  `ix_w6.cpp`. (1.6.295)
+- A SCALAR WHOSE ELIDED BRACES LEAD TO AN AGGREGATE WITH NO ELEMENTS IS REFUSED, `initializer for aggregate with no
+  elements requires explicit braces` (`cpp_lse_some/2`, `cpp_elided_none/2`, `ir_elided_none/3`; clang's
+  CheckImplicitInitList): `T t{1};` over `struct P { }; struct T : P { int d; };` gave d the 1, or dropped it, with no
+  word. C's union and struct of GNU's empty struct too. Fixtures `ix_w4.cpp`, `ix_w8.c`. (1.6.295)
+- AN UNBRACED BASE OF AN ARRAY'S ELEMENT TAKES THE ITEMS THAT ITS MEMBERS NEED (`cpp_base_elided/3`;
+  [dcl.init.aggr]/16): `D d[2] = {{1, 2, 3}, {4, 5, 6}};` over `struct B { int a = 0, b = 0; }; struct D : B { int c;
+  };` was `excess elements in struct initializer`, a valid program refused in every version. Fixture `ix_r5.cpp`.
+  (1.6.295)
+- A CLASS OF A SECOND NAMESPACE INHERITS ITS BASE'S CONSTRUCTORS BY THEIR NAME (`cpp_ud_ctor/2`, `cpp_own_name/2`;
+  [class.qual]/2.2): `namespace b { struct B : A { using A::A; }; }` beside `a::A` was `no member named 'A' in 'b::A'`
+  from 1.6.291 on. Fixture `ix_r9.cpp`. (1.6.295)
+- THE CONSTRUCTOR THAT A LIST'S ITEMS CHOOSE FOR THE TEST OF NARROWING IS THE WHOLE SET'S (`cpp_braced_pick/3`):
+  `f({1.5})` over `f(G)`, `template <class T> G(T)` and `G(unsigned long)` was `type 'double' cannot be narrowed to
+  'unsigned long'`, a valid program refused. Fixture `ix_r5.cpp`. (1.6.295)
+- BRACES FOR A POINTER TO MEMBER ARE ITS NULL OR THEIR ONE ITEM (`cpp_ref_args_/3`; [dcl.init.list]/3.9): `f({})` over
+  `f(int S::*)` was `not lowered yet: expr(init([]))`. Fixture `ix_r4.cpp`. (1.6.295)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -17208,6 +17249,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - **A braced value of an enumeration of a fixed type is taken from any arithmetic type that does not narrow, in an
   instance too** (`cpp_fixed_enum_takes/2` in `cpp_list_bad/4`; [dcl.init.list]/3.8): `T{d}` of `enum class G : int`
   and an int. Fixture `iw_w12.cpp`. (1.6.294)
+- A POINTER TO MEMBER PARAMETER WHOSE TYPE NAMES NO PARAMETER OF THE TEMPLATE DEDUCES NOTHING (`cpp_param_fixed/2`;
+  [temp.deduct.call]/4), and whether any parameter of a program's candidate takes its argument is asked of the
+  conversion sequence (`cpp_ics_accepts/3` in `cpp_params_accept/3`): `f(lo, nullptr)` over `template <class T> int
+  f(const T &, int D::*)` and `f(...)` called the second with no word, in every version. Fixture `ix_r4.cpp`.
+  (1.6.295)
 
 ## Concepts and constraints
 
@@ -17437,6 +17483,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   WHOLE ITEM ([dcl.init.aggr]/13 and /15): `requires { T{Any{}, Any{}, Any{}}; }` over a struct of two members is
   false (`cpp_list_excess/2`, `cpp_past_parts/2`, `cpp_past_one/2`), so the count of an aggregate's fields by such a
   concept ends; it had no end, and gave a wrong count. `test/c/group207/R/iw_r2.cpp`. (1.6.294)
+- CONSTRAINTS ORDER TWO TEMPLATES OF THE SAME PARAMETER LISTS ALONE (`cpp_fn_params_alike/2` in `cpp_fn_beats/2`;
+  [temp.func.order]/6.2.2): `f(1)` over `f(T)` and a constrained `f(const T &)` is ambiguous, as clang++ says, and
+  took the constrained one. Fixture `ix_w1.cpp`. (1.6.295)
 
 ## Overload resolution
 
@@ -19980,6 +20029,92 @@ is in `test/cpp/run/`.
 - **A name by std:: is the library's in a file that opens std** (`cpp_ns_lacks/3`; [namespace.qual]/2): `std::size(a)`
   beside the file's own `size` and a specialization of `std::tuple_size` was `no member named 'size' in namespace
   'std'; did you mean simply 'size'?`. Fixture `iw_r22.cpp`. (1.6.294)
+- A CALL OF THE PROGRAM IS RESOLVED BY IMPLICIT CONVERSION SEQUENCES, as the standard has them ([over.best.ics],
+  [over.ics.rank], [over.match.best]; `library/ccl_cpp_ics.pl`): an argument is `v(Type, Category, X, TableType,
+  Expression)` (`cpp_ics_arg/2`, `X` null, a literal or a list), a type a term of its own with its qualifiers a sorted
+  list at each level (`cpp_ics_type/2`), and a parameter makes of an argument `none`, `ell`, `strw`, `amb`, `il(S)`,
+  `std(c(Rank, Kind), Binding, To)` or `user(Function, S)` (`cpp_ics_of/5`). Two sequences are compared by
+  `cpp_ics_cmp/3`, a set's best function is `cpp_ics_best_row/2`'s, with clang's own walk of several that tie.
+  `cpp_ics_free/3` asks it for a free function's name, `cpp_ics_member/4` for a member's, `cpp_ics_ctor/3` for a
+  constructor's, and three older tests take its answer where the types are told: `cpp_cand_misfits/2`,
+  `cpp_set_cmps/4` and `cpp_ics_left/3`. Where a type is not told -- a name of several functions, a class of the
+  library, a class with a conversion function template -- the predicates fail and the older roads stand. Why: the
+  ranks were numbers that several roads each made, and of 288 calls of random sets 7 chose another function than
+  clang++, with no word. Fixtures `ix_r1.cpp` to `ix_r9.cpp`, and the sets of a generator, `ix_r7.cpp` and
+  `ix_w7.cpp`. (1.6.295)
+- THE OBJECT OF A MEMBER'S CALL IS ITS FIRST ARGUMENT (`cpp_ics_object/3`; [over.match.funcs.general]/4, /5): the
+  implicit object parameter is a reference to the class with the function's qualifiers, one with no ref-qualifier
+  binds an rvalue too, a static function's is no better and no worse than any, and an explicit object parameter takes
+  the object as any argument. Until 1.6.295 `q.f(&ic)` of non-const functions through a const q satisfied a
+  requirement, `const S s{}; s.g(1);` over two functions that are not const built, and `f(int &) const` beside
+  `f(const int &)` took the second where the call is ambiguous. Fixtures `ix_r3.cpp`, `ix_w2.cpp`. (1.6.295)
+- A BRACED LIST HAS A SEQUENCE OF ITS OWN (`cpp_ics_list/6`; [over.ics.list], clang's TryListConversion): a reference
+  binds its one related element or the temporary that the list makes, an `initializer_list` and an array take the
+  worst of their elements, the shorter array first, an aggregate is a user's conversion where the list initializes it,
+  its narrowing aside (`cpp_ics_narrows/1`), another class goes by the constructor that the list chooses, an
+  `initializer_list`'s first (`cpp_ics_list_ctor/4`), and a scalar takes its one element, or none. An explicit
+  constructor is no candidate there, as clang has it, and one that a chosen function's argument would call is `chosen
+  constructor is explicit in copy-initialization` (`cpp_ics_listed/3`). A list that an ellipsis takes is refused,
+  `cannot pass initializer list to variadic function`, and fails a requirement. Two aggregates that one list makes are
+  compared by what binds them, `f(P &&)` before `f(const P &)` for `f({1, 2})`, two classes too, as clang 23 has it
+  (`cpp_ics_same_fn/2`; [over.ics.rank]/3.3), and an item that has no sequence to its member makes no aggregate
+  (`cpp_ics_agg_unfit/2`): `{nullptr}` is no `struct P { int a; }`. Fixtures `ix_r2.cpp`, `ix_r9.cpp`, `ix_w3.cpp`.
+  (1.6.295)
+- A LIST ALONE BETWEEN THE PARENTHESES OF A CLASS'S CONSTRUCTION IS THE CLASS'S OWN COPY'S WHERE NO CONSTRUCTOR TAKES
+  IT BETTER (`cpp_list_copy_args/3`, `cpp_ics_own/5`; [over.match.ctor]/1, [dcl.init.general]/16.6.1): the object is
+  made of the list's items, and the one list of a list is no copy's (`cpp_no_own_copy/2`; [over.best.ics]/4.5). It is
+  asked by a typedef's name too, and where a temporary is made in a template (`cpp_temporary/4`): `using LG = G;
+  LG({1, 2})` and `T({1, 2})` were `no matching constructor` and `excess elements in struct initializer`, valid
+  programs refused in every version. Fixture `ix_r4.cpp`. (1.6.295)
+- A VALUE CONVERTS TO A CLASS BY ONE SET, THE CLASS'S CONVERTING CONSTRUCTORS, ITS TEMPLATES' TOO, AND THE VALUE'S
+  CONVERSION FUNCTIONS (`cpp_ics_value/6`, `cpp_ics_made/3`, `cpp_ics_ctor_set/4`; [over.match.copy],
+  [over.best.ics]/4): a constructor there takes no second user's conversion, one with an ellipsis takes any value, a
+  plain constructor is better than a template's instance, and a deleted one is a candidate. `cpp_converting_ctor/2`,
+  `cpp_ctor_none/3` and `cpp_copy_init_misfit/2` ask `cpp_ics_ctor_makes/3`, and a copy-initialization of one value
+  ranks its constructors so. `G h = y;` over `G(unsigned short)` and `G(...)`, y of a class that converts to bool, was
+  `no viable conversion`, and `Q(y)` over the same took the first with no word where the class's own move makes the
+  call ambiguous. A conversion function whose trailing requires-clause does not hold is none (`cpp_ics_convs/3`;
+  [temp.constr.decl]). Fixtures `ix_r3.cpp`, `ix_w2.cpp`, `tm_r9.cpp`. (1.6.295)
+- TWO TEMPLATES ARE ORDERED BY THE PARAMETERS THAT THE CALL'S ARGUMENTS HAVE (`cpp_ics_ordered/3`, `cpp_ics_cut/3`;
+  [temp.deduct.partial]/3), and of two that are alike there the one with no trailing pack that no argument reaches is
+  the better ([temp.func.order]/6.1): `A(int, Ts *...)` beside `A(T)` for `A(1)`, and `f(T *)` beside `f(T, int = 0)`,
+  were ambiguous, valid programs refused. Fixture `ix_r8.cpp`. (1.6.295)
+- THE TEMPLATE THAT THE SEQUENCES CHOOSE IS THE ONE THAT IS MADE: its holder goes to `cpp_instantiate_function__/4` by
+  `'$cpp_ics_held'`, to `cpp_member_held/4` and to `cpp_ctor_held/5`, which choose nothing again. (1.6.295)
+- THE NOTES OF A TIE STAND BY THE KINDS AND THE RANKS OF THEIR SEQUENCES, THEN BY THEIR LINES, THEN AS DECLARED
+  (`cpp_ics_tied/3`, `cpp_ics_sig/3`; clang's CompareOverloadCandidatesForDisplay), and a pack is written in them as
+  clang writes it, `[with T = <int, (lambda at f.cpp:1:133) &>]` (`cpp_with_text/2`); it was left out, `[with ]`. Of
+  several calls on one line a method's notes are those of the call that failed (`cpp_cand_named/1`). Fixture
+  `ix_w1.cpp`. (1.6.295)
+- A MOVED VALUE THAT MAKES A TEMPORARY OF ANOTHER CLASS FOR A REFERENCE STAYS MOVED (`cpp_made_of_moved/2`;
+  [dcl.init.ref]/5.4.1): `f(std::move(b))` over `f(G &&)` or `f(const G &)` and `G(B &&)` handed b's own bytes to f as
+  a G, with no word, in every version, since the move was taken off the argument and no constructor of G takes an
+  lvalue. Fixture `ix_r5.cpp`. (1.6.295)
+- A POINTER TO A FUNCTION THAT MAY NOT THROW IS ANOTHER PARAMETER THAN ONE TO ANY FUNCTION in the test of a second
+  definition (`cpp_redef_deep_/2`; [dcl.fct]/8): `int g(int (*)(int)) {...} int g(int (*)(int) noexcept) {...}` was
+  `redefinition of 'g'`. Fixture `ix_r5.cpp`. (1.6.295)
+- A QUALIFIED CALL FINDS THE FUNCTIONS OF ITS OWN NAMESPACE ALONE (`cpp_own_key/2` in `cpp_call/4`;
+  [namespace.qual]/2): the bare name of the flattened program is the first namespace's that has it, and `b::f(x)` that
+  no f of b takes, or that two take alike, called `a::f` with no word, in every version. The second try stays for the
+  library's keys. Fixtures `ix_r7.cpp`, `ix_r9.cpp`, `ix_w7.cpp`. (1.6.295)
+- A CALL WHOSE ARGUMENTS BRING THEIR NAMESPACES' FUNCTIONS IS ONE SET (`cpp_ics_adl/3`, `cpp_ics_adl_keys/3`;
+  [basic.lookup.argdep], [over.match.funcs.general]/2): the name's own functions where the call's place sees them,
+  those of each argument's namespace, the file's for a class of the file, and those of a block's using-declarations,
+  each candidate under its own key, `at(Key, Id)`. The bare name that another namespace owns is not seen
+  (`cpp_ics_unseen/1`), but where the place is in that namespace or a using names it. `f(std::move(n1::p))` in `main`
+  called `n0::f`, with no word. Fixtures `ix_r7.cpp`, `ix_r9.cpp`, `ix_w7.cpp`. (1.6.295)
+- A SET OF WHICH NO FUNCTION'S COUNT FITS AND NO TEMPLATE HOLDS IS NO FUNCTION (`cpp_ics_free/3`): `f(1, 1l)` over
+  `template <class X> int f(X *, const Q &)` and `template <class X> int f(X &&, Q *)` in a second namespace went on
+  to an old road, `not lowered yet: arity_mismatch`, or to another namespace's function. Fixtures `ix_w5.cpp`,
+  `ix_w7.cpp`. (1.6.295)
+- A LIST OF ONE ITEM IS THE ITEM WHERE THE ITEM IS THE OBJECT THAT THE REFERENCE BINDS, AND WHERE IT IS A CLASS'S
+  VALUE THAT A FUNCTION CONVERTS TO THE SCALAR (`cpp_braced_through/2`, `/3`; [dcl.init.list]/3.9): `f({p})` over `f(P
+  &)` was `not lowered yet: expr(init(...))`, `f({p})` over `f(int)` with `operator int()` `no conversion from 'P' to
+  'int'`, and `R r{{p}}` over `struct R { P &r; }` and `return {p};` for a reference `no viable conversion`, valid
+  programs refused in every version. Fixture `ix_r9.cpp`. (1.6.295)
+- A CLASS'S VALUE FOR A PARAMETER OF AN EMPTY BASE THAT STANDS TWO LEVELS BELOW IT IS THE EMPTY BASE'S VALUE
+  (`cpp_copies_/3`; [class.copy.ctor]): `f(t)` over `f(P)` of `struct Q : P { int d; }; struct T : Q { int e; };` was
+  `no conversion from 'Q' to 'P'`, a valid program refused in every version. Fixture `ix_r9.cpp`. (1.6.295)
 
 ## Lambdas
 
@@ -23527,6 +23662,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   (`cpp_vcall_hops/6`, `cpp_vcalln_entry/9`) alike. An entry that the rule changes is the function at the subobject's
   own place, else a thunk that moves `this` from there to the overrider's. Fixtures `iw_r23.cpp`, `iw_r24.cpp`.
   (1.6.294)
+- A CONSTRUCTOR TEMPLATE'S INSTANCE HAS THE TEMPLATE'S ITANIUM NAME, `_ZN1GC1I1DEET_` (`'$cpp_cinst'`,
+  `cpp_ctor_inst_note/6`, `cpp_ita_member_instance/10`; <ctor-dtor-name> with its <template-args> and no result), as
+  clang++'s, where it kept this compiler's; and one whose parameters are those of a plain constructor or of another
+  template's instance has a name of its own here (`cpp_ctor_inst_name/5`): `g(d)` over `g(G)`, `explicit G(D)` and
+  `template <class T> G(T)` beside `G(d)` was LLVM's `invalid redefinition of function '_ZN1GC1E1D'`. Fixture
+  `ix_r8.cpp`. (1.6.295)
+- THE HOP THAT A VIRTUAL CALL TAKES FROM A SUBOBJECT IS THE OVERRIDER'S OFFSET LESS THE HOLDER'S, ITS TEST IN
+  PARENTHESES (`cpp_vcall_hops/6`): 1.6.294 wrote `X == I ; cpp_in_primary_chain(I, X) -> ...` with none, and the
+  vcall offsets of a class whose table a secondary base holds were wrong. Fixtures `vcallvbase.cpp`, `vcallctor.cpp`,
+  `vcallslots.cpp`, `vcallnv.cpp`, `vprimfar.cpp`, `vprimstolen.cpp`. (1.6.295)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 - The cleanups of a function's landing pads are one chain (1.6.237; clang's cleanup blocks): each pending destructor or defer is a block, which the
@@ -24034,6 +24179,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   parenthesized list does (`cpp_agg_constructible/2`; P0960), else the promise is default-constructed. A `const N *`
   for a `std::optional<int>` member was `no viable conversion`, and a parameter's temporary before the promise's
   declaration was `not lowered yet`. Fixture `iw_r11.cpp`. (1.6.294)
+- AN OPERATOR'S OWN NAME HAS ITS NAMESPACES, AND A TEMPLATE'S INSTANCE HAS THE OPERATOR'S (`cpp_pf_free_name/3`,
+  `'$cpp_op_ns'`, `'$cpp_op_path'`): `__PRETTY_FUNCTION__` in `operator-` of a namespace n is `int n::operator-(const
+  S &, T) [T = char]`; it was `int n::2(const S &, T) [T = char]`, and a plain one's had no namespace. Fixture
+  `ix_r6.cpp`. (1.6.295)
 
 ## libc++: how the library is compiled
 
@@ -29178,6 +29327,9 @@ in the first topic (The ccllib gate).
 - **`std::move` of a record that owns nothing is its copy** (`ck_moves_library/1`; [expr.xvalue],
   [class.copy.ctor]/14): `f(std::move(p))` of a parameter by value and `return std::move(p);` of a member, over
   `struct P { int a = 0; };`, were `move of a non-owner: 'p'` in every version. Fixture `iw_r30.cpp`. (1.6.294)
+- `std::move` IN A FILE THAT READS NO C++ HEADER IS THE LANGUAGE'S OWN MOVE (`cpp_expr/3`, `ccl_ns_seen/1`): 1.6.294
+  asked the name of the namespace std, which such a file has not, `no member named 'move' in namespace 'std'`.
+  Fixtures `bag.cpp`, `member.cpp`, `copies.cpp`. (1.6.295)
 
 ## The lowering
 - A TARGET THAT HAS NO THREAD'S STORAGE (1.6.196; clang's DarwinTargetInfo; `ir_tls_target/1`): macOS below 10.7, a
@@ -38830,6 +38982,18 @@ gate's do.
   assertion that fails; the place of `-Wbraced-scalar-init` in an elided list; `std::` before the file opens std; the
   order of several faults of one line; and a use of the pointer that a `std::unique_ptr` still owns after a deleter
   that the program called freed it. And a static member of an instance is emitted where no use asks it.
+- WHAT 1.6.295 LEAVES. Wrong, with no word: a name that several nested, inline and sibling namespaces declare, with
+  using-directives and using-declarations at namespace and at block scope, and hidden friends of a nested namespace's
+  class: a call may take another function than clang++'s, and a path may find a hidden friend (the generator `genu` of
+  the step's work; of its 18 programs none is right whole); the operators, whose candidates the older roads rank. A
+  reference result bound to a temporary, `const int &u() { return 1; }`, is taken with no word, where a reference to a
+  local is refused. The words: a type in a note by its namespace, `'n1::Q *'` for `'Q *'` as the declaration writes
+  it; a call of a name that nothing declares and that clang++ corrects, which it checks with the one function that it
+  found, and which here hides the faults of the calls of that function in its own namespace; the note `cannot convert
+  initializer list argument to 'G'` of a class whose constructors are templates alone; `-Wliteral-conversion` of an
+  aggregate's list that is a constructor's argument, and `address of array 'a' will always evaluate to 'true'`, beside
+  a narrowing error. And C's item for GNU's struct of no members in an array or in a struct whose own braces are
+  elided too, `struct S ga[2] = { 1, 2 };`, is built.
 - A VALID PROGRAM THAT STAYS REFUSED (1.6.294): a conversion function to a class derived from the one that is wanted,
   `struct R { operator D() const; }; P s = R();` over `struct D : P { }`, and the same for a parameter and a result of
   type P ([over.match.copy]/1); `P s = P(D(R()));` is right; and an inline namespace whose unnamed namespace has a

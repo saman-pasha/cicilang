@@ -113,7 +113,7 @@ cpp_ita_fseg(F0, _, L, F) :- cpp_own_short(F0, F), ccl_byte_length(F, L).
 %% the file's own name whose key stands beside a library's object (1.6.288, cpp_lib_entity/1)
 cpp_own_short(N0, N) :- ( atom(N0), atom_concat('$own.', N1, N0) -> N = N1 ; N = N0 ).
 cpp_ita_fop(F, Ps, Code) :- atom(F), atom_concat('op.', W0, F), ( sub_atom(W0, B, 1, _, '.') -> sub_atom(W0, 0, B, _, W) ; W = W0 ),
-    ( atom_concat(literal_, S, W) -> ccl_byte_length(S, LS), atomic_list_concat([li, LS, S], Code) ; cpp_word_op(W, Op), ( Ps = [_], cpp_ita_unary(Op, C0) -> Code = C0 ; cpp_ita_op(Op, Code) ) ).
+    ( atom_concat(literal_, S0, W) -> cpp_lit_real(S0, S), ccl_byte_length(S, LS), atomic_list_concat([li, LS, S], Code) ; cpp_word_op(W, Op), ( Ps = [_], cpp_ita_unary(Op, C0) -> Code = C0 ; cpp_ita_op(Op, Code) ) ).
 %% ... AND A MEMBER TEMPLATE'S INSTANCE OF THE PROGRAM'S CLASS (1.6.171; <nested-name> ::= N [<CV-qualifiers>] [<ref-qualifier>]
 %% <template-prefix> <template-args> E): the class's chain, then the member's name, a candidate with its prefix, its
 %% arguments, and after the `E' the result and the parameters as the template writes them -- `template<class T> int a2(T, T *)'
@@ -131,7 +131,7 @@ cpp_ita_member_inst_(Path, Chain, M, Qs, TPs, Args, Ret, Ps, V, Name) :-
 %% the member's name after its class's, `I <arguments> E E', the result, the parameters
 cpp_ita_minst_tail(C1, T1, Subs1, M, TPs, Args, Ret, Ps, V, PG, T2, Tail, Subs) :-
     cpp_ita_member_subs(M, Ps, Subs1, MText, Subs2), atom_concat(C1, MText, C2), cpp_ita_level(C2, T1, '', MText, Subs2, T2, Subs3),
-    cpp_ita_fn_targs(TPs, Args, Subs3, AText, Subs4), ( M = operator(conv(_)) -> RText = '', Subs5 = Subs4 ; cpp_ita_type(Ret, Subs4, _, RText, Subs5) ),
+    cpp_ita_fn_targs(TPs, Args, Subs3, AText, Subs4), ( ( M = operator(conv(_)) ; M == '$ctor' ; M == '$ctor2' ) -> RText = '', Subs5 = Subs4 ; cpp_ita_type(Ret, Subs4, _, RText, Subs5) ),
     ( PG == cpp_ita_params -> cpp_ita_params(Ps, V, Subs5, PText, Subs) ; cpp_ita_fparams(Ps, V, Subs5, _, PText, Subs) ),
     atomic_list_concat(['I', AText, 'EE', RText, PText], Tail).
 %% ... AND OF A CLOSURE AND OF A LOCAL CLASS (1.6.196): a generic lambda's call operator over int in `gen()' is
@@ -212,7 +212,7 @@ cpp_ita_member_name('$ctor2', 'C2') :- !.                                       
 cpp_ita_member_name('$dtor', 'D1') :- !.
 cpp_ita_member_name('$dtor2', 'D2') :- !.
 cpp_ita_member_name('$dtor_del', 'D0') :- !.                                    % the DELETING destructor (0.202)
-cpp_ita_member_name(operator(literal(S)), T) :- !, atom(S), ccl_byte_length(S, L), atomic_list_concat([li, L, S], T).   % A LITERAL OPERATOR (1.6.147; <operator-name> ::= li <source-name>): `operator""_km' is `li3_km'
+cpp_ita_member_name(operator(literal(S0)), T) :- !, atom(S0), cpp_lit_real(S0, S), ccl_byte_length(S, L), atomic_list_concat([li, L, S], T).   % A LITERAL OPERATOR (1.6.147; <operator-name> ::= li <source-name>): `operator""_km' is `li3_km'
 cpp_ita_member_name(operator(Op), Code) :- !, cpp_ita_op(Op, Code).                      % an operator by the ABI's two-letter code: `operator>>' is `rs'
 cpp_ita_member_name(tagged(F, Ts), T) :- !, cpp_ita_src(F, Ts, T).                     % a function's ABI tags after its name (1.6.196)
 cpp_ita_member_name(F, T) :- atom(F), ccl_byte_length(F, L), atomic_list_concat([L, F], T).

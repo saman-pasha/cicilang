@@ -656,7 +656,7 @@ cpp_hops_offset(C, Hops, Off, E) :- cpp_poly_designator(Hops, Des), CT = base([]
 %% is the dynamic class's own; an override where its class lies (a virtual base where the layout class lays it); the base's own where
 %% the layout class lays the base
 cpp_vcall_hops(_, _, '$dtor', _, dyn(_, DH), DH) :- !.
-cpp_vcall_hops(C, I, M, K, dyn(D, DH), Hops) :- \+ cpp_lib_class(C), cpp_fo_exact(D, ['$v', I], M, K, fo(X, KX, _, _)), ( X == I ; cpp_in_primary_chain(I, X) -> cpp_vbase_loc(C, I, Hops) ; cpp_key_hops(C, D, DH, KX, Hops) ), !.   % (1.6.294)
+cpp_vcall_hops(C, I, M, K, dyn(D, DH), Hops) :- \+ cpp_lib_class(C), cpp_fo_exact(D, ['$v', I], M, K, fo(X, KX, _, _)), ( ( X == I ; cpp_in_primary_chain(I, X) ) -> cpp_vbase_loc(C, I, Hops) ; cpp_key_hops(C, D, DH, KX, Hops) ), !.   % (1.6.294)
 cpp_vcall_hops(C, I, M, K, dyn(D, _), Hops) :- catch(cpp_final_overrider(D, M, K, _-X), _, fail), X \== I, cpp_in_primary_chain(I, X), !, cpp_vbase_loc(C, I, Hops).   % the base's own primary chain defines it: where the base lies (0.175)
 cpp_vcall_hops(C, I, M, K, dyn(D, DH), Hops) :- catch(cpp_final_overrider(D, M, K, _-X), _, fail), X \== I, !, cpp_overrider_hops(C, D, DH, X, Hops).
 cpp_vcall_hops(C, I, _, _, _, Hops) :- cpp_vbase_loc(C, I, Hops), !.
