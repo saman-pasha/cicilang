@@ -4588,7 +4588,7 @@ ccl_note_tt_param(N) :- ( atom(N), \+ ccl_known_template(N) -> ccl_note_template
 ccl_unnote_templates([]).
 ccl_unnote_templates([N|Ns]) :- ccl_set_del('$ccl_tmpls', N), ccl_unnote_templates(Ns).
 %% inside a template's item its own name is a template already: `__tuple_less<_Ip - 1>()' in its own body
-ccl_note_if_template(N) :- ( atom(N), nb_getval('$ccl_tmpl_depth', D), D > 0 -> ccl_note_template(N), cpp_nsh_now(m, N) ; true ).
+ccl_note_if_template(N) :- ( atom(N), nb_getval('$ccl_tmpl_depth', D), D > 0, \+ nb_current('$ccl_nsh_ta', a(yes)) -> ccl_note_template(N), cpp_nsh_now(m, N) ; true ).
 %% a FUNCTION template's name is a template (`move<int>(x)' reads as a template-id) but no type: `_Tp __t(std::move(__x))'
 %% declares no function taking a std::move -- the vexing parse C++ resolves by knowing what std::move is
 ccl_note_if_fn_template(N) :- ( atom(N), nb_getval('$ccl_tmpl_depth', D), D > 0 -> ccl_note_fn_template(N) ; true ).
@@ -6469,15 +6469,23 @@ ccl_skip_targs([tok(p, '>>', L)|T], 1, [tok(p, '>', L)|T]) :- !.
 ccl_skip_targs([tok(p, '>>', _)|T], 2, T) :- !.   % a `>>' that closes BOTH lists ends the scan (0.201: `ns::Unknown<ns::B<int>> x;' with the outer template unknown failed where `> >' read)
 ccl_skip_targs([tok(p, '>>', _)|T], D, R) :- !, D1 is D - 2, D1 >= 1, ccl_skip_targs(T, D1, R).
 ccl_skip_targs([tok(p, '(', _)|T], D, R) :- !, ccl_scan_parens(T, 0, T1), ccl_skip_targs(T1, D, R).
+ccl_skip_targs([tok(p, '[', L)|T], D, R) :- ccl_lang(cpp), ccl_skip_lambda([tok(p, '[', L)|T], T1), !, ccl_skip_targs(T1, D, R).   % a lambda among them (1.6.294), `Fn<[](int a) { return a * 2; }>{}(6)'
 ccl_skip_targs([tok(p, V, _)|_], _, _) :- memberchk(V, [';', '{', '}']), !, fail.
 ccl_skip_targs([_|T], D, R) :- ccl_skip_targs(T, D, R).
+%% past a lambda: its introducer, its parameters, its specifiers and its result, its body
+ccl_skip_lambda([tok(p, '[', _)|T], R) :- ccl_skip_brackets(T, T1), ( T1 = [tok(p, '(', _)|T2] -> ccl_scan_parens(T2, 0, T3), ccl_skip_lspecs(T3, 12, T4) ; T4 = T1 ), T4 = [tok(p, '{', _)|_], ccl_skip_group(T4, R).
+ccl_skip_lspecs(T, _, T) :- T = [tok(p, '{', _)|_], !.
+ccl_skip_lspecs([tok(p, '(', _)|T], K, R) :- !, K > 0, ccl_scan_parens(T, 0, T1), K1 is K - 1, ccl_skip_lspecs(T1, K1, R).
+ccl_skip_lspecs([tok(Kd, V, _)|T], K, R) :- K > 0, \+ ( Kd == p, memberchk(V, [';', ',', '}', ')']) ), K1 is K - 1, ccl_skip_lspecs(T, K1, R).
 ccl_targs_follow([tok(K, V, _)|_]) :- ( K == id ; K == p, memberchk(V, ['*', '&', '&&', '::', ',', ')', '>', '>>', ';', '{', '(', '...', '=', '[']) ; K == kw, ccl_qualifier(V) ), !.
 ccl_targs(Env, As) --> ccl_p('<'), { ( nb_current('$ccl_nsh_ta', O) -> true ; O = a(no) ), b_setval('$ccl_nsh_ta', a(yes)) }, ( ccl_targ_list(Env, As), ! ; { As = [] } ), ccl_tclose, { b_setval('$ccl_nsh_ta', O) }.
 ccl_targ_list(Env, [A|As]) --> ccl_targ(Env, A), ( ccl_p(','), !, ccl_targ_list(Env, As) ; { As = [] } ).
 ccl_targ(_, _, T0, _) :- T0 = [tok(id, N, L), tok(p, '*', _), tok(p, P, _)|_], memberchk(P, ['>', ',']), \+ nb_current('$ccl_lib_unit', yes), ccl_local_variable(N), \+ ccl_known_typedef(genv, N), !, ccl_far(L), ccl_refuse(['expected expression']).   % AN OBJECT'S NAME AND A `*' AS A TEMPLATE'S ARGUMENT (1.6.68): `B<x *>' over a local x is clang++'s `expected expression', where the read gave up at its item
-ccl_targ(Env, A) --> ccl_targ_type(Env, A0), ccl_targ_pack(A0, A), ccl_targ_end, !.
+ccl_targ(Env, A) --> ccl_targ_type(Env, A0), ccl_targ_pack(A0, A), ccl_targ_end, !, { ccl_targ_elab(A0) }.
 ccl_targ(_, A) --> ccl_line(L), ccl_targ_expr(A0), ccl_targ_pack(A0, A), { ccl_targ_const(L, A0) }.
 ccl_targ(Env, A) --> ccl_cpp_unknown_type(either, N), ccl_abstract_or_declarator(Env, base([], [typedef(N)]), Name, A), { Name == anon }, ccl_targ_end, !.   % ... an unknown name's type that no expression reads, `B<U *>' (1.6.63)
+%% ... AN ELABORATED NAME THERE DECLARES ITS CLASS (1.6.294; [basic.scope.pdecl]/8): `template <> struct Unit<struct Km> { ... };' and `to<Km>()' after it read Km as a value, `not lowered yet: kind_mismatch('V')'
+ccl_targ_elab(T) :- ( ccl_lang(cpp), ccl_prog_text, ck_sub_term(base(_, [S]), T), compound(S), ( S = struct(N, none) ; S = union(N, none) ; S = class(_, N, _, none) ), atom(N), N \== anon, \+ ccl_known_typedef(genv, N) -> ccl_add_env(N) ; true ).
 %% A TYPE ARGUMENT NAMES NO DECLARATOR: `cond<A::value && B::value, X, Y>' read `A::value &&' as an rvalue
 %% reference whose declarator-id was `B::value' (the id a declarator may end with since 0.44), swallowed the
 %% second half of the condition and gave the alias one argument too few -- libc++'s pair writes exactly that

@@ -2238,6 +2238,7 @@ cpp_note_fwd_classes([]).
 cpp_note_fwd_classes([I|Is]) :-
     (   cpp_fwd_class_item(I, N) -> ( '$cpp_fwd'(N) -> true ; assertz('$cpp_fwd'(N)) )
     ;   I = declare(_, base(_, [class(_, N, _, Ms)])), atom(N), is_list(Ms) -> ( '$cpp_fwd'(N), \+ '$cpp_fwd_def'(N) -> assertz('$cpp_fwd_def'(N)) ; true )
+    ;   I = template(_, [], declare(_, base(_, [S]))), compound(S), S =.. [_|Xs], member(X, Xs), nonvar(X), X = tmpl(_, As) -> forall(( ck_sub_term(E, As), nonvar(E), ( E = struct(N1, none) ; E = union(N1, none) ; E = class(_, N1, _, none) ), atom(N1), \+ '$cpp_fwd'(N1) ), assertz('$cpp_fwd'(N1)))   % a class that a specialization's argument declares, `template <> struct Unit<struct Km> { ... };' (1.6.294)
     ;   ( I = namespace(_, _, Js) ; I = extern_c(_, Js) ; I = include(_, _, file(_, _, unit(Js))) ), is_list(Js) -> cpp_note_fwd_classes(Js)
     ;   true ),
     cpp_note_fwd_classes(Is).

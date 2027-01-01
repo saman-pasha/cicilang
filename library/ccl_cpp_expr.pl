@@ -252,6 +252,10 @@ cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !
 %% type parameter: the call it was, where the braces and the parentheses mean one thing.
 %% AN EMPTY BRACED TEMPORARY, `T{}' (reader 224): an array's of no item, each element zero, and any other the call road's,
 %% which took it as `T()' before -- the parenthesized form's own check of the value it makes not asked (cpp_paren_value_fault/2).
+%% A TEMPORARY OF A CLASS TEMPLATE'S INSTANCE OVER A LAMBDA (1.6.294; [temp.arg.nontype]/1, [expr.type.conv]/1): `Fn<[](int a) { return a * 2; }>{}(6)' was `expected '(' for function-style cast or type construction', the
+%% closure being made where a type is resolved alone
+cpp_expr(Ctx, X0, E) :- ( X0 = braced_temp(call(tmpl(N, As), Vs)) -> B = yes ; X0 = call(tmpl(N, As), Vs), B = no ), atom(N), is_list(As), nb_getval('$cpp_in_lib', no), member(A, As), compound(A), functor(A, lambda, _), catch(( cpp_class_template(N, _, It), cpp_template_class_def(It) ), _, fail), !,
+    cpp_type(base([], [typedef(tmpl(N, As))]), T), ( cpp_class_of_type(T, C) -> true ; cpp_rec_tag(T, C) ), ( B == yes -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; cpp_expr(Ctx, call(id(C), Vs), E) ).
 %% A braced list that a member of the program's aggregate takes no item of is the list's fault (cpp_default_ctor_fault/3: `Y{}'
 %% over a reference member, 1.6.62), of the braces with items too
 cpp_expr(Ctx, X0, E) :- ( X0 = braced_temp(call(F, [V])) ; X0 = call(F, [V]) ), ( F = id(N) ; F = scoped(_, N) ), atom(N), nb_getval('$cpp_in_lib', no), V \= init(_), cpp_value_called_type(F, T), cpp_empty_copy(Ctx, T, V, E), !.
@@ -514,7 +518,8 @@ cpp_expr(Ctx, lambda(Caps, Ps0, Ret, block(Ss)), E) :- cpp_rc_on, is_list(Ps0), 
     cpp_rc_unk_said(Fs, Ns, R), nb_getval('$cpp_poison', Pz), cpp_rc_poison(Ns), cpp_expr(Ctx, lambda(Caps, Ps, Ret, block([R|Ss])), E), nb_setval('$cpp_poison', Pz).
 cpp_expr(_, lambda(Caps, Ps, _, _), _) :- nb_getval('$cpp_in_lib', no), is_list(Ps), findall(TN, ( is_list(Caps), member(tparams(TPs), Caps), member(TP, TPs), arg(2, TP, TN) ), Ex), member(P, Ps), compound(P), arg(1, P, PT), cpp_type_unknown_(PT, Ex, W), !, cpp_refuse_prog(W).   % ... a lambda's parameter's, at the statement that makes it (1.6.63), where its call operator was refused at the function's end
 cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body0), E) :- nb_current('$cpp_anon_bits', yes), cpp_lambda_anon_bits(Ps, Body0, Body), Body \== Body0, !, cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body), E).   % a block's static anonymous union's bit-field in a lambda's body (1.6.134, cpp_lambda_anon_bits/3)
-cpp_expr(Ctx, lambda(Caps, Ps, Ret, Body0), E) :- !, cpp_lambda_uses(Ctx, Body0, Body), cpp_lambda(Ctx, Caps, Ps, Ret, Body, E).
+cpp_expr(Ctx0, lambda(Caps, Ps, Ret, Body0), E) :- !, ( Ctx0 == none, nb_getval('$cpp_in_lib', no), cpp_class_ctx(Cx) -> Ctx = Cx ; Ctx = Ctx0 ), cpp_lambda_uses(Ctx, Body0, Body),   % (a question of an item's type with no class, in a member function, 1.6.294: `return {[r = run](int s) { ... }};' made a closure with no capture, `use of undeclared identifier 'r'')
+    cpp_lambda(Ctx, Caps, Ps, Ret, Body, E).
 cpp_expr(_, str(S), str(S)) :- !.
 cpp_expr(_, u8str(S), u8str(S)) :- !.   % C++20's u8 literal (0.196)
 %% C++: A VECTOR AS A CONDITION, UNDER ! AND BETWEEN && AND || IS TAKEN LANE BY LANE (1.6.196; clang's vector extensions, GCC's in
