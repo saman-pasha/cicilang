@@ -734,6 +734,8 @@ cpp_dmi_given(C, N) :- cpp_class_l(C, cls(_, _, _, _, Ds)), is_list(Ds), memberc
 cpp_dmi_given(C, N) :- cpp_class(C, cls(_, _, _, _, Ds, _)), is_list(Ds), memberchk(N-_, Ds), !.
 cpp_not_aggregate(C) :- cpp_class_l(C, _), \+ catch(cpp_agg_at_level(C), _, fail).
 cpp_explicit_ctor_of(_, C, [], L, []) :- atom(C), \+ cpp_lib_class(C), '$cpp_sdecl_line'(C, ctor0x, _, L), !.   % `explicit D() = default;' (1.6.284)
+%% ... and where an initializer_list constructor takes the items it is the one that the list chooses ([over.match.list]/1.1; 1.6.294): `B c = {5, 6};' over `explicit B(int, int)' beside `B(std::initializer_list<int>)' was refused by the first one's word
+cpp_explicit_ctor_of(_, C, Is, L, Ps) :- Is = [_|_], atom(C), \+ cpp_lib_class(C), '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), catch(cpp_il_braced(C, Is, ET), _, fail), !, member(ctor(L, Qs, Ps, _, _), Ms), catch(cpp_il_ctor_params(C, Ps, ET1), _, fail), ET1 == ET, !, cpp_is_explicit(C, Qs).
 cpp_explicit_ctor_of(Ctx, C, Is, L, Ps) :- atom(C), \+ cpp_lib_class(C), '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), \+ \+ ( member(ctor(_, Qs0, _, _, _), Ms), cpp_is_explicit(C, Qs0) ), \+ ( member(item(D, _), Is), D \== [] ),
     findall(E, member(item(_, E), Is), Es), catch(cpp_unevaluated(( cpp_exprs(Ctx, Es, As), cpp_ctor(C, As, Name) )), _, fail), member(ctor(L, Qs, Ps, _, _), Ms), cpp_mangle(C, C, Ps, Name1), Name1 == Name, !, cpp_is_explicit(C, Qs).
 %% ... and the temporary that an implicit conversion makes of a value (cpp_temporary/4)

@@ -3679,6 +3679,8 @@ cpp_il_item(_, E, E).
 %% and the string came out empty. An item the inference cannot type, or a braced one, is let through as before.
 %% ... an empty list is the default constructor's where the class has one (1.6.283; [dcl.init.list]/3.5): `L a[2]{{1, 2, 3}, {}};' gave the second element to the initializer_list one
 cpp_il_ctor_for(C, Items, _) :- Items == [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, _, _), Ms), \+ ( member(P, Ps), P \= param(_, _, _) ), !, fail.
+%% ... and of two such constructors the one whose element type its items fit best ([over.match.list]/1.1, [over.ics.list]/6; 1.6.294): `V b{"x", "y"};' over V's lists of int and of const char * was `no matching constructor'
+cpp_il_ctor_for(C, Items, ET) :- Items = [_|_], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_il_ctors(C, ETs), ETs = [_, _|_], !, findall(N-ET1, ( member(ET1, ETs), cpp_il_items_score(Items, ET1, S), N is -S ), L0), keysort(L0, [_-ET|_]).
 cpp_il_ctor_for(C, Items, ET) :- cpp_il_ctor(C, ET),
     \+ ( cpp_arith_elem(ET), member(item(_, E), Items), E \= init(_), cpp_arg_type(E, AT), AT \== unknown, cpp_arg_fit(ET, E, 0) ), \+ cpp_il_item_misfits(ET, Items).   % only an ARITHMETIC element type refuses: a class one converts its items (`Names{"x", "yy"}' over `initializer_list<std::string>')
 %% ... A CONSTRUCTOR TEMPLATE'S AMONG THEM (1.6.290; [over.match.list]/1.1, [temp.deduct.call]/1): `std::seed_seq q{1, 2, 3};' over `template <class _Tp, ...> seed_seq(initializer_list<_Tp>)' was `no matching constructor'
@@ -3720,8 +3722,14 @@ cpp_il_class_items_fit(_, _).
 cpp_il_elem_fits(T, E) :- cpp_arg_fit(T, E, Sk), Sk > 0, !.
 cpp_il_elem_fits(T, E) :- E \= init(_), cpp_class_of_type(T, TC), ccl_type_of(E, AT), AT \== unknown, \+ cpp_class_of_type_of(E, _), cpp_converting_ctor(TC, E).
 %% ... its first parameter may have a default, and each other has one ([dcl.init.list]/2; 1.6.284): `P q{1, 2}' over `P(std::initializer_list<int> l = {})' was `no matching constructor'
-cpp_il_ctor(C, ET) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, [P0|Rest], _, _), Ms), ( P0 = param(PT0, _) ; P0 = param(PT0, _, _) ), ( Rest == [] -> true ; nb_getval('$cpp_in_lib', yes) -> true ; cpp_lib_class(C) -> true ; \+ ( member(R0, Rest), R0 \= param(_, _, _) ) ),
-    cpp_in_class(C, cpp_param_ref(PT0, PT)), ccl_unref(PT, PT1), cpp_class_of_type(PT1, ILC), '$cpp_inst'(ILC, inst(initializer_list, [ET])), !.
+cpp_il_ctor(C, ET) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, _, _), Ms), cpp_il_ctor_params(C, Ps, ET), !.
+cpp_il_ctors(C, ETs) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(ET, ( member(ctor(_, _, Ps, _, _), Ms), cpp_il_ctor_params(C, Ps, ET) ), ETs).
+cpp_il_items_score(Items, ET, S) :- findall(S1, ( member(item(_, E), Items), once(cpp_il_item_score(ET, E, S1)) ), Ss), length(Items, N), length(Ss, N), msort(Ss, [S|_]).
+cpp_il_item_score(_, E, 0.5) :- E \= init(_), cpp_arg_type(E, AT), AT == unknown.
+cpp_il_item_score(ET, E, S) :- cpp_arg_fit(ET, E, S), S > 0.
+cpp_il_item_score(ET, E, 0.25) :- E \= init(_), cpp_il_elem_fits(ET, E).
+cpp_il_ctor_params(C, [P0|Rest], ET) :- ( P0 = param(PT0, _) ; P0 = param(PT0, _, _) ), ( Rest == [] -> true ; nb_getval('$cpp_in_lib', yes) -> true ; cpp_lib_class(C) -> true ; \+ ( member(R0, Rest), R0 \= param(_, _, _) ) ),
+    cpp_in_class(C, cpp_param_ref(PT0, PT)), ccl_unref(PT, PT1), cpp_class_of_type(PT1, ILC), '$cpp_inst'(ILC, inst(initializer_list, [ET])).
 %% a class with a constructor whose ONE parameter takes the argument -- checked in the class, whose words it is
 %% written in, and by the fit rather than the arity, since every class with a one-argument constructor would pass
 %% THE CLASS A PARAMETER TAKES: by value, or through a reference that may bind a TEMPORARY -- a const lvalue

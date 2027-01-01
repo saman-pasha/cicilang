@@ -498,6 +498,9 @@ cpp_expr(_, ccast(functional, T0, X), _) :- nb_getval('$cpp_in_lib', no), X \= i
 cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_cast_named_check(K, T0, T, X, X1), ( ( K == static ; K == dynamic ) -> cpp_inc_type(complete, T) ; true ), cpp_cast_set_check(K, T, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_named_cast_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), ( K == reinterpret -> X2 = X1 ; cpp_ambig_cast(K, cpp_cast_to(X1, T, X2)) ), ( cpp_cast_made(T, X1, X2) -> cpp_const_shed(T, X2, E) ; T = base(_, [void]) -> cpp_dropped(X2, X3), E = ccast(K, T, X3) ; cpp_cast_held(T, X2, X3), E = ccast(K, T, X3) ).
 cpp_expr(Ctx, paren(X), E) :- !, cpp_expr(Ctx, X, E).   % a returned name's parentheses, which only decltype(auto)'s deduction reads (0.197)
 cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_move_value(X1, E).
+%% ... A TEMPORARY THAT IS MADE ALREADY IS AS IT IS (1.6.294): a braced argument's items are walked with the argument and once more where the parameter's `std::initializer_list<F>' is made, `f({F(1), F(2)})', `w({F{1}})', and the second
+%% walk made the temporary's own declaration a default construction: `no matching constructor for initialization of 'F'', and one construction more where F has a default constructor
+cpp_expr(_, E, E) :- E = stmt_expr(block([declaration(0, none, T, [var(Tmp, T1, none)]), expr(0, call(id(_), [addr(id(Tmp1))|_]))|_])), atom(Tmp), Tmp1 == Tmp, T1 == T, sub_atom(Tmp, 0, 4, _, '$tmp'), !.
 cpp_expr(Ctx, stmt_expr(block(Is0)), stmt_expr(block(Js))) :- !, ( append(Is1, [expr(L, E)], Is0) -> append(Is1, [expr(L, '$value'(E))], Is) ; Is = Is0 ), cpp_in_frame(cpp_stmts(Ctx, Is, Js0)), cpp_no_splice(Js0, Js).
 cpp_expr(Ctx, '$dropped'(E), E1) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E1).
 %% THE COMMA OF A CLASS OR AN ENUMERATION OPERAND IS THE PROGRAM'S `operator,' WHERE ONE TAKES THE OPERANDS ([over.match.oper]/2 and /9;

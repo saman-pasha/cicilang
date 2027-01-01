@@ -369,7 +369,7 @@ cpp_dir_spaces(Cs, NP, Map) :- findall('$nsp'(S)-P, ( member(C, Cs), '$cpp_ns_pa
 cpp_using_rename(Is, Map, P, Qs, Is1) :- cpp_using_rename(Is, Map, [], P, Qs, [], _, Is1).
 cpp_using_rename([], _, _, _, _, Sn, Sn, []).
 cpp_using_rename([namespace(L, N, Js)|Is], Map, Own, P, Qs, S0, S, [namespace(L, N, Js1)|Is1]) :- is_list(Js), !, cpp_ns_path(P, N, P1), cpp_ns_named_path(P1, NP1), append(Map, Own, Map0),
-    findall(M-K, ( member(M-K, Map0), \+ cpp_ns_own_name(M, NP1, Js, Qs) ), Map1),
+    findall(M-K, ( member(M-K, Map0), \+ cpp_ns_own_item(N, M, NP1, Js, Qs) ), Map1),
     findall(M-K, ( member(M-K, Map0), \+ memberchk(M-K, Map1), \+ cpp_using_seen(M, NP1, S0) ), Own1),
     cpp_using_rename(Js, Map1, Own1, P1, Qs, S0, S1, Js1), findall(M-K, ( member(M-K, Own), \+ ( cpp_ns_named_path(P, NP), cpp_using_seen(M, NP, S1) ) ), Own2), cpp_using_rename(Is, Map, Own2, P, Qs, S1, S, Is1).
 cpp_using_rename([include(L, Y, file(F, raw, unit(Js)))|Is], Map, Own, P, Qs, S0, S, [include(L, Y, file(F, raw, unit(Js1)))|Is1]) :- is_list(Js), !,
@@ -380,6 +380,11 @@ cpp_using_rename([I|Is], Map, Own, P, Qs, S0, S, [I1|Is1]) :- cpp_ns_named_path(
     append(Map, Own1, Map1), ( Map1 == [] -> I1 = I ; cpp_rename_names(I, Map1, I1) ), cpp_using_rename(Is, Map, Own1, P, Qs, S1, S, Is1).
 cpp_using_seen('$nsp'(_), _, _) :- !.
 cpp_using_seen(M, NP, S) :- ( member(Q-M, S) ; '$cpp_ns_seen'(M, Q) ), append(NP, Segs, Q), \+ ( member(X, Segs), \+ cpp_anon_seg(X) ), !.
+%% ... an inline namespace's own are those that its items declare (1.6.294): its path is that of the namespace around it, whose unnamed namespace's names were taken for its own -- `namespace a { namespace { int n(); } inline
+%% namespace v1 { int f() { return n(); } } }' was `use of undeclared identifier 'n''
+cpp_ns_own_item(inline(_), M, NP, Js, Qs) :- atom(M), !, ( cpp_ns_items_declare(Js, M) -> true ; member(using(_, U), Js), cpp_using_names(U, NP, Qs, Ms), memberchk(M, Ms) ), !.
+cpp_ns_own_item(_, M, NP, Js, Qs) :- cpp_ns_own_name(M, NP, Js, Qs).
+cpp_ns_items_declare(Js, M) :- member(I, Js), ( cpp_ns_declares_now(I, M) -> true ; I = namespace(_, A, Ks), is_list(Ks), ( A = inline(_) ; cpp_anon_seg(A) ), cpp_ns_items_declare(Ks, M) ), !.
 cpp_ns_own_name('$nsp'(S), NP, _, _) :- append(NP, [S], P), '$cpp_ns_path'(P), !.
 cpp_ns_own_name(M, NP, _, Qs) :- member(q(_, M, Q), Qs), append(NP, Segs, Q), \+ ( member(S, Segs), \+ cpp_anon_seg(S) ), !.
 cpp_ns_own_name(M, NP, Js, Qs) :- member(using(_, U), Js), cpp_using_names(U, NP, Qs, Ms), memberchk(M, Ms), !.

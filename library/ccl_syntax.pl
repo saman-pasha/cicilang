@@ -6449,13 +6449,18 @@ ccl_qseg(Env, Mode, S) --> { ccl_q_take(Acc) }, ccl_id(N), ( ccl_targs_start(N, 
 ccl_q_put(Acc) :- ( nb_current('$ccl_tc_alias', [_|_]) -> b_setval('$ccl_q_acc', Acc) ; true ).
 ccl_q_take(Acc) :- ( nb_current('$ccl_tc_alias', [_|_]), catch(b_getval('$ccl_q_acc', A), _, fail), A = [_|_] -> Acc = A, b_setval('$ccl_q_acc', []) ; Acc = [] ).
 ccl_targs_start(N, _) --> ccl_peek(p, '<'), { ccl_known_template(N) }, !.
-ccl_targs_start(_, type) --> ccl_targs_ahead.
+%% ... AN OBJECT'S NAME STARTS NONE ([basic.lookup.unqual]; 1.6.294): `if (d < 1 || d > dim(3))' over a parameter d was read as the declaration `d<1 || d> dim(3)', `not lowered yet: template_without_body(d)', and `bool bad(x < lo || x > hi);' as
+%% a function's
+ccl_targs_start(N, type) --> { \+ ccl_less_object(N) }, ccl_targs_ahead.
 ccl_targs_start(N, expr) --> ccl_targs_adl(N).
 %% ... AND A NAME THAT NOTHING DECLARES IN A TEMPLATE, BEFORE `<...>(', NAMES A TEMPLATE THAT THE CALL'S ARGUMENTS FIND AT THE INSTANCE (1.6.218; C++20's [temp.names]/2, P0846): `return get<2>(q);' of a parameter q
 %% over a later namespace's was `use of undeclared identifier 'get''; clang++ takes it before C++20 with a warning
 ccl_targs_adl(N, S, S) :- S = [tok(p, '<', L)|T], ccl_lang(cpp), ( ccl_use_in_tmpl -> true ; nb_current('$ccl_tpdflt', yes) ), ccl_prog_text,   % (in the head's own default argument too, `template <int N, int M = f<N>()>', 1.6.285)
     ccl_skip_targs(T, 1, [tok(p, '(', _)|_]), \+ ccl_use_known(N), \+ ccl_value_param(N), \+ ccl_declared(N, _),
     ( ccl_std_at_least(20) -> true ; ccl_say_note(L, 'use of function template name with no prior declaration in function call with explicit template arguments is a C++20 extension', ' [-Wc++20-extensions]', []) ).
+ccl_less_object(N) :- ccl_prog_text, \+ ccl_known_typedef(genv, N), ( ccl_local_variable(N) -> true ; ccl_declared(N, _) -> true ; catch(ccl_cls_member_type(N, _), _, fail) ), !.
+%% ... and a condition's declaration begins with no name that is no template ([stmt.pre]/4), a member that the class declares later among them
+ccl_cond_less(S, S) :- ccl_prog_text, S = [tok(id, N, _), tok(p, '<', _)|_], \+ ccl_known_template(N), !.
 ccl_targs_ahead(S, S) :- S = [tok(p, '<', _)|T], ccl_skip_targs(T, 1, R), ccl_targs_follow(R).
 ccl_skip_targs([tok(p, '<', _)|T], D, R) :- !, D1 is D + 1, ccl_skip_targs(T, D1, R).
 ccl_skip_targs([tok(p, '>', _)|T], 1, T) :- !.
@@ -7568,7 +7573,16 @@ ccl_cls_bases([base(_, Q)|Bs], Ns0, Ns) :-
     ;   \+ ccl_dep_base(Q), ccl_cls_member_alias(Q, B), ( ccl_cls_known(B, Ms) -> true ; ccl_lib_cls_names(B, Ms) ) -> append(Ms, Ns0, Ns1)
     ;   \+ ccl_dep_base(Q), ccl_lib_cls_names(Q, Ms), Ms \== [] -> append(Ms, Ns0, Ns1)
     ;   \+ ccl_dep_base(Q), ccl_lib_cls_q(Q, A), atom(A) -> Ns1 = ['$lib'(A)|Ns0]   % a library's class, asked for a name that nothing else declares (1.6.287, ccl_lib_base_has/3)
-    ;   Ns1 = Ns0 ), ccl_cls_bases(Bs, Ns1, Ns).
+    ;   Ns1 = Ns0 ), ( \+ ccl_dep_base(Q), ccl_cls_tmpl_own(Q, 0, Ms9) -> append(Ms9, Ns1, Ns2) ; Ns2 = Ns1 ), ccl_cls_bases(Bs, Ns2, Ns).
+%% ... AND A TEMPLATE-ID'S OWN BASES OVER ITS ARGUMENTS, a default one too (1.6.294; [class.member.lookup], [temp.arg]): `struct Circle : Cloner<Circle> { Kind k; };' over `template <class D, class B = Shape> struct
+%% Cloner : B { };' was `unknown type name 'Kind'; did you mean 'Shape::Kind'?', the base being the template's parameter
+ccl_cls_tmpl_own(Q, D, Ms) :- D < 6, ccl_cls_tid(Q, C, As), ccl_nm_get('$ccl_cls_bs', C, Bs), ccl_nm_get('$ccl_theads', C, Ns), ( ccl_nm_get('$ccl_thdefs', C, Ds) -> true ; Ds = [] ), D1 is D + 1,
+    findall(M, ( member(base(_, B0), Bs), ccl_cls_tbase(B0, Ns, As, Ds, B), ( ccl_cls_key_enc(E), ccl_cls_path_of(B, L), ccl_cls_known_path(E, L, Ms1, _), member(M, Ms1) ; ccl_cls_tmpl_own(B, D1, Ms2), member(M, Ms2) ) ), Ms), Ms \== [], !.
+ccl_cls_tid(tmpl(C, As), C, As) :- atom(C), is_list(As).
+ccl_cls_tid(scoped(_, Q), C, As) :- ccl_cls_tid(Q, C, As).
+ccl_cls_tbase(P, Ns, As, Ds, B) :- atom(P), !, ccl_cls_targ(P, Ns, As, Ds, base(_, [typedef(B)])).
+ccl_cls_tbase(Q0, Ns, As, Ds, Q) :- ccl_cls_tid(Q0, C, Bs0), findall(B, ( member(B0, Bs0), ( B0 = base(_, [typedef(P)]), atom(P), ccl_cls_targ(P, Ns, As, Ds, B1) -> B = B1 ; B = B0 ) ), Bs), Q = tmpl(C, Bs).
+ccl_cls_targ(P, Ns, As, Ds, A) :- nth0(I, Ns, P), !, ( nth0(I, As, A0) -> A = A0 ; nth0(I, Ds, A1), A1 \== none, A = A1 ).
 %% ... A LIBRARY CLASS'S MEMBER NAMED AS A GLOBAL MACRO IS THE CLASS'S (1.6.196; [class.member.lookup]/3, [basic.lookup.unqual]/8): `struct M :
 %% std::smatch { std::string f() const { return format("[$0]"); } };' was the global `format''s, `[$0]' for clang++'s `[b]', with no
 %% word. The headers' items, which the desugaring loads for a class over one of them, are asked for the four names alone, through a
@@ -7577,7 +7591,7 @@ ccl_cls_bases([base(_, Q)|Bs], Ns0, Ns) :-
 ccl_cls_member_alias(scoped(P, N), B) :- is_list(P), P \== [], atom(N), last(P, C0), ccl_lib_cls_q(C0, C), catch(ccl_tag(C, Def), _, fail), is_list(Def), member(typedef(_, Vs), Def), is_list(Vs), memberchk(var(N, T, _), Vs), nonvar(T), ccl_lib_cls_head(T, B0),
     ( C0 = tmpl(_, As), ccl_nm_get('$ccl_theads', C, Ns), nth0(I, Ns, B0), nth0(I, As, A) -> ccl_lib_cls_head(A, B) ; B = B0 ), !.   % ... over the template's own parameter, `struct E : H<B>::type' over `typedef T type;' (1.6.219)
 %% the names of a class template's parameters in their order, for the above
-ccl_note_thead(N, Ps) :- ( atom(N), is_list(Ps), ccl_prog_text -> findall(P, member(tparam(_, P, _), Ps), Ns), ccl_nm_put('$ccl_theads', N, Ns) ; true ).
+ccl_note_thead(N, Ps) :- ( atom(N), is_list(Ps), ccl_prog_text -> findall(P, member(tparam(_, P, _), Ps), Ns), ccl_nm_put('$ccl_theads', N, Ns), ( member(tparam(_, _, D0), Ps), D0 \== none -> findall(D, member(tparam(_, _, D), Ps), Ds), ccl_nm_put('$ccl_thdefs', N, Ds) ; ccl_nm_get('$ccl_thdefs', N, _) -> ccl_nm_put('$ccl_thdefs', N, []) ; true ) ; true ).
 ccl_lib_cls_names(Q, Ms) :- ccl_lib_cls_q(Q, A), nb_current('$ccl_ast_files', Fs), Fs \== [], catch(forall(( member(F, Fs), ccl_ast_file(F, AF), exists_file(AF) ), ensure_loaded(AF)), _, fail), ccl_lib_cls_names_(A, 0, Ms0), sort(Ms0, Ms).
 ccl_lib_cls_names_(A, D, Ms) :- D < 6, D1 is D + 1,
     (   catch(ccl_typedef_of(A, T), _, fail), ccl_lib_cls_head(T, B), B \== A -> ccl_lib_cls_names_(B, D1, Ms)
@@ -10684,7 +10698,7 @@ ccl_init_cond(Env, L, [D], C) --> ccl_cond_decl(Env, L, N, D0), ccl_peek(p, ')')
 ccl_init_cond(_, _, [], C) --> ccl_truth_expr(C).
 ccl_dcond_redef([D], _, S) :- ck_sub_term(D1, D), compound(D1), D1 = declaration(L, _, _, [var(N, _, _)]), !, ccl_cond_redef(L, N, S).
 ccl_dcond_redef(_, _, _).
-ccl_cond_decl(Env, L, N, declaration(L, none, Base, [var(N, Ty, Init)])) --> ccl_decl_specs(Env, block, _, Base), ccl_init_declarator(Env, Base, var(N, Ty, Init0)), { ccl_lit_vars([var(N, Ty, Init0)], Vs1), ccl_of_vars(Vs1, [var(_, _, Init)]) }, { atom(N), Init \== none, ccl_note_item(declaration(L, none, Base, [var(N, Ty, Init)])) }.
+ccl_cond_decl(Env, L, N, declaration(L, none, Base, [var(N, Ty, Init)])) --> \+ ccl_cond_less, ccl_decl_specs(Env, block, _, Base), ccl_init_declarator(Env, Base, var(N, Ty, Init0)), { ccl_lit_vars([var(N, Ty, Init0)], Vs1), ccl_of_vars(Vs1, [var(_, _, Init)]) }, { atom(N), Init \== none, ccl_note_item(declaration(L, none, Base, [var(N, Ty, Init)])) }.
 %% C++: for (decl : range) S is for_each(L, var(N, T, none), Range, S); `auto', `auto &', `auto &&', `auto *' read as such
 ccl_for_rest(Env, L, block(Items)) --> ccl_cpp, ccl_line(L1), ccl_comma_here(S0), ccl_for_init(Env, Init), ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), { ( ccl_std_at_least(20) -> true ; ccl_ext_word(range_init, L1, S0, 5100) ), ccl_range_inst(L, Decl, R, Plan) }, ccl_substmt(Env, S), { ccl_init_stmt(L, Init, Init1), ( Plan == none -> ccl_range_stmt(L, Decl, R, S, Out) ; ccl_range_inst_stmt(L, Plan, S, Out) ), ccl_init_stmt_items(Init1, [Out], Items) }.   % C++20: for (init; x : xs), a structured binding too (1.6.287)
 ccl_for_rest(Env, L, Out) --> ccl_cpp, ccl_range_decl(Env, Decl), ccl_p(':'), !, ccl_range_expr(R), ccl_p(')'), { ccl_range_inst(L, Decl, R, Plan), ccl_var_names(Decl, Hs), ccl_range_hides(Hs, Env, Decl) }, ccl_substmt_apart(Env, S), { Plan \== none -> ccl_range_inst_stmt(L, Plan, S, Out) ; ccl_var_names(Decl, Ns), ccl_range_redef(L, Decl, Ns, S), ccl_range_stmt(L, Decl, R, S, Out) }.
