@@ -1,0 +1,11 @@
+iw_f3.cpp:10: error: use of undeclared identifier 'iw_undeclared'
+iw_f3.cpp:12: error: a borrow leaves the function: 'm' in call(id('cref.c1.int'),[id(p)]) (function f)
+iw_f3.cpp:16: error: a borrow leaves the function: 'm' in addr(id(p)) (function n2.f)
+iw_f3.cpp:20: error: a borrow leaves the function: 'p' in borrowed_from(m) (function n3.f)
+iw_f3.cpp:24: error: a borrow leaves the function: 'm' in call(id('cref.c1.int'),[member(id(p),second)]) (function n4.f)
+iw_f3.cpp:28: error: a borrow leaves the function: 'm' in call(id('cref.c1.int'),[id(b)]) (function n5.f)
+iw_f3.cpp:32: error: a borrow leaves the function: 'm' in addr(id(x)) (function n6.f)
+iw_f3.cpp:36: error: a borrow leaves the function: 'a' in addr(id(r)) (function g)
+iw_f3.cpp:40: error: a borrow leaves the function: 's' in call(id('basic_string_view.char.char_traits.char--.substr.size_type.size_type.c'),[addr(id(p)),int(1),int(-1)]) (function n8.f)
+iw_f3.cpp:44: error: a borrow leaves the function: 's' in call(id('basic_string_view.char.char_traits.char--.substr.size_type.size_type.c'),[addr(id(p)),int(0),int(1)]) (function n9.f)
+iw_f3.cpp:48: error: a borrow leaves the function: 'a' in call(id('array.int.3ul-.begin.0'),[addr(id(a))]) (function n10.f)

@@ -758,8 +758,10 @@ cpp_list_words([P|Ps], Ws) :- ( P = p(S, T, V), ( catch(cpp_int_ptr_words(S, T, 
 cpp_list_refuse([W]) :- !, cpp_refuse_stmt(W).
 cpp_list_refuse(Ws) :- ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), findall(L-W, member(W, Ws), Fs), cpp_refuse_stmt(faults(Fs)).
 cpp_list_bad(T0, S, Is, Ps) :- \+ ( member(item(D, _), Is), D \== [], D \== none ), ccl_unref(T0, T), \+ ( Is = [item(_, V1)], V1 \= init(_), cpp_past_type(V1, VT1), VT1 \== unknown, cpp_list_copies(VT1, T) ), cpp_bad_kind(T, K),
-    (   K = scalar -> ( Is = [item(_, V)] -> ( V = init(Js) -> cpp_list_bad(T, S, Js, Ps) ; cpp_item_bad(T, V), Ps = [p(S, T, V)] ) ; Is = [_, _|_], Ps = [excess] )
+    (   K = scalar -> ( Is = [item(_, V)] -> ( V = init(Js) -> cpp_list_bad(T, S, Js, Ps) ; S == value, cpp_fixed_enum_takes(T, V) -> fail ; cpp_item_bad(T, V), Ps = [p(S, T, V)] ) ; Is = [_, _|_], Ps = [excess] )
     ;   K = parts(S1, Ts) -> cpp_bad_walk(Ts, S1, Is, Rest, Ps0), ( Rest == [] -> Ps = Ps0 ; append(Ps0, [excess], Ps) ), Ps \== [] ), !.
+%% ... an enumeration of a fixed type is made of a value of any arithmetic type that does not narrow ([dcl.init.list]/3.8; 1.6.294), `G{d}' of an int for `enum class G : int', in a template's instance too
+cpp_fixed_enum_takes(T, V) :- catch(( ccl_resolve_type(T, R), cpp_enum_type(R, _), cpp_enum_fixed(R), cpp_arg_type(V, VT0), VT0 \== unknown, ccl_unref(VT0, VT), ccl_resolve_type(VT, RV), ccl_is_arith(RV), \+ cpp_scoped_enum_value(RV) ), _, fail), !.
 cpp_bad_kind(T, K) :- catch(ccl_resolve_type(T, R), _, fail),
     (   ( ccl_is_arith(R) ; R = ptr(_, _) ; cpp_enum_type(R, _) ) -> K = scalar
     ;   R = arr(N0, E) -> cpp_list_bound(N0, N), N =< 64, findall(E, between(1, N, _), Ts), K = parts(element, Ts)
