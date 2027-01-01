@@ -1845,7 +1845,7 @@ cpp_names_nothing(N) :- cpp_names_no_type(N), \+ catch(ccl_declared(N, _), _, fa
 cpp_names_no_type(N) :- nb_current('$cpp_rc_notype', Ns), Ns = [_|_], memberchk(N, Ns), !.   % an alias of a name that nothing declares (1.6.214, cpp_rc_unk_vs/5)
 cpp_names_no_type(N) :- atom(N), ir_plain_cpp_name(N), \+ sub_atom(N, 0, _, _, '_'), \+ catch(ccl_typedef_of(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail),
     \+ catch(ccl_tag(N, _), _, fail), \+ ir_cpp_class_spelled(N), \+ catch('$cpp_ctype'(_, N, _), _, fail), \+ catch(cpp_template(N, _, _), _, fail),
-    \+ catch('$cpp_own_ns'(N, _), _, fail), \+ catch('$cpp_ns_libname'(N, _), _, fail), \+ cpp_resolves_as(N).
+    \+ catch('$cpp_own_ns'(N, _), _, fail), \+ catch('$cpp_ns_libname'(N, _), _, fail), \+ ( catch('$cpp_ns_own'(N), _, fail), cpp_declared_class(N) ), \+ cpp_resolves_as(N).   % (a class that the second of two namespaces declares before it defines it, 1.6.295: `namespace b { struct C; struct A { int f(const C &); }; struct C { int c = 0; }; }' beside `a::C' was `unknown type name 'C'')
 %% a name that the desugaring's own resolution makes a type of, here: an alias of a library's namespace, `fs::path' over
 %% `namespace fs = std::filesystem;', is resolved after the walk of its items
 cpp_resolves_as(N) :- catch(cpp_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(N)]), \+ ( R = base(_, [typedef(T)]), \+ cpp_known_type_name(T) ), !.

@@ -64,9 +64,11 @@ cpp_ics_arg(init(Is), v(list, prvalue, list(Vs), none, init(Is))) :- !, is_list(
 cpp_ics_arg(nullptr, v(b([], nullptr), prvalue, null, base([], [nullptr_t]), nullptr)) :- !.
 cpp_ics_arg(A, v(N, lvalue, str, AT, A)) :- cpp_string_literal(A, AT), !, cpp_ics_type(AT, N).
 cpp_ics_arg(A, v(b([], class(C)), prvalue, none, base([], [typedef(C)]), A)) :- A = stmt_expr(block(Is)), last(Is, expr(_, id(T))), atom(T), sub_atom(T, 0, _, _, '$tmp'), ( ccl_declared(T, TT) -> true ; ccl_global('$cpp_temps', Ts, none), is_list(Ts), member(tmp(T, TT, _), Ts) ), \+ TT = ref(_, _), \+ TT = rref(_, _), cpp_class_of_type(TT, C), atom(C), !.   % a temporary that the walk made, which no second walk asks (it noted the compiler's own memset as the program's)
-cpp_ics_arg(A, v(N, Cat, X, AT, A)) :- \+ cpp_ics_named_set(A), ( A == this ; A == id(this) -> Cat = prvalue ; cpp_xvalue_object(A) -> Cat = xvalue ; cpp_arg_lvalue(A) -> Cat = lvalue ; Cat = prvalue ),
+cpp_ics_arg(A, v(N, Cat, X, AT, A)) :- \+ cpp_ics_named_set(A), ( ( A == this ; A == id(this) ; cpp_ics_value_form(A) ) -> Cat = prvalue ; cpp_xvalue_object(A) -> Cat = xvalue ; cpp_arg_lvalue(A) -> Cat = lvalue ; Cat = prvalue ),
     ( A = comma(_, A9) -> true ; A9 = A ), catch(cpp_arg_type(A9, AT8), _, fail), AT8 \== unknown, \+ cpp_raw_type(AT8), cpp_ics_fn_type(A, AT8, AT0), ccl_unref(AT0, AT), cpp_ics_type(AT, N7), ( A = cond(_, _, _), N7 = b(CV7, class(C7)), \+ memberchk(const, CV7), catch(cpp_obj_const(A, const), _, fail) -> N0 = b([const|CV7], class(C7)) ; N0 = N7 ), ( Cat == prvalue, N0 \= b(_, class(_)), N0 \= a(_, _) -> cpp_ics_bare(N0, N) ; N = N0 ),
     ( N = b(_, arith(_)), cpp_null_constant(A) -> X = null ; X = none ).   % (a class's value is not asked: the question walks it)
+%% ... a number's or a pointer's expression whose type is told is a value, with no second walk of it (cpp_arg_lvalue/1 makes one of each form that is no lvalue, a sum's at each level)
+cpp_ics_value_form(A) :- compound(A), functor(A, F, _), memberchk(F, [bin, neg, pos, bitnot, not, addr, cast, int, uint, long, ulong, float]), catch(ccl_type_of(A, T), _, fail), nonvar(T), T \== unknown, T \= ref(_, _), T \= rref(_, _), catch(once(ccl_resolve_type(T, R)), _, fail), ( R = ptr(_, _) -> true ; ccl_is_arith(R) ), !.
 %% ... a function's name has the type of its declaration, its noexcept with it ([dcl.fct]/8)
 cpp_ics_fn_type(A, _, T) :- ( A = addr(B) -> true ; B = A ), B = id(F), atom(F), \+ cpp_local(F), catch(cpp_decltype_of(B, T1), _, fail), ccl_unref(T1, T2), catch(once(ccl_resolve_type(T2, T3)), _, fail), T3 = fn(_, _, _), !, ( A = addr(_) -> T = ptr([], T3) ; T = T3 ).
 cpp_ics_fn_type(_, T, T).
@@ -242,8 +244,10 @@ cpp_ics_free(F, As, V) :- nb_getval('$cpp_in_lib', no), atom(F), As = [_|_], \+ 
         findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C) ), Cs0), cpp_seen_cands(F, As, Cs0, Cs1), cpp_enif_cands(Cs1, As, Cs)
     ; Cs = [] ),
     ( \+ \+ ( catch(cpp_template(F, _, I), _, fail), cpp_fn_item(I, _) ) -> \+ cpp_lib_origin(F, yes), cpp_held_quietly(F, [], As, Hs0), cpp_ics_tmpl_once(Hs0, Hs) ; Hs = [] ), ( Cs = [_|_] ; Hs = [_|_] ), !,
-    cpp_ics_once_each(Cs, [], Cs9), findall(k(p(Ps), Ps, Va, plain), ( member(Ps, Cs9), ( '$cpp_fn'(F, _, Ps, _, O1), cpp_fn_variadic(O1) -> Va = yes ; Va = no ) ), Ks1),
-    findall(k(t(H), Qs, Va, H), ( member(H, Hs), H = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Qs), ( arg(6, Fn, true) -> Va = yes ; Va = no ) ), Ks2), length(Hs, NH), length(Ks2, NH), append(Ks1, Ks2, Ks), cpp_ics_best(Ks, As, V), cpp_trace(ics(F, V)).
+    cpp_ics_free_ks(F, Cs, Hs, Ks), cpp_ics_best(Ks, As, V), cpp_trace(ics(F, V)).
+%% ... the candidates of some plain functions and some templates that hold
+cpp_ics_free_ks(F, Cs, Hs, Ks) :- cpp_ics_once_each(Cs, [], Cs9), findall(k(p(Ps), Ps, Va, plain), ( member(Ps, Cs9), ( '$cpp_fn'(F, _, Ps, _, O1), cpp_fn_variadic(O1) -> Va = yes ; Va = no ) ), Ks1),
+    findall(k(t(H), Qs, Va, H), ( member(H, Hs), H = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Qs), ( arg(6, Fn, true) -> Va = yes ; Va = no ) ), Ks2), length(Hs, NH), length(Ks2, NH), append(Ks1, Ks2, Ks).
 %% ... a template once, its definition where it is declared before ([temp.over.link]): two heads alike but for their parameters' names, with one result and one constraint
 cpp_ics_tmpl_once(Hs, Ds) :- findall(H, ( nth1(I, Hs, H), \+ ( nth1(J, Hs, H2), J =\= I, cpp_ics_tmpl_body(H, B1), cpp_ics_tmpl_body(H2, B2), ( B1 == no, B2 == yes -> true ; B1 == B2, J < I ), cpp_ics_tmpl_same(H, H2) ) ), Ds).
 cpp_ics_tmpl_body(h(_, _, F, _, _), B) :- functor(F, _, N), arg(N, F, X), ( X == none -> B = no ; B = yes ).
@@ -259,13 +263,18 @@ cpp_ics_go(amb(_), F, _, _) :- cpp_refuse_prog(ambiguous_call(F)).
 cpp_ics_go(none, F, As, _) :- cpp_refuse_nofn(F, As).
 cpp_ics_go(tie(Ws), F, As, _) :- cpp_ics_tied(fn([F]), Ws, As).
 %% ... A MEMBER FUNCTION'S, in its class's words; not where its candidates differ in the object that they take, nor where a using-declaration brings a base's
-cpp_ics_member(C, M, As, V) :- nb_getval('$cpp_in_lib', no), atom(C), atom(M), \+ cpp_lib_class(C), is_list(As), ( As = [_|_] -> true ; cpp_obj_const_now(K9), K9 \== none ), cpp_ics_args(As, Vs), length(As, N), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ catch('$cpp_mused'(C, M), _, fail), \+ ( member(U, Ms), nonvar(U), U = using(_, Q9), \+ Q9 = name(_) ),
-    \+ catch('$cpp_mem_del'(C, M, _, _, _), _, fail), \+ catch(cpp_deleted_mt(C, M, _, _), _, fail),
-    findall(k(m(Qs, Ps), Ps, Va, plain), ( member(method(_, Qs, _, M, Ps, Va0, _), Ms), ( Va0 == true -> Va = yes, cpp_required(Ps, Mn), N >= Mn ; Va = no, cpp_arity_fits(Ps, N) ) ), Ks1), \+ ( member(k(m(Q0, P0), _, _, _), Ks1), ( memberchk(requires(_), Q0) ; memberchk(deleted, Q0) ; \+ cpp_method_viable(C, Q0, P0) ) ),
-    findall(X, ( catch('$cpp_mt'(C, M, TPs, Mem), _, fail), X = TPs-Mem ), Ts), ( Ts == [] -> Hs = [] ; cpp_const_mcands(Ts, C, Ts1), cpp_member_holding(Ts1, C, [], As, Hs) ), ( Ks1 = [_|_] ; Hs = [_|_] ), !,
+cpp_ics_member(C, M, As, V) :- nb_getval('$cpp_in_lib', no), atom(C), atom(M), \+ cpp_lib_class(C), is_list(As), ( As = [_|_] -> true ; cpp_obj_const_now(K9), K9 \== none ), cpp_ics_args(As, Vs), cpp_ics_member_rows(C, C, M, As, Vs, Ts, Rs), Rs \== [], !, cpp_ics_best_row(Rs, V),
+    \+ ( V == none, Ts == [], \+ nb_current('$cpp_uneval', yes), cpp_class(C, cls(_, _, Ms, _, _, _)), findall(m(Qs5, Ps5), member(method(_, Qs5, _, M, Ps5, _, _), Ms), [Id5]), Id5 = m(Qs6, _), cpp_as_callee(C, cpp_ics_listed(member(C, M, Qs6), Id5, As)) ), cpp_trace(ics_member(C, M, V)).   % (one function of the name that does not take the call has words of its own)
+%% ... the rows of a class's functions of one name for an object of the class OC, the class itself or one derived from it; [] where none takes the count
+cpp_ics_member_rows(C, OC, M, As, Vs, Ts, Rs) :- length(As, N), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( catch('$cpp_mused'(C, M1), _, fail), M1 == M ), \+ ( member(U, Ms), nonvar(U), U = using(_, Q9), \+ Q9 = name(_) ),
+    \+ ( catch('$cpp_mem_del'(C, M2, _, _, _), _, fail), M2 == M ), \+ catch(cpp_deleted_mt(C, M, _, _), _, fail),
+    findall(k(m(Qs, Ps), Ps, Va, plain), ( member(method(_, Qs, _, M0, Ps, Va0, _), Ms), M0 == M, ( Va0 == true -> Va = yes, cpp_required(Ps, Mn), N >= Mn ; Va = no, cpp_arity_fits(Ps, N) ) ), Ks1), \+ ( member(k(m(Q0, P0), _, _, _), Ks1), ( memberchk(requires(_), Q0) ; memberchk(deleted, Q0) ; \+ cpp_method_viable(C, Q0, P0) ) ),
+    findall(X, ( catch('$cpp_mt'(C, M3, TPs, Mem), _, fail), M3 == M, X = TPs-Mem ), Ts), ( Ts == [] -> Hs = [] ; cpp_const_mcands(Ts, C, Ts1), cpp_member_holding(Ts1, C, [], As, Hs) ),
     findall(Q2, ( ( member(k(m(Q1, _), _, _, _), Ks1) ; member(_-method(_, Q1, _, _, _, _, _), Ts) ), cpp_ics_objq(Q1, Q2), Q2 \== static ), OQ0), sort(OQ0, OQ), ( ( OQ == [] ; OQ = [_] ) -> true ; cpp_obj_const_now(K0), K0 \== none ),
     findall(k(t(H), Qs3, Va3, H), ( member(H, Hs), H = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Qs3), ( arg(6, Fn, true) -> Va3 = yes ; Va3 = no ) ), Ks2), length(Hs, NH), length(Ks2, NH), append(Ks1, Ks2, Ks),
-    cpp_as_callee(C, cpp_ics_rows(Ks, Vs, user, Rs1)), findall(w(Id, [So|Ss], Kd), ( member(w(Id, Ss, Kd), Rs1), cpp_ics_object(C, Id, So) ), Rs), length(Rs1, NR), length(Rs, NR), cpp_ics_best_row(Rs, V), \+ ( V == none, Ts == [], \+ nb_current('$cpp_uneval', yes), findall(m(Qs5, Ps5), member(method(_, Qs5, _, M, Ps5, _, _), Ms), [Id5]), Id5 = m(Qs6, _), cpp_as_callee(C, cpp_ics_listed(member(C, M, Qs6), Id5, As)) ), cpp_trace(ics_member(C, M, V)).   % (one function of the name that does not take the call has words of its own)
+    cpp_as_callee(C, cpp_ics_rows(Ks, Vs, user, Rs1)), findall(w(Id, [So|Ss], Kd), ( member(w(Id, Ss, Kd), Rs1), cpp_ics_object(C, Id, So0), cpp_ics_object_of(OC, C, So0, So) ), Rs), length(Rs1, NR), length(Rs, NR).
+cpp_ics_object_of(OC, C, std(c(1, id), B, T), std(c(3, base(OC, C)), B, T)) :- OC \== C, !.   % (an object of a derived class, converted to its base)
+cpp_ics_object_of(_, _, S, S).
 %% ... the object's own sequence, the implicit object parameter a reference to the class with the function's qualifiers ([over.match.funcs.general]/4, /5): a function with no ref-qualifier binds an rvalue too, and a static
 %% one's is no better and no worse than any; an explicit object parameter takes the object as any argument
 cpp_ics_object(C, Id, S) :- ( Id = m(Qs, _), B = [] ; Id = t(h(_, _, method(_, Qs, _, _, _, _, _), B, _)) ), !,
