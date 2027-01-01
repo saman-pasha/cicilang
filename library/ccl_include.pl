@@ -929,7 +929,7 @@ ccl_read_unit(Path, How, Unit) :-
     nb_setval('$ccl_inc_kind', local),
     ccl_sum_file(Path, F),
     ( nb_current('$ccl_ast_files', Af0), is_list(Af0) -> true ; Af0 = [] ), ( memberchk(F, Af0) -> true ; nb_setval('$ccl_ast_files', [F|Af0]) ),   % the library headers whose items a class's read may ask (1.6.196, ccl_lib_cls_names/2)
-    (   ccl_sum_valid(F) -> How = summary, Unit = summary(F)
+    (   ccl_sum_valid(F) -> How = summary, Unit = summary(F), ( sub_atom(Path, _, _, _, '/c++/'), \+ sub_atom(Path, _, _, 0, '.h') -> ccl_ns_seen_note(std) ; true )   % (the namespace that a header of the library opens, whose kept summary opens none: 1.6.294) a `std::move(n)' before the program's own `namespace std { template <> struct hash<P> ... }' was `use of undeclared identifier 'std'' over a warm cache
     ;   ccl_lib_unit(ccl_seed_read(ccl_pp_parse(Path, U1, Info1, Files), U1)), How = preprocessed, ccl_partial(U1, Info1, Unit), ccl_sum_file_out(Path, Files, F, FW),
         ccl_sum_dir_ready,   % THE DIRECTORY FIRST (0.106): 0.100 put the AST's write before the summary's, whose mkdir made the directory, so in a fresh or wiped cache the first header's AST met no directory and was lost
         (   catch(ccl_ast_write(FW, U1), E, ( ccl_ast_trace(ast_not_written(Path, E)), fail ))   % NO SUMMARY WITHOUT ITS AST (0.106): the recovery

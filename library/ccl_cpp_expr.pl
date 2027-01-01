@@ -4206,8 +4206,8 @@ cpp_static_member_template(C, M) :- '$cpp_mt'(C, M, _, method(_, Qs, _, _, _, _,
 %% THE CALL OF A MEMBER TEMPLATE WITH ITS ARGUMENTS GIVEN, through an object or a pointer (0.121): the class's own template or a BASE's, `this' moved through the base
 %% sub-objects, null where the template is static, the defaults filled. libc++ 18's `variant::emplace' calls `__impl_.__emplace<_Ip>(...)' of a base of `__impl'.
 cpp_member_tmpl_via(C, ObjLv, Ptr, M, TArgs, As, E) :-   % ... THE OBJECT the call is made on known to the candidates (0.206), as a call without arguments given has it: one with an explicit object parameter deduces its `Self' from it -- C++26's `v.visit<R>(f)', `template <class _Rp, class _Self, class _Visitor> _Rp visit(this _Self &&, _Visitor &&)' in libc++ 21, was `no_member_template(visit)'
-    ( nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_obj_const(ObjLv, const) -> K = const ; cpp_obj_const_now(K) ),   % ... and its const (1.6.280, cpp_const_mcands/3)
-    cpp_with_obj_expr(ObjLv, cpp_with_obj_const(K, cpp_member_template_of(C, M, TArgs, As, Name, Owner))), cpp_fill_defaults(Name, As, As1),
+    ( nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C) -> cpp_obj_state(ObjLv, cpp_member_template_of(C, M, TArgs, As, Name, Owner))   % ... and its const, its volatile and its category (1.6.280, 1.6.294): `p.get<0>()' of `template <int I> auto &get() const &' beside its twin of `&' was the first one declared, `read-only variable is not assignable'
+    ; cpp_obj_const_now(K), cpp_with_obj_expr(ObjLv, cpp_with_obj_const(K, cpp_member_template_of(C, M, TArgs, As, Name, Owner))) ), cpp_fill_defaults(Name, As, As1),
     (   cpp_static_member_template(Owner, M) -> P = nullptr
     ;   cpp_base_hops(C, Owner, Hops), Hops \== [] -> cpp_hops(ObjLv, Hops, B), P = addr(B)
     ;   P = Ptr ),

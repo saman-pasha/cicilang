@@ -2096,7 +2096,15 @@ cpp_candidate_check(Goal, Ball, Recovery, _, _) :- catch(Goal, Ball, Recovery).
 %% no such member -- and libc++ writes the overload that way on purpose. Only a DEPENDENT QUALIFIED NAME is resolved here
 %% (`typename X<T>::y'), the one shape written to fail: an auto or a decltype result is deduced later, from the body, and a
 %% plain type or a template-id costs an instantiation a refused candidate need not make.
-cpp_result_holds(Ret, TPs, B, Ps) :- ( catch(cpp_param_packs(Ps, B, B1), _, fail) -> true ; B1 = B ), cpp_subst(Ret, B1, Ret1), \+ cpp_ill_result(Ret1), ( cpp_sfinae_result(Ret1), cpp_all_bound(TPs, [Ret1], B) -> cpp_with_params(Ps, B, cpp_type(Ret1, _)) ; true ).   % ... the result substituted under the PARAMETER PACKS' bindings as the parameters are (0.127): `-> decltype((ts + ...))' folded over the pack's elements
+cpp_result_holds(Ret, TPs, B, Ps) :- ( catch(cpp_param_packs(Ps, B, B1), _, fail) -> true ; B1 = B ), cpp_subst(Ret, B1, Ret1), \+ cpp_ill_result(Ret1), ( cpp_sfinae_result(Ret1), cpp_all_bound(TPs, [Ret1], B) -> cpp_callee_scope(Ret1, Ps, cpp_with_params(Ps, B, cpp_type(Ret1, _))) ; true ).   % ... the result substituted under the PARAMETER PACKS' bindings as the parameters are (0.127): `-> decltype((ts + ...))' folded over the pack's elements
+%% ... THE NAMES OF A TRAILING RESULT ARE THE TEMPLATE'S OWN SCOPE'S, NEVER THE CALLER'S LOCALS ([basic.lookup.unqual], [temp.dep.candidate]; 1.6.294): `[f, x](auto... r) -> decltype(f(x, r...))' asked in a
+%% function whose own parameter is `f', the closure itself, had no end, the usual `curry'; and a caller's local of a file object's name gave the result another type
+cpp_callee_scope(Ret, Ps, Goal) :- ( cpp_callee_hides(Ret, Ps) -> nb_getval('$ccl_scope', S), nb_setval('$ccl_scope', []),
+        ( catch(Goal, E, ( nb_setval('$ccl_scope', S), throw(E) )) -> nb_setval('$ccl_scope', S) ; nb_setval('$ccl_scope', S), fail )
+    ;   call(Goal) ).
+%% ... a closure's sees the locals of the function that makes it, which it names with no capture in an unevaluated operand ([expr.prim.id.unqual]/4): the scope stays where such a one is named
+cpp_callee_hides(Ret, Ps) :- findall(N, ( ck_sub_term(X, Ret), compound(X), X = id(N), atom(N), \+ ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ) ), cpp_local(N) ), Ns), Ns = [_|_],
+    \+ ( cpp_class_ctx(C), atom(C), sub_atom(C, 0, 7, _, 'lambda.'), member(N1, Ns), \+ catch(cpp_data_member(C, N1, _), _, fail) ).
 %% ... AND A RESULT THAT NO DECLARATION MAY FORM IS NO CANDIDATE'S (1.6.288; [temp.deduct]/11): `template <class T> T &&declval_(int)' beside `T declval_(long)' over void was the first's, and since 1.6.285
 %% `cannot form a reference to 'void'': every std::declval<void>() was refused, `std::convertible_to<void, void>' was false, and std::print and std::ranges::for_each over a lambda of no result were refused
 cpp_ill_result(ref(_, T)) :- T = base(_, [void]).
