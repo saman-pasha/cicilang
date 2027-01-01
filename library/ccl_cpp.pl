@@ -1885,7 +1885,7 @@ cpp_redef_deep_(ptr(Q, X), ptr(Q1, K)) :- !, msort(Q, Q1), cpp_redef_deep(X, K).
 cpp_redef_deep_(ref(_, X), ref(K)) :- !, cpp_redef_deep(X, K).
 cpp_redef_deep_(rref(_, X), rref(K)) :- !, cpp_redef_deep(X, K).
 cpp_redef_deep_(arr(N, X), arr(N, K)) :- !, cpp_redef_deep(X, K).
-cpp_redef_deep_(fn(R, Ps, V), fn(RK, Ks, Va)) :- !, cpp_redef_deep(R, RK), cpp_redef_sig(Ps, V, sig(Ks, Va)).
+cpp_redef_deep_(fn(R, Ps, V), fn(RK, Ks, Va, Qs)) :- !, cpp_redef_deep(R, RK), cpp_redef_sig(Ps, V, sig(Ks, Va)), ( catch(cpp_fn_q(V, _, Qs0), _, fail), is_list(Qs0) -> findall(Q, ( member(Q, [const, volatile, noexcept, refq(lvalue), refq(rvalue)]), memberchk(Q, Qs0) ), Qs) ; Qs = [] ).   % (a function type's noexcept and qualifiers are its type's, [dcl.fct]/8, [except.spec]/1; 1.6.295: `int g(int (*)(int)) {...} int g(int (*)(int) noexcept) {...}' was `redefinition of 'g'')
 cpp_redef_deep_(T, T).
 %% the unit's initialization lists, empty before anything registers (0.192): the registration emits the program's own
 %% headers' classes and variables, whose statics' initializations and destructors join the first unit's lists
@@ -2164,7 +2164,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_nxdef'/4), cpp_reset('$cpp_nxsrc'/3), cpp_reset('$cpp_nxval'/2), cpp_reset('$cpp_nxmval'/3), nb_setval('$cpp_nx_def', none), nb_setval('$cpp_nx_evaluating', []),   % the conditional noexcepts (0.199)
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_implicit_ctor'/1), cpp_reset('$cpp_impl_wait'/5), cpp_reset('$cpp_emptyc'/2), cpp_reset('$cpp_dctor_bad'/4), cpp_reset('$cpp_deleg'/3), cpp_reset('$cpp_nx_slot'/3), cpp_reset('$cpp_dtor_nx'/2), cpp_reset('$cpp_nx_lazy'/4),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
-    cpp_reset('$cpp_ti_sto'/2), cpp_reset('$cpp_op_ns'/3),   % an operator function's namespace (1.6.196)
+    cpp_reset('$cpp_ti_sto'/2), cpp_reset('$cpp_op_ns'/3), cpp_reset('$cpp_cinst'/6), cpp_reset('$cpp_cinst_at'/3), cpp_reset('$cpp_op_path'/3),   % an operator function's namespace (1.6.196)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
     nb_setval('$cpp_dep_uses', []), cpp_reset('$cpp_fn'/5), cpp_reset('$cpp_cfn'/2), cpp_reset('$cpp_fninst'/7), cpp_reset('$cpp_wret'/2), cpp_reset('$cpp_minst'/9), cpp_reset('$cpp_inst_fault_at'/1), cpp_reset('$cpp_inst_fault_nt'/2), cpp_reset('$cpp_inst_said'/1), cpp_reset('$cpp_rc_pend'/3), cpp_reset('$cpp_nested'/5), cpp_reset('$cpp_nested_out'/1), cpp_reset('$cpp_union'/1), cpp_reset('$cpp_nonpod'/1), cpp_reset('$cpp_final'/1), cpp_reset('$cpp_final_fn'/2), cpp_reset('$cpp_auto_member'/2), cpp_reset('$cpp_abi_tag'/2), cpp_reset('$cpp_anon_grp'/3), cpp_reset('$cpp_cls_vis'/2), cpp_reset('$cpp_default_ctor'/1), cpp_reset('$cpp_default_ctor_at'/3), cpp_reset('$cpp_class_kw'/2), cpp_reset('$cpp_friends_wait'/2), nb_setval('$cpp_reg_open', []), cpp_reset('$cpp_iname'/3), cpp_reset('$cpp_inst_fault'/2), nb_setval('$cpp_nesting', []), cpp_reset('$cpp_hdr_ns'/2), dynamic('$cpp_hdr_ast_ns'/2), cpp_reset('$cpp_cname'/1), cpp_reset('$cpp_clink'/3), cpp_reset('$cpp_ckeyed'/3), cpp_reset('$cpp_attr'/3), cpp_reset('$cpp_fattr'/2), cpp_reset('$cpp_init_use'/2), cpp_reset('$cpp_dep_base'/1), nb_setval('$cpp_gvar', []), nb_setval('$cpp_fn_refusal', none),
     ( nb_current('$cpp_trace', _) -> true ; nb_setval('$cpp_trace', no) ),
@@ -2291,7 +2291,7 @@ cpp_note_itas([namespace(_, N0, Js)|Is], P) :- !, ( N0 = inline(N) -> true ; N =
 cpp_note_itas([include(_, _, file(_, raw, unit(Js)))|Is], P) :- !, cpp_note_itas(Js, P), cpp_note_itas(Is, P).   % the program's own header, read whole
 cpp_note_itas([function(_, Sto, R, N, Ps, V, _)|Is], P) :- atom(N), !, ( catch(ccl_asm_of(R, N, _), _, fail) -> true ; cpp_note_ita(Sto, R, N, Ps, V, P) ), cpp_note_itas(Is, P).   % AN ASM LABEL NAMES THE SYMBOL (1.6.146): `int gm_seven() asm("gm_impl");' was called as `_Z8gm_sevenv'
 cpp_note_itas([function(_, Sto, _, operator(Op), Ps, V, _)|Is], P) :- !, cpp_note_op_ita(Sto, Op, Ps, V, P), cpp_note_itas(Is, P).
-cpp_note_itas([template(_, _, I)|Is], P) :- cpp_fn_item(I, function(L, _, _, operator(Op), Ps, _, _)), atom(Op), catch(cpp_free_operator(Op, Ps, N), _, fail), !, cpp_ns_named_path(P, NP0), cpp_named_segs(NP0, NP), assertz('$cpp_op_ns'(tmpl(N), L-Ps, NP)), cpp_note_itas(Is, P).   % an operator template's namespace, for the notes (1.6.280)
+cpp_note_itas([template(_, _, I)|Is], P) :- cpp_fn_item(I, function(L, _, _, operator(Op), Ps, _, _)), ( atom(Op) ; Op = literal(_) ), catch(cpp_free_operator(Op, Ps, N), _, fail), !, cpp_ns_named_path(P, NP0), cpp_named_segs(NP0, NP), assertz('$cpp_op_ns'(tmpl(N), L-Ps, NP)), cpp_note_itas(Is, P).   % an operator template's namespace, for the notes (1.6.280)
 cpp_note_itas([declaration(_, Sto, _, Vs)|Is], P) :- !, forall(member(var(N, fn(R, Ps, V), _), Vs), ( atom(N), \+ catch(ccl_asm_of(R, N, _), _, fail) -> cpp_note_ita(Sto, R, N, Ps, V, P) ; N = operator(Op) -> cpp_note_op_ita(Sto, Op, Ps, V, P) ; true )), cpp_note_itas(Is, P).
 cpp_note_itas([_|Is], P) :- cpp_note_itas(Is, P).
 cpp_note_ita(Sto, R, N, Ps, V, P) :- cpp_ita_short(N, P, F0), ( ccl_gattr_of(R, abi_tag(Ts)) -> F = tagged(F0, Ts) ; F = F0 ), cpp_note_ita_(Sto, N, F, Ps, V, P).   % GCC's `abi_tag' of a function (1.6.196): `_Z3u18B5cxx11v'
@@ -2313,7 +2313,7 @@ cpp_ita_short(N, _, N).
 cpp_note_op_ita(Sto, Op, Ps, V, P) :- is_list(Ps), \+ cpp_alloc_op(Op), \+ Op = conv(_), catch(cpp_free_operator(Op, Ps, N), _, fail), atom(N), !, catch(cpp_note_op_ns(N, Ps, P), _, true), cpp_note_ita_(Sto, N, free_op(Op), Ps, V, P).
 cpp_note_op_ita(_, _, _, _, _).
 %% ... and its namespace's path, a function that ordinary lookup finds there (cpp_op_hidden/4, 1.6.196)
-cpp_note_op_ns(N, Ps, P) :- cpp_params_key(Ps, K), cpp_ns_named_path(P, NP0), cpp_named_segs(NP0, NP), ( catch('$cpp_op_ns'(N, K, NP), _, fail) -> true ; assertz('$cpp_op_ns'(N, K, NP)) ).
+cpp_note_op_ns(N, Ps, P) :- cpp_params_key(Ps, K), ( member(S, P), cpp_anon_seg(S) -> assertz('$cpp_op_path'(N, K, P)) ; true ), cpp_ns_named_path(P, NP0), cpp_named_segs(NP0, NP), ( catch('$cpp_op_ns'(N, K, NP), _, fail) -> true ; assertz('$cpp_op_ns'(N, K, NP)) ).
 %% ... AND A HIDDEN FRIEND DEFINED IN ITS CLASS (1.6.148; [class.friend]/7), a function of the class's namespace, `_Z4peekRK1H', of each class as
 %% it is registered (1.6.196), a class template's instance and a nested class, which no unit's item shows, among them: `friend int
 %% area(const W &w)' in `W<double>' is `_Z4areaRK1WIdE'; it was `area', one symbol in every unit that made another instance
@@ -2357,6 +2357,8 @@ cpp_member_itas :- cpp_sys_itas, cpp_friend_itas, forall(( catch('$cpp_ita_late'
     forall(( catch('$cpp_minst'(Name, C, M, TPs, B, Ret, Ps, V, Qs), _, fail), \+ '$cpp_ita_sym'(Name, _), cpp_ita_prog_class(C, _, Path, Chain),
              catch(cpp_ita_member_instance(Path, Chain, M, Qs, TPs, B, Ret, Ps, V, Tg), _, fail) ),
            cpp_ita_sym_put(Name, Tg)),   % a member template's instance (1.6.171): `K::a1<int>(int)' is `_ZN1K2a1IiEEiT_'
+    forall(( catch('$cpp_cinst'(Name, C, TPs, B, Ps, V), _, fail), \+ '$cpp_ita_sym'(Name, _), cpp_ita_prog_class(C, _, Path, Chain), catch(cpp_ita_member_instance(Path, Chain, '$ctor', [], TPs, B, none, Ps, V, T1), _, fail), catch(cpp_ita_member_instance(Path, Chain, '$ctor2', [], TPs, B, none, Ps, V, T2), _, fail) ),
+           ( '$cpp_ita_sym'(_, T1) -> true ; cpp_ita_twins(C, Name, T1, T2) )),   % ... a constructor template's (1.6.295)
     forall(( cpp_ita_local_class(C, Ms), member(method(_, Qs, _, M0, Ps0, V0, _), Ms), cpp_ita_method_name(C, M0, M), catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail),
              catch(cpp_ita_local_member(C, M, Qs, Ps1, V0, Tg), _, fail), catch(cpp_mangle_q(C, M0, Qs, Ps0, MN), _, fail), \+ '$cpp_ita_sym'(MN, _) ),
            ( cpp_ita_sym_put(MN, Tg), cpp_ita_local_odr(C, [MN]) )),

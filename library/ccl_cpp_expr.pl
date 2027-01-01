@@ -768,7 +768,8 @@ cpp_bad_kind(T, K) :- catch(ccl_resolve_type(T, R), _, fail),
     (   ( ccl_is_arith(R) ; R = ptr(_, _) ; cpp_enum_type(R, _) ) -> K = scalar
     ;   R = arr(N0, E) -> cpp_list_bound(N0, N), N =< 64, findall(E, between(1, N, _), Ts), K = parts(element, Ts)
     ;   cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) -> K = class(C)
-    ;   R = base(_, [struct(_, _)]), \+ cpp_list_based(T), ccl_members_of(R, Ms0), ccl_initialized_members(Ms0, Ms), \+ ( member(member(MT, _, _), Ms), ( MT = ref(_, _) ; MT = rref(_, _) ) ), findall(MT1, member(member(MT1, _, _), Ms), Ts), K = parts(member_init, Ts) ), !.
+    ;   cpp_list_based(T) -> cpp_class_of_type(T, C), \+ '$cpp_vbase'(C), cpp_direct_bases(C, Bs), cpp_class(C, cls(_, Ds0, _, _, _, _)), ccl_initialized_members(Ds0, Ds), \+ ( member(member(DT, _, _), Ds), ( DT = ref(_, _) ; DT = rref(_, _) ) ), findall(BT, ( member(B, Bs), BT = base([], [typedef(B)]) ; member(member(BT, _, _), Ds) ), Ts), K = parts(member_init, Ts)   % (its bases first, [dcl.init.aggr]/4.2; 1.6.295)
+    ;   R = base(_, [struct(_, _)]), ccl_members_of(R, Ms0), ccl_initialized_members(Ms0, Ms), \+ ( member(member(MT, _, _), Ms), ( MT = ref(_, _) ; MT = rref(_, _) ) ), findall(MT1, member(member(MT1, _, _), Ms), Ts), K = parts(member_init, Ts) ), !.
 cpp_bad_walk([], _, Is, Is, []) :- !.
 cpp_bad_walk(_, _, [], [], []) :- !.
 cpp_bad_walk([T|Ts], S, Is0, Is, Ps) :- cpp_bad_take(T, S, Is0, Is1, Ps1), cpp_bad_walk(Ts, S, Is1, Is, Ps2), append(Ps1, Ps2, Ps).
@@ -2415,7 +2416,9 @@ cpp_call(Ctx, id(N), [init(Is)], E) :- nb_getval('$cpp_in_lib', no), atom(N), \+
 cpp_call(Ctx, id(N), [init(Is)], E) :- nb_getval('$cpp_in_lib', no), atom(N), \+ cpp_local(N), cpp_class_l(N, _), \+ cpp_lib_class(N), Is = [_, _|_], findall(V, member(item([], V), Is), Vs), length(Is, K), length(Vs, K), \+ catch('$cpp_mt'(N, ctor, _, _), _, fail), cpp_class(N, cls(_, _, Ms, _, _, _)),
     \+ ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity_fits(Ps, 1), \+ ( Ps = [P|_], cpp_rc_copies(P, N, _) ) ), member(ctor(_, _, Ps2, _, _), Ms), cpp_arity_fits(Ps2, K), !,   % ... a class's, by the constructor that the list chooses
     cpp_expr(Ctx, braced_temp(call(id(N), Vs)), E).
-cpp_call(Ctx, id(N), [init(Is)], E) :- nb_getval('$cpp_in_lib', no), atom(N), \+ cpp_local(N), cpp_class_l(N, _), cpp_list_copy_args(N, [init(Is)], Vs), !, cpp_expr(Ctx, braced_temp(call(id(N), Vs)), E).   % ... beside other constructors (1.6.250)
+cpp_call(Ctx, id(N), [init(Is)], E) :- nb_getval('$cpp_in_lib', no), atom(N), \+ cpp_local(N), cpp_class_l(N, _), cpp_list_copy_args(N, [init(Is)], Vs), !, cpp_listed_temp(Ctx, N, N, Vs, E).   % ... beside other constructors (1.6.250)
+cpp_call(Ctx, id(N), [init(Is)], E) :- nb_getval('$cpp_in_lib', no), atom(N), \+ cpp_local(N), \+ cpp_class_l(N, _), catch(ccl_typedef_of(N, _), _, fail), catch(cpp_class_of_type(base([], [typedef(N)]), C), _, fail), atom(C), C \== N, \+ cpp_lib_class(C),   % ... by a typedef's name, a template's own parameter's too (1.6.295): `using LG = G; LG({1, 2})' was `no matching constructor for initialization of 'G''
+    ( catch(cpp_aggregate_class(C), _, fail) -> cpp_call(Ctx, id(C), [init(Is)], E) ; cpp_list_copy_args(C, [init(Is)], Vs), cpp_listed_temp(Ctx, N, C, Vs, E) ), !.
 %% calls: a method through its object, a method of this, a constructor as a temporary, a free function with its defaults
 %% `abs(u)' OF AN UNSIGNED OVER libc++'S <stdlib.h> IS AMBIGUOUS ([over.best.ics], five conversions of one rank; 1.6.196): the C library's
 %% `int abs(int)' was called, a negative of a value past INT_MAX, where clang++ refuses the program
@@ -2890,6 +2893,7 @@ cpp_lit_unconst(T0) :- T0 \== none, cpp_type_or_self(T0, T1), ccl_unref(T1, T2),
 cpp_lists_once([], _, []) :- !.
 cpp_lists_once([C], [], [C]) :- !.
 cpp_lists_once([C|Cs], Seen, Ds) :- findall(K, ( member(P, C), arg(1, P, T), cpp_param_core(T, K) ), Ks), cpp_params_key(C, K1), ( \+ \+ memberchk(s(Ks), Seen) -> Ds = Ds1 ; \+ \+ memberchk(k(K1), Seen) -> Ds = Ds1 ; Ds = [C|Ds1] ), cpp_lists_once(Cs, [s(Ks), k(K1)|Seen], Ds1).
+cpp_listed_temp(Ctx, N, C, Vs, E) :- ( Vs = [init(_)] -> cpp_no_own_copy(C, cpp_expr(Ctx, braced_temp(call(id(N), Vs)), E)) ; cpp_expr(Ctx, braced_temp(call(id(N), Vs)), E) ).
 cpp_lists_call(none, F, As, _) :- cpp_refuse_nofn(F, As).
 cpp_lists_call(tie(Ts), F, As, E) :- ( Ts = [c(plain, Ps), c(H, _)], H \== plain -> cpp_set_call(tie(F-Ps, F-H), As, E) ; member(c(H0, _), Ts), compound(H0) -> cpp_lists_tie_notes(F, Ts, As, Ns), cpp_tied_word(fn([F]), As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W) ; findall(P, member(c(_, P), Ts), Pss), cpp_refuse_tied(fn([F]), these(Pss), As) ).
 cpp_lists_call(best(c(W, Ps)), F, As, E) :- cpp_ell_list_check(Ps, As, function), ( W == plain -> cpp_fn_defined(F, As, Ps, D), cpp_free_call(F, Ps, D, As, E) ; cpp_tmpl_call(F, As, E) ).
@@ -5052,6 +5056,7 @@ cpp_const_made(T1, C, A, stmt_expr(block(Ss))) :- ccl_gensym('$tmp', Tmp), ccl_d
 %% ([dcl.init]/9, cpp_default_ctor_fault/3), and a temporary is destroyed at its full-expression's end, a returned one by its caller
 %% `R(get(6))' OVER A PRVALUE OF R IS THAT PRVALUE ([dcl.init.general]/16.6.1, [class.copy.elision]; 1.6.196): the move constructor ran
 %% and the call's own object was destroyed beside it, where clang++ runs neither
+cpp_temporary(T, C, [A], E) :- nonvar(A), A = init(_), cpp_list_copy_args(C, [A], As), !, ( As = [init(_)] -> cpp_no_own_copy(C, cpp_temporary(T, C, As, E)) ; cpp_temporary(T, C, As, E) ).   % a list that the class's own move takes (1.6.295): `Q({1, 2})' in a template was the constructor's that takes it least badly
 cpp_temporary(T, C, [A], E) :- cpp_own_prvalue(A, C), !, cpp_const_shed(T, A, E).
 cpp_temporary(T, C, As, _) :- ( nb_getval('$cpp_in_lib', no) -> true ; atom(C), \+ cpp_lib_class(C) ), cpp_temp_fault(T, C, As, W), !, cpp_refuse_prog(W).
 %% a temporary of the class: constructed in a statement expression, its value the last expression

@@ -399,7 +399,7 @@ cpp_fsig_literal(N, str(Cs)) :- ( N == '__PRETTY_FUNCTION__' -> K = pretty ; K =
 cpp_fsig_text(K, T) :- cpp_fsig_now(S), ( S \== none, catch(cpp_pf(K, S, T0), _, fail), atom(T0) -> T = T0 ; T = '' ).
 cpp_pf(func, fsig(Kind, C, Src, _, _, _, _, _), T) :- !, ( Kind == ctor -> cpp_pf_class_short(C, T) ; Kind == dtor -> cpp_pf_class_short(C, S), atom_concat('~', S, T) ; cpp_pf_short(Src, T) ).
 cpp_pf(pretty, fsig(free, _, Src, Ret, Ps, V, _, TA), T) :- !,
-    cpp_pf_free_name(Src, Q), cpp_pf_params(Ps, V, [], PT), cpp_pf_brackets(none, Ps, TA, Br), cpp_pf_ret(Ret, RT),
+    cpp_pf_free_name(Src, Ps, Q), cpp_pf_params(Ps, V, [], PT), cpp_pf_brackets(none, Ps, TA, Br), cpp_pf_ret(Ret, RT),
     atom_concat(Q, PT, D), cpp_pf_with_ret(RT, D, T0), atom_concat(T0, Br, T).
 cpp_pf(pretty, fsig(member, C, _, _, _, V, Qs, TA), T) :- '$cpp_pf_closure'(C, Encl, WPs), !,   % a lambda: `auto', its context, its parameters as written
     cpp_pf_ctx(Encl, X), cpp_pf_params(WPs, V, [], PT), cpp_pf_mquals(Qs, MQ), cpp_pf_brackets(C, WPs, TA, Br),
@@ -418,7 +418,7 @@ cpp_pf(pretty, fsig(dtor, C, _, _, _, _, _, _), T) :-
     atomic_list_concat([Pre, CS, '::~', S, '()', Br], T).
 %% a function as the context of its lambda or local class: its qualified name and its parameters, an instance's substituted
 cpp_pf_ctx(none, '') :- !.
-cpp_pf_ctx(fsig(free, _, Src, _, Ps, V, _, TA), S) :- !, cpp_pf_free_name(Src, Q), cpp_pf_binds(TA, B), cpp_pf_params(Ps, V, B, PT), atom_concat(Q, PT, S).
+cpp_pf_ctx(fsig(free, _, Src, _, Ps, V, _, TA), S) :- !, cpp_pf_free_name(Src, Ps, Q), cpp_pf_binds(TA, B), cpp_pf_params(Ps, V, B, PT), atom_concat(Q, PT, S).
 cpp_pf_ctx(fsig(member, C, _, _, _, V, _, TA), S) :- '$cpp_pf_closure'(C, Encl, WPs), !, cpp_pf_ctx(Encl, X), cpp_pf_binds(TA, B), cpp_pf_params(WPs, V, B, PT),
     atomic_list_concat([X, '::(lambda)::operator()', PT], S).
 cpp_pf_ctx(fsig(member, C, Src, _, Ps, V, _, TA), S) :- !, cpp_pf_class(C, CS), cpp_pf_short(Src, MN), cpp_pf_binds(TA, B), cpp_pf_params(Ps, V, B, PT), atomic_list_concat([CS, '::', MN, PT], S).
@@ -693,6 +693,10 @@ cpp_pf_lib(cls, C) :- catch(cpp_lib_class(C), _, fail), !.
 cpp_pf_lib(tmpl, N) :- catch('$cpp_lib'(N), _, fail), !.
 cpp_pf_free_name(operator(Op), S) :- !, cpp_pf_op(Op, S).
 cpp_pf_free_name(Src, S) :- atom(Src), cpp_pf_ns_name(Src, fn, S).
+%% ... an operator's function with its namespaces, a template's instance by its own name too (1.6.295): `int n::operator-(const S &, T) [T = char]' was `int n::2(const S &, T) [T = char]' and a plain one's had no namespace
+cpp_pf_free_name(Src0, Ps, S) :- ( Src0 = operator(_) -> Src = Src0 ; atom(Src0), atomic_list_concat([op, W, K], '.', Src0), atom_number(K, _), ( atom_concat(literal_, L, W) -> Src = operator(literal(L)) ; cpp_op_word(Op0, W), atom(Op0), Src = operator(Op0) ) ), !, Src = operator(Op), cpp_pf_op(Op, S0),
+    ( catch(cpp_free_operator(Op, Ps, N), _, fail), ( catch(cpp_params_key(Ps, K1), _, fail), ( catch('$cpp_op_path'(N, K1, P), _, fail) ; catch('$cpp_op_ns'(N, K1, P), _, fail) ) ; catch('$cpp_op_ns'(tmpl(N), _-Ps1, P), _, fail), Ps1 =@= Ps ) -> cpp_pf_anon(P, P1), append(P1, [S0], Ss), atomic_list_concat(Ss, '::', S) ; S = S0 ).
+cpp_pf_free_name(Src, _, S) :- cpp_pf_free_name(Src, S).
 cpp_pf_short(operator(Op), S) :- !, cpp_pf_op(Op, S).
 cpp_pf_short(Src, S) :- atom(Src), atomic_list_concat(Ss, '.', Src), ccl_last(Ss, S).
 cpp_pf_op(conv(T), S) :- !, cpp_pf_type(w([]), T, TS), atom_concat('operator ', TS, S).

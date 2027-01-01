@@ -107,10 +107,12 @@ cpp_ics_list(b(_, class(C)), PT, Vs, A, M, S) :- !,
     (   Vs = [v(U, Ct, X, AT, A1)], U = b(_, class(D)), ( D == C -> true ; cpp_derives(D, C) ) -> cpp_ics_of(b([], class(C)), PT, v(U, Ct, X, AT, A1), M, S)
     ;   catch('$cpp_inst'(C, inst(initializer_list, [E])), _, fail) -> cpp_ics_type(E, NE), cpp_ics_each(Vs, NE, E, M, Ss), cpp_ics_worst(Ss, S0), ( S0 == none -> S = none ; S = il(S0) )
     ;   \+ cpp_lib_class(C), \+ cpp_ics_closure(C), ( M \== user -> S = none
-        ; ( catch(cpp_aggregate_class(C), _, fail) -> true ; \+ catch(cpp_class(C, _), _, fail) ) -> A = init(Is), ( cpp_list_bad(base([], [typedef(C)]), value, Is, _) -> S = none ; S = user(agg(C), std(c(1, id), val, b([], class(C)))) )
+        ; ( catch(cpp_aggregate_class(C), _, fail) -> true ; \+ catch(cpp_class(C, _), _, fail) ) -> A = init(Is), ( cpp_list_bad(base([], [typedef(C)]), value, Is, Fs), \+ cpp_ics_narrows(Fs) -> S = none ; S = user(agg(C), std(c(1, id), val, b([], class(C)))) )
         ; cpp_ics_list_ctor(C, Vs, A, S) ) ).
 cpp_ics_list(a(N, E), _, Vs, _, M, S) :- !, length(Vs, K), ( N == none -> true ; K =< N ), cpp_ics_each(Vs, E, none, M, Ss), cpp_ics_worst(Ss, S).
 cpp_ics_list(T0, PT, Vs, _, M, S) :- cpp_ics_bare(T0, T), ( Vs == [] -> S = std(c(1, id), val, T) ; Vs = [V], V \= v(list, _, _, _, _) -> cpp_ics_of(T, PT, V, M, S) ; S = none ).
+%% ... a list whose faults are narrowing conversions alone initializes the aggregate for the choice ([over.ics.list]/8, [dcl.init.list]/7): the function that is chosen is refused by them
+cpp_ics_narrows(Fs) :- \+ ( member(F, Fs), \+ ( F = p(_, T, V), \+ catch(cpp_int_ptr_words(value, T, V, _), _, fail), catch(cpp_narrow_words(T, V, _), _, fail) ) ).
 cpp_ics_list_one(T, [V], V) :- V = v(U, _, _, _, _), U \== list, cpp_ics_related(T, U), !.
 cpp_ics_rebound(std(C, _, _), B, T, std(C, B, T)) :- !.
 cpp_ics_rebound(user(F, std(C, _, _)), B, T, user(F, std(C, B, T))) :- !.
@@ -122,7 +124,7 @@ cpp_ics_worst([], std(c(1, id), val, none)).
 cpp_ics_worst(Ss, S) :- Ss = [_|_], ( memberchk(none, Ss) -> S = none ; member(S, Ss), \+ ( member(T, Ss), cpp_ics_cmp(S, T, better) ) ), !.
 %% ... a class's by its constructors: one of an initializer list first, the whole list its argument, then each by the list's items ([over.match.list]/1), no explicit one among them, as clang has it
 cpp_ics_list_ctor(C, Vs, A, S) :- length(Vs, N), Is = std(c(1, id), val, b([], class(C))),
-    (   N =:= 0, \+ catch(cpp_default_fault(C, _), _, fail) -> S = user(ct(C, default, il), Is)
+    (   N =:= 0, \+ catch(cpp_default_fault(C, _), _, fail) -> ( cpp_ics_list_explicit(C, [], init([]), _) -> S = none ; S = user(ct(C, default, il), Is) )
     ;   cpp_ics_ctor_set(C, [A], copy, Ks0), findall(K0, ( member(K0, Ks0), K0 = k(_, [P|_], _, _), ( P = param(PT, _) ; P = param(PT, _, _) ), catch(cpp_in_class(C, cpp_type_or_self(PT, PT1)), _, fail), cpp_ics_type(PT1, N1), cpp_ics_il_param(N1) ), KL), KL \== [], cpp_as_callee(C, cpp_ics_best_of(KL, [v(list, prvalue, list(Vs), none, A)], V0)), V0 \== none -> cpp_ics_list_made(V0, C, Is, S)
     ;   findall(E, member(v(_, _, _, _, E), Vs), Es), cpp_ics_ctor_set(C, Es, copy, Ks1), ( Vs = [v(list, _, _, _, _)] -> findall(K1, ( member(K1, Ks1), \+ ( K1 = k(p(P1), _, _, _), cpp_copy_or_move(C, P1) ) ), Ks) ; Ks = Ks1 ), ( Ks == [] -> S = none   % (a list's one list makes no copy of the class, [over.best.ics]/4.5)
          ; cpp_as_callee(C, cpp_ics_best_of(Ks, Vs, V)), cpp_ics_list_made(V, C, Is, S) ) ).
@@ -153,7 +155,7 @@ cpp_ics_value(b(_, class(C)), _, v(U, Cat, X, AT, A), M, B, S) :- !,
             ( V = best(Id) -> ( member(user(Id1, S1), Us), Id1 == Id -> S = user(Id, S1) ; S = user(ct(C, Id, none), std(c(1, id), B, Ts)) ) ; V = tie(Wt), \+ ( member(w(I3, _, _), Wt), I3 \= cv(_, _, _, _) ) -> cpp_ics_one_of(Us, S) ; S = amb ) ) ).
 cpp_ics_value(T, PT, v(b(CV, class(D)), Cat, X, AT, A), M, B, S) :- !,
     (   M \== user -> S = none
-    ;   cpp_ics_closure(D), T \= p(_, f(_, _, _, _)), \+ ( T = b(_, arith(Sb)), cpp_ics_bool(Sb) ) -> S = none   % a closure converts to a pointer to a function alone
+    ;   cpp_ics_closure(D), T \= p(_, f(_, _, _, _)), ( cpp_generic_closure(D) -> true ; \+ ( T = b(_, arith(Sb)), cpp_ics_bool(Sb) ) ) -> S = none   % a closure converts to a pointer to a function alone, which is a truth value
     ;   cpp_ics_convs(D, v(b(CV, class(D)), Cat, X, AT, A), Cs), findall(user(F, std(K, B, T)), ( member(cf(F, R0), Cs), cpp_ics_result(R0, R1), catch(cpp_ics_ret_type(F, RT), _, fail), cpp_ics_ptype_std(PT, PT1), cpp_ics_std(R1, T, none, RT, PT1, K) ), Us), cpp_ics_one_of(Us, S) ).
 cpp_ics_value(p([], b([], arith(K))), _, v(a(_, b([const], arith(K))), _, str, _, _), _, _, S) :- !, S = strw.   % a literal's characters as no constants', clang's extension, worse than an ellipsis
 cpp_ics_value(T, PT, v(U, _, X, AT, _), _, B, S) :- ( U = b(_, scoped(_)), T \== U -> cpp_ics_bare(U, U0), ( U0 == T -> S = std(c(1, id), B, T) ; S = none ) ; cpp_ics_decay(U, U1), cpp_ics_bare(U1, U2), ( cpp_ics_ptype_std(PT, PT1), cpp_ics_std(U2, T, X, AT, PT1, C) -> S = std(C, B, T) ; S = none ) ).
@@ -172,7 +174,7 @@ cpp_ics_fn_cmp(ct(_, _, S), cv(_, _, _, O), R) :- !, cpp_ics_cmp(S, O, R).
 cpp_ics_fn_cmp(cv(_, _, _, O), ct(_, _, S), R) :- !, cpp_ics_cmp(O, S, R).
 %% THE CONVERSION FUNCTIONS of a class that an argument V of it may call, no explicit one, a base's that the class does not write again: cf(cv(C, CT, Q, ObjectSequence), ResultType); a class with a conversion
 %% template, and a library's, is not told
-cpp_ics_convs(D, V, Cs) :- \+ cpp_lib_class(D), \+ cpp_ics_closure(D), \+ ( cpp_ics_scope(D, E), catch('$cpp_mt'(E, operator(conv(_)), _, _), _, fail) ), V = v(U, Cat, _, _, _), cpp_ics_top(U, CV, _),
+cpp_ics_convs(D, V, Cs) :- \+ cpp_lib_class(D), \+ ( cpp_ics_closure(D), cpp_generic_closure(D) ), \+ ( cpp_ics_scope(D, E), catch('$cpp_mt'(E, operator(conv(_)), _, _), _, fail) ), V = v(U, Cat, _, _, _), cpp_ics_top(U, CV, _),
     findall(k(E, CT, Qs), ( cpp_ics_scope(D, E), cpp_class(E, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(E, Qs), \+ memberchk(deleted, Qs), cpp_conv_ct(E, CT0, CT) ), Ks),
     findall(x, ( member(k(_, CT1, _), Ks), \+ cpp_ics_type(CT1, _) ), []),
     findall(cf(cv(E, CT, Q, std(OC, r(lr, lvalue), b(Q, class(E)))), R), ( member(k(E, CT, Qs), Ks), cpp_ics_cv(Qs, Q), cpp_ics_sub(CV, Q), \+ ( memberchk(refq(rvalue), Qs), Cat == lvalue ), \+ ( memberchk(refq(lvalue), Qs), Cat \== lvalue, Q \== [const] ), cpp_ics_type(CT, R), ( E == D -> OC = c(1, id) ; OC = c(3, base(D, E)),
@@ -267,7 +269,7 @@ cpp_ics_ctor(C, As, V) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_clas
     cpp_ics_ctor_set(C, As, How, Ks3), Ks3 = [_|_], !, cpp_ics_own(C, Ms, Vs, Ks3, Ks), ( How == copy, N =:= 1 -> Mo = std ; Mo = user ), cpp_as_callee(C, cpp_ics_best_of(Ks, Vs, Mo, V0)),
     ( cpp_ics_own_best(C, V0), Vs \= [v(list, _, _, _, _)] -> findall(Ko, ( member(Ko, Ks3), \+ ( Ko = k(p(Pc), _, _, _), cpp_copy_or_move(C, Pc) ) ), Ks4), cpp_as_callee(C, cpp_ics_best_of(Ks4, Vs, Mo, V)) ; V = V0 ), \+ ( V = tie(_), member(ctor(_, Q0, _, _, _), Ms), is_list(Q0), memberchk(requires(_), Q0) ), cpp_trace(ics_ctor(C, V)).
 %% ... THE CLASS'S OWN COPY of an argument that is none of its objects, which a constructor with an ellipsis alone converts ([over.match.ctor]/1; cpp_ctor_own_copy/4's rule): chosen, it makes no copy, as clang makes none
-cpp_ics_own(C, Ms, [V], Ks0, Ks) :- ( V = v(list, _, _, _, _) -> true ; cpp_set_va_ctor(C, Ms) ), \+ ( member(ctor(_, _, Q, _, _), Ms), cpp_copy_or_move(C, Q) ), !, T = base([], [typedef(C)]), append(Ks0, [k(own(copy), [param(ref([], base([const], [typedef(C)])), none)], no, plain), k(own(move), [param(rref([], T), none)], no, plain)], Ks).
+cpp_ics_own(C, Ms, [V], Ks0, Ks) :- ( V = v(list, _, _, _, _) -> \+ nb_current('$cpp_no_own_copy', C) ; cpp_set_va_ctor(C, Ms) ), \+ ( member(ctor(_, _, Q, _, _), Ms), cpp_copy_or_move(C, Q) ), !, T = base([], [typedef(C)]), append(Ks0, [k(own(copy), [param(ref([], base([const], [typedef(C)])), none)], no, plain), k(own(move), [param(rref([], T), none)], no, plain)], Ks).
 cpp_ics_own(_, _, _, Ks, Ks).
 cpp_ics_own_best(_, best(own(_))) :- !.
 cpp_ics_own_best(C, best(p(Ps))) :- cpp_copy_or_move(C, Ps), !.
@@ -279,14 +281,14 @@ cpp_ics_best_of(Ks, Vs, M, V) :- cpp_ics_rows(Ks, Vs, M, Rs0), cpp_ics_best_row(
 cpp_ics_best_row(Rs0, V) :- findall(R, ( member(R, Rs0), R = w(_, Ss, _), \+ memberchk(none, Ss) ), Rs),
     (   Rs == [] -> V = none
     ;   member(w(Id, Ss1, Kd), Rs), \+ ( member(W2, Rs), W2 = w(Id2, _, _), Id2 \== Id, \+ cpp_ics_beats(w(Id, Ss1, Kd), W2) ) -> ( memberchk(amb, Ss1) -> V = amb(Id) ; memberchk(strw, Ss1), nb_current('$cpp_uneval', yes) -> V = none ; memberchk(ellist, Ss1) -> V = ellist ; V = best(Id) )   % (a literal's characters as no constants' fail a requirement)
-    ;   Rs = [R1|Rs1], cpp_ics_winner(Rs1, R1, W3), cpp_ics_tied_set([W3], Rs, [W3], Ws), V = tie(Ws) ).
+    ;   Rs = [R1|Rs1], cpp_ics_winner(Rs1, R1, W3), cpp_ics_tied_set([W3], Rs, [W3], Ws0), findall(W4, ( member(W4, Rs), once(( member(W5, Ws0), W5 == W4 )) ), Ws), V = tie(Ws) ).
 %% ... and of several that tie, clang's: the one that a walk of them leaves, and each that one of the set does not beat (OverloadCandidateSet::BestViableFunction)
 cpp_ics_winner([], W, W).
 cpp_ics_winner([R|Rs], W0, W) :- ( cpp_ics_beats(R, W0) -> cpp_ics_winner(Rs, R, W) ; cpp_ics_winner(Rs, W0, W) ).
 cpp_ics_tied_set([], _, Ws, Ws).
 cpp_ics_tied_set([C|Cs], Rs, Ws0, Ws) :- findall(R, ( member(R, Rs), \+ ( member(X, Ws0), X == R ), \+ cpp_ics_beats(C, R) ), Ns), append(Ws0, Ns, Ws1), append(Cs, Ns, Cs1), cpp_ics_tied_set(Cs1, Rs, Ws1, Ws).
 %% ... whose notes stand by the kinds and the ranks of their sequences, then by their lines
-cpp_ics_tied(Who, Ws, As) :- findall(K-(L-N), ( member(w(Id, Ss, _), Ws), findall(C-R, ( member(S, Ss), cpp_ics_sig(S, C, R) ), K), cpp_ics_note(Who, Id, L, N) ), Ks0), msort(Ks0, Ks), findall(N1, member(_-(_-N1), Ks), Ns), cpp_tied_word(Who, As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).
+cpp_ics_tied(Who, Ws, As) :- findall((K-L)-N, ( member(w(Id, Ss, _), Ws), findall(C-R, ( member(S, Ss), cpp_ics_sig(S, C, R) ), K), cpp_ics_note(Who, Id, L, N) ), Ks0), keysort(Ks0, Ks), findall(N1, member(_-N1, Ks), Ns), cpp_tied_word(Who, As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).
 cpp_ics_sig(std(c(R, _), _, _), 0, R).
 cpp_ics_sig(user(_, std(c(R, _), _, _)), 1, R).
 cpp_ics_sig(amb, 1, 0).
@@ -309,7 +311,14 @@ cpp_ics_rows([k(Id, Ps, Va, Kd)|Ks], Vs, M, [w(Id, Ss, Kd)|Rs]) :- cpp_ics_row(V
 cpp_ics_row([], _, _, _, []).
 cpp_ics_row([V|Vs], [], Va, M, [S|Ss]) :- !, ( Va == yes -> ( V = v(list, _, _, _, _) -> S = ellist ; S = ell ) ; S = none ), cpp_ics_row(Vs, [], Va, M, Ss).
 cpp_ics_row([V|Vs], [P|Ps], Va, M, [S|Ss]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_ics_type(PT, N), cpp_ics_of(N, PT, V, M, S), cpp_ics_row(Vs, Ps, Va, M, Ss).
-cpp_ics_beats(w(_, Ss, K), w(_, Ts, L)) :- cpp_ics_cmps(Ss, Ts, Rs), \+ memberchk(worse, Rs), ( memberchk(better, Rs) -> true ; K == plain, L \== plain -> true ; K \== plain, L \== plain, cpp_tie_fn(K, K1), cpp_tie_fn(L, L1), cpp_fn_beats(K1, L1) ).
+cpp_ics_beats(w(_, Ss, K), w(_, Ts, L)) :- cpp_ics_cmps(Ss, Ts, Rs), \+ memberchk(worse, Rs), ( memberchk(better, Rs) -> true ; K == plain, L \== plain -> true ; K \== plain, L \== plain, length(Ss, N0), ( K = h(_, _, method(_, _, _, _, _, _, _), _, _) -> N is N0 - 1 ; N = N0 ), cpp_ics_ordered(K, L, N) ).
+%% ... the more specialized of two templates for a call of N arguments ([temp.deduct.partial]/3): by the parameters that the arguments have alone, and of two that are alike the one with no trailing pack that no argument has
+%% ([temp.func.order]/6.1): `A(int, Ts *...)' beside `A(T)' for `A(1)', and `f(T *)' beside `f(T, int = 0)' for `f(&i)', were ambiguous
+cpp_ics_ordered(K, L, N) :- cpp_tie_fn(K, K1), cpp_tie_fn(L, L1), cpp_ics_cut(K1, N, K2), cpp_ics_cut(L1, N, L2),
+    (   cpp_fn_beats(K2, L2) -> true
+    ;   \+ cpp_fn_beats(L2, K2), \+ cpp_ics_packed(K1), cpp_ics_packed(L1), \+ cpp_ics_packed(L2), once(cpp_fn_more_special(K2, L2)), once(cpp_fn_more_special(L2, K2)) ).
+cpp_ics_cut(h(Z, TPs, function(Ln, Q, R, M, Ps, V, Bd), B, Cv), N, h(Z, TPs, function(Ln, Q, R, M, Qs, V, Bd), B, Cv)) :- ( length(Qs, N), append(Qs, _, Ps) -> true ; Qs = Ps ).
+cpp_ics_packed(h(_, _, function(_, _, _, _, Ps, _, _), _, _)) :- last(Ps, P), ( P = param(pack(_), _) ; P = param(pack(_), _, _) ), !.
 %% ... and by the older roads, where the types are told: whether the arguments misfit the parameters, how the sequences of two parameter lists compare, and the templates that no other's sequences beat
 cpp_ics_misfit(As, Ps, B) :- cpp_ics_args(As, Vs), length(As, N), length(Ps, M), M >= N, cpp_ics_row(Vs, Ps, no, user, Ss), ( memberchk(none, Ss) -> B = yes ; B = no ).
 cpp_ics_pair(Ps, Qs, As, Rs) :- cpp_ics_args(As, Vs), cpp_ics_row(Vs, Ps, yes, user, Ss), cpp_ics_row(Vs, Qs, yes, user, Ts), \+ memberchk(none, Ss), \+ memberchk(none, Ts), cpp_ics_cmps(Ss, Ts, Rs).

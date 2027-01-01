@@ -131,7 +131,7 @@ cpp_ita_member_inst_(Path, Chain, M, Qs, TPs, Args, Ret, Ps, V, Name) :-
 %% the member's name after its class's, `I <arguments> E E', the result, the parameters
 cpp_ita_minst_tail(C1, T1, Subs1, M, TPs, Args, Ret, Ps, V, PG, T2, Tail, Subs) :-
     cpp_ita_member_subs(M, Ps, Subs1, MText, Subs2), atom_concat(C1, MText, C2), cpp_ita_level(C2, T1, '', MText, Subs2, T2, Subs3),
-    cpp_ita_fn_targs(TPs, Args, Subs3, AText, Subs4), ( M = operator(conv(_)) -> RText = '', Subs5 = Subs4 ; cpp_ita_type(Ret, Subs4, _, RText, Subs5) ),
+    cpp_ita_fn_targs(TPs, Args, Subs3, AText, Subs4), ( ( M = operator(conv(_)) ; M == '$ctor' ; M == '$ctor2' ) -> RText = '', Subs5 = Subs4 ; cpp_ita_type(Ret, Subs4, _, RText, Subs5) ),
     ( PG == cpp_ita_params -> cpp_ita_params(Ps, V, Subs5, PText, Subs) ; cpp_ita_fparams(Ps, V, Subs5, _, PText, Subs) ),
     atomic_list_concat(['I', AText, 'EE', RText, PText], Tail).
 %% ... AND OF A CLOSURE AND OF A LOCAL CLASS (1.6.196): a generic lambda's call operator over int in `gen()' is
