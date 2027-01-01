@@ -929,7 +929,8 @@ cpp_cross_mixed_objs(N, Ds, Qs) :- nb_getval('$cpp_ast_gen', G), ( catch('$cpp_c
 cpp_cross_mobj_(N, Ds, Qs) :- \+ '$cpp_hdr'(N, _), findall(NP, ( catch('$cpp_hdr_ast_ns'(N, P), _, fail), P \== c, cpp_ns_named_path(P, NP) ), NPs), sort(NPs, Ds), Ds = [_, _|_],
     findall(I, '$cpp_hdr_ast'(N, I), Is), findall(P, '$cpp_hdr_ast_ns'(N, P), Ps), cpp_cross_zip(Is, Ps, IPs), findall(Q-O, ( member(I1-P1, IPs), P1 \== c, cpp_ns_named_path(P1, Q), ( cpp_cross_kind_item(object, I1) -> O = yes ; O = no ) ), QOs),
     findall(Q, ( member(Q, Ds), \+ memberchk(Q-no, QOs), memberchk(_-no, QOs) ), Qs).
-cpp_cross_obj_key(Path, N, K) :- findall(S, ( member(S, Path), atom(S), S \== global ), Q), Q \== [], Q \== [std], cpp_cross_mixed_objs(N, Ds, Qs), Qs \== [], findall(D, ( member(D, Qs), append(_, Q, D) ), [Dk]), cpp_cross_make(object, N, Dk, Ds, K).
+cpp_cross_obj_key(Path, N, K) :- findall(S, ( member(S, Path), atom(S), S \== global ), Q0), ( Q0 = [std, views|Qr] -> Q = [std, ranges, views|Qr] ; Q = Q0 ), Q \== [], Q \== [std],   % (std::views is std::ranges::views, [range.syn]; 1.6.293: `std::views::transform' beside <algorithm> was `no matching function for call to 'transform'', a valid program that 1.6.290 refused)
+    cpp_cross_mixed_objs(N, Ds, Qs), Qs \== [], findall(D, ( member(D, Qs), append(_, Q, D) ), [Dk]), cpp_cross_make(object, N, Dk, Ds, K).
 %% THE KEY OF A NAMESPACE'S ITEMS OF A CROSS-READ NAME (0.218, 0.219): N's items whose path is Dk, kept under the key one read
 %% would have given them, the shortest suffix of Dk that no other of N's paths Ds ends with (cpp_ns_unique_suffix/3), renamed as
 %% such a read renames them, each with its path after it as the AST has it -- or the key a read made already. N's items and

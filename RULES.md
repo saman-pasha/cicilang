@@ -21695,6 +21695,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   const object whose initializer is no constant are no constants there; a constructor that leaves a scalar member
   without a value is refused since C++20 with the part's note; a constinit object's initializer has the note of its
   specifier (iv_w5.cpp). (1.6.291)
+- - A UNION'S MEMBER THAT AN ASSIGNMENT MAKES THE ACTIVE ONE IS NOT READ BEFORE IT ([class.union.general]/6;
+  `cpp_eval_ref_through/4`): the place of an assignment was asked whether it holds a reference by a load, which
+  1.6.291 made `read of member 'f' of union with active member 'i' is not allowed in a constant expression` for `u.f =
+  1.5f;` in a constexpr function, a valid program; it is asked by its shape, which reads nothing. Found by the pool
+  (`constexpr20.cpp`); `test/c/group207/R/unionact.cpp`. (1.6.293)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
@@ -24562,6 +24567,10 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
 - - **`return std::getline(i, s);` is the library's function beside C's `getline`** (`cpp_ref_init_form/2`), and the
   type information of a library class that no unit of the shipped library holds, `std::format_error` among them, is
   the program's (`cpp_lib_keyless/1`). `l2_r2.cpp` and `l2_r3.cpp` gate them. (1.6.290)
+- - STD::VIEWS IS STD::RANGES::VIEWS WHERE AN OBJECT TAKES ITS KEY ([range.syn]; `cpp_cross_obj_key/3`): `v |
+  std::views::transform(f)` in a file that includes <algorithm> too named the function std::transform, `no matching
+  function for call to 'transform'`, from 1.6.290 on, since the alias's path is no suffix of the object's. Found by
+  the pool of test/cpp/run (`nualayout.cpp`); `test/c/group207/R/viewstr.cpp`. (1.6.293)
 
 ## ccllib: the library of cicilang's C
 

@@ -609,6 +609,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.290 | The second library area: a library class's argument, std::bit_cast and the floating builtins in constants, deduction from packs of lists, a virtual function of a shared base, friend class templates, a namespace's aliases, and the regressions that the pool found (the Not done list) | PROBES the 30 faults of the area and the forms beside them, each by clang 23 and by this tree; the pool of test/cpp/run over 1.6.289, 1102 of 1112 right, three of the others the standard error's text alone and seven regressions of 1.6.271 to 1.6.283, each mended here and right since; the near lists of test/c over the step's state: 1443 of 1445 lines as clang has them, the two others two heavy fixtures past the run's time cap under load, which are split and right THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.291 | the faults of everyday C++ that were taken with no word (the Not done list) | PROBES the net of nine agents' invalid C++ programs asked beside clang++ 23, a hundred kinds that the compiler built -- access, constants, names, templates, packs, `if constexpr', lambdas, concepts, defaulted members, friends, suffixes, lists that narrow --, each refused in clang++'s words; two kinds of valid programs that every version refused, `const bool &d = R{1};' and `friend A::A(int);', built; fifteen fixtures, test/c/group207/R iv_w1 to iv_w11 and iv_r1 to iv_r4. The near lists ran over 1,462 lines: three were not ok, the word of a conversion function defined twice and a block's namespace alias, mended and run again with the fixtures, 0 of 18 not ok. No gate ran THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.292 | a pair and a map of an aggregate take its braced list again (the Not done list) | PROBES the pool of test/cpp/run over 1.6.291, which found `m.insert({4, {"delta", 4}});' over a map of an aggregate that holds a string refused since 1.6.290; the mend, its fixture (test/c/group207/R/pairagg.cpp) and stdmapown.cpp. The rest of the pool goes on over 1.6.291. No gate ran THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.293 | std::views beside <algorithm> and a union's active member, two regressions that the pool found (the Not done list) | PROBES the pool of test/cpp/run over 1.6.291, whole: 1,112 programs, 1,106 ok; three of the six others differ in the standard error's text alone (contracts, noexcept, noreturncpp), and three were valid programs refused: stdmapown.cpp, mended in 1.6.292, nualayout.cpp (`v | std::views::transform(f)' in a file that includes <algorithm>, refused since 1.6.290) and constexpr20.cpp (a union's member that an assignment in a constexpr function makes the active one, refused since 1.6.291). Two fixtures, test/c/group207/R viewstr.cpp and unionact.cpp. No gate ran THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -46392,3 +46393,16 @@ What was seen of it: the pool of test/cpp/run over 1.6.291, which found `m.inser
 an aggregate that holds a string refused since 1.6.290; the mend, its fixture (test/c/group207/R/pairagg.cpp) and
 stdmapown.cpp. The rest of the pool goes on over 1.6.291. No gate ran No gate and no chain ran over it, so nothing
 here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.293 — std::views beside <algorithm> and a union's active member, two regressions that the pool found
+
+**1.6.293: std::views beside <algorithm> and a union's active member, two regressions that the pool found.** A step of
+the Not done list (the owner's words: "Pull cocolog, rebuild and do not done items one by one to prevent work loss").
+Each rule stands in RULES.md under this number, with its fixture in `test/c/group207/R` and its reason.
+
+What was seen of it: the pool of test/cpp/run over 1.6.291, whole: 1,112 programs, 1,106 ok; three of the six others
+differ in the standard error's text alone (contracts, noexcept, noreturncpp), and three were valid programs refused:
+stdmapown.cpp, mended in 1.6.292, nualayout.cpp (`v | std::views::transform(f)' in a file that includes <algorithm>,
+refused since 1.6.290) and constexpr20.cpp (a union's member that an assignment in a constexpr function makes the
+active one, refused since 1.6.291). Two fixtures, test/c/group207/R viewstr.cpp and unionact.cpp. No gate ran No gate
+and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.

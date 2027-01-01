@@ -1030,7 +1030,8 @@ cpp_eval_place(P, Env, V) :- cpp_eval_addr(P, Env, A), cpp_eval_load(A, V).
 %% A REFERENCE MEMBER NAMES ITS REFERENT (0.168): its slot holds the address it was bound to -- a closure's `$this' and its
 %% captures by reference, built as a compound literal of addresses -- so the place `x.r' is that address; the tuple
 %% formatter's `[&]<size_t _Index> { auto &__formatter = std::get<_Index>(__underlying_); ... }' reads `this->$this.__underlying_'
-cpp_eval_ref_through(E, Env, A0, A) :- cpp_eval_load(A0, V), V = ptr(_, _), cpp_eval_type_of(E, Env, MT), cpp_eval_ref_type(MT), !, A = V.
+cpp_eval_ref_through(E, Env, A0, A) :- cpp_eval_shape(A0, V), V = ptr(_, _),   % by its shape, which is no read (1.6.293): `u.f = 1.5f;' of a union whose active member is another was `read of member 'f' of union with active member 'i'', a valid program that 1.6.291 refused
+    cpp_eval_type_of(E, Env, MT), cpp_eval_ref_type(MT), !, A = V.
 cpp_eval_ref_through(_, _, A, A).
 %% the hops from an object's class down to a base's sub-object, as the desugaring names them (cpp_base_hops/3: `$base',
 %% `$base$K'), where the cast's class is a base of the operand's
