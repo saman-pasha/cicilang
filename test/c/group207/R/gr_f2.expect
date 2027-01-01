@@ -1,0 +1,1 @@
+gr_f2.cpp:1: error: a borrow leaves the function: 'a temporary' in reference_to_local(compound_lit(base([],[typedef('S')]),init([item([],int(1))]))) (function f)

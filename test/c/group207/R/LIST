@@ -1105,3 +1105,33 @@ mended|r|lk_r8.cpp|-std=c++20 -w
 mended|w|lk_w3/00.cpp|-std=c++20 -ferror-limit=0 lk_w3/01.cpp lk_w3/02.cpp lk_w3/03.cpp
 mended|r|lk_r9.cpp|-std=c++20 -w
 mended|r|lk_r10.cpp|-std=c++20 -w
+mended|r|gs_r1.cpp|-std=c++20 -w
+mended|r|gs_r2.cpp|-std=c++20 -w
+mended|r|gs_r3.cpp|-std=c++20 -w
+mended|r|gs_r4.cpp|-std=c++20 -w
+mended|r|gs_r5.cpp|-std=c++20 -w
+mended|r|gs_r6.cpp|-std=c++20 -w
+mended|r|gs_r7.cpp|-std=c++20 -w
+mended|r|gl_r1.cpp|-std=c++20 -w
+mended|r|gm_r1.cpp|-std=c++20 -w
+mended|r|gr_r1.cpp|-std=c++20 -w
+mended|r|gt_r1.cpp|-std=c++20 -w
+mended|r|gt_r2.cpp|-std=c++20 -w
+mended|r|gt_r3.cpp|-std=c++20 -w
+mended|r|gt_r4.cpp|-std=c++20 -w
+mended|r|gx_r1.cpp|-std=c++20 -w
+mended|r|gx_r2.cpp|-std=c++20 -w
+mended|r|gx_r3.cpp|-std=c++20 -w
+mended|r|gs_c1.c|-std=c17 -w
+mended|r|gs_c2.c|-std=c17 -w
+mended|r|gs_c3.c|-std=c17 -w
+mended|w|gs_w1.c|-std=c17
+mended|w|gs_w3.cpp|-std=c++20 -Wall -Wextra
+mended|f|gr_f1.cpp|-std=c++20
+mended|f|gr_f2.cpp|-std=c++20
+mended|f|gr_f3.cpp|-std=c++20
+mended|f|gr_f4.cpp|-std=c++20
+mended|f|gr_f5.cpp|-std=c++20
+mended|w|gs_w4/00.cpp|-std=c++20 -ferror-limit=0 gs_w4/01.cpp gs_w4/02.cpp gs_w4/03.cpp gs_w4/04.cpp gs_w4/05.cpp gs_w4/06.cpp gs_w4/07.cpp gs_w4/08.cpp gs_w4/09.cpp gs_w4/10.cpp
+mended|w|gt_w1/00.cpp|-std=c++20 -ferror-limit=0 gt_w1/01.cpp gt_w1/02.cpp gt_w1/03.cpp gt_w1/04.cpp gt_w1/05.cpp gt_w1/06.cpp gt_w1/07.cpp gt_w1/08.cpp gt_w1/09.cpp gt_w1/10.cpp gt_w1/11.cpp gt_w1/12.cpp gt_w1/13.cpp gt_w1/14.cpp
+mended|w|gn_w1/00.cpp|-std=c++20 -ferror-limit=0 gn_w1/01.cpp gn_w1/02.cpp gn_w1/03.cpp gn_w1/04.cpp gn_w1/05.cpp

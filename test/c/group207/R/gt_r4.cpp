@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...); template <class... Ts> struct Tu {}; template <class T> struct V {}; template <class T, class... Ts> struct Tv {}; template <class T> T &&dv(); template <int N> struct Tag { static const int v = N; };
+template <class W> Tag<1> f(const W); template <class T, template <class> class TT> Tag<2> f(TT<T>); template <class W> Tag<1> g(W); template <class T, template <class...> class TT> Tag<2> g(TT<T>); template <class T, template <class> class TT> Tag<1> h(TT<T>); template <class T, template <class...> class TT> Tag<2> h(TT<T>); template <class T, template <class> class TT> Tag<1> k(TT<T>); template <class... Ts> Tag<2> k(Tu<Ts...>);
+template <class T, template <class> class TT> Tag<1> m(TT<T>); Tag<2> m(...); template <class T, template <class> class TT> Tag<1> n(TT<T>); template <class T> Tag<2> n(Tu<T>);
+#define A(f, ...) printf("%d ", decltype(f(dv<__VA_ARGS__>()))::v);
+int main() { A(f, Tu<int>) A(f, V<int>) A(f, Tv<int>) A(g, Tu<int>) A(g, V<int>) A(h, V<int>) A(k, Tu<int>) A(k, V<int>) A(k, Tu<int, int>) A(m, Tu<int>) A(m, Tv<int>) A(n, Tu<int>) printf("\n"); return 0; }

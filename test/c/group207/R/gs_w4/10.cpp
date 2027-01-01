@@ -1,0 +1,1 @@
+struct B { int x; constexpr B(int i) : x(i) {} }; struct A { B b; int a[2]; int w; constexpr A(int i) : b(i), a{i, 2}, w(b.x ? a[0] : throw 1) {} constexpr A(int i, int j) : b(i + j), a{1, 2}, w(a[1] == 2 ? 1 : throw 2) {} constexpr A(int i, char) : b(i), a{1, 2}, w(a[1] == 3 ? 1 : throw 2) {} };

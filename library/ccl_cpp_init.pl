@@ -1033,7 +1033,7 @@ cpp_vars(Ctx, [var(N, T0, I00)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cp
 %% ... the initializer against the object's type
 cpp_var_fits(_, _, T1, I, I10, _) :- cpp_record_scalar(T1, I, I10, W), !, cpp_refuse_prog(W).
 cpp_var_fits(N, T0, T1, I, I10, I11) :- cpp_var_item_fits(N, T0, T1, I, I10),
-    ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10, I11))).
+    ( I10 = init([item(_, X10)]) -> cpp_narrow_direct(cpp_braced_narrow(I10, T1, X10)) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10, I11))).
 cpp_var_item_fits(N, T0, T1, I, I10) :- ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]), \+ cpp_copy_listed(N, item) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ).
 %% ... a scalar for a class that has no constructor of it, `Q w = 3;' at file scope (1.6.214; [dcl.init.general]/16.6.3): it built, the value taken for the first member
 cpp_record_scalar(T, I, I1, W) :- nb_getval('$cpp_in_lib', no), I \== none, I \= init(_), I \= ctor(_), I \= '$raw'(_), catch(cpp_rec_tag(T, C), _, fail), \+ cpp_lib_class(C), \+ catch(cpp_has_ctors(C), _, fail), \+ catch(cpp_class_ctor_any(C), _, fail),

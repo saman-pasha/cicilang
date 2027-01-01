@@ -1,0 +1,1 @@
+template <class... A> struct X { static const int v = 0; }; template <class T, class... U> struct X<T, U...> { static const int v = 1; }; template <class T> struct X<T> { static const int v = 2; }; int a[X<int>::v == 2 ? 1 : -1]; int b[X<int, int>::v];

@@ -19,9 +19,9 @@ cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- atom(Ctx), '$cpp_closure_made'(Ctx,
     nb_setval('$cpp_lam_ret', Ret0), cpp_lambda_sig(Caps, Ps0, Name, _, _, _, _, _, SelfPs), cpp_captures(Ctx, Caps, SelfPs, Body, Captures1),
     findall(N-How, ( member(N-How0, Captures0), ( memberchk(N-How1, Captures1) -> How = How1 ; How = How0 ) ), Captures),   % the class's captures, each made where it stands (an init-capture's value walked here)
     cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items), cpp_closure_value(T, Name, Ms0, Items, E), cpp_trace(lambda_class_again(Name)),
-    nb_getval('$cpp_lambda_memo', M), nb_setval('$cpp_lambda_memo', [Key-E|M]).
+    nb_getval('$cpp_lambda_memo', M), nb_setval('$cpp_lambda_memo', [Key-E|M]), cpp_lambda_tmp_note(E).
 cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This),
-    cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, Key), nb_getval('$cpp_lambda_memo', M), nb_setval('$cpp_lambda_memo', [Key-E|M]),
+    cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, Key), nb_getval('$cpp_lambda_memo', M), nb_setval('$cpp_lambda_memo', [Key-E|M]), cpp_lambda_tmp_note(E),
     cpp_lambda_root_key(Ctx, Key, RKey), assertz('$cpp_lambda_cls'(RKey, Name, T, Captures, This)), ( RKey = k(_, _, _, _, _, _, inst(_)), nb_current('$cpp_making', M0), is_list(M0), member(P, M0), atom(P), '$cpp_inst_at'(P, _, _), nb_current('$cpp_line', L), integer(L), L > 0 -> assertz('$cpp_lambda_in'(Name, P, L)) ; true ).   % a closure of an instance, with its line (1.6.196, ir_inst_chain/3)
 %% THE USING-DECLARATIONS OF THE BLOCKS AROUND A LAMBDA STAND IN ITS BODY TOO (1.6.204, cpp_block_used/2): the closure's body is walked in frames
 %% of its own, and `f(k)' in it under the block's `using n::f;' was the enclosing class's member f
@@ -757,8 +757,17 @@ cpp_cap_init(N, val(_), id(N)).
 cpp_cap_init(_, val(_, E), E).
 cpp_cap_init(N, ref(_), addr(id(N))).
 cpp_cap_init(_, ref(_, '$cpp_walked'(E)), '$cpp_walked'(addr(E))).
-cpp_lambda_again(stmt_expr(block([declaration(0, none, T, [var(X, T, none)])|Is])), stmt_expr(block(Is))) :- nb_getval('$cpp_in_lib', no), atom(X), ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_class_of_type(T, C), cpp_dtor(C, D), !, ( memberchk(tmp(X, _, _), Ts) -> true ; nb_setval('$cpp_temps', [tmp(X, T, D)|Ts]) ).
-cpp_lambda_again(E, E).
+cpp_lambda_again(stmt_expr(block([declaration(0, none, T, [var(X, T, none)])|Is])), stmt_expr(block(Js))) :- nb_getval('$cpp_in_lib', no), atom(X), ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_class_of_type(T, C), cpp_dtor(C, D), !, ( memberchk(tmp(X, _, _), Ts) -> true ; ccl_declare(X, T), nb_setval('$cpp_temps', [tmp(X, T, D)|Ts]) ), cpp_lambda_inner(Is, Js).   % (declared, 1.6.300: `auto f() { return [t](int q) { ... }(1); }' over a t with a destructor was `not lowered yet: call(stmt_expr(...' in every version)
+cpp_lambda_again(E, E) :- ( nb_getval('$cpp_in_lib', no), cpp_lambda_tmp(E, X), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> forall(catch('$cpp_lam_tmp'(X, Y, T, D), _, fail), cpp_lambda_held(Y, T, D)) ; true ).
+%% ... the temporaries of its captures' initializers too, declared in their blocks by a walk with no list, or held by a list that was thrown away: `return [c = T([=] { return t.get(); }())] { ... }();' never destroyed the inner closure's copy of t (1.6.300)
+cpp_lambda_held(X, T, D) :- nb_getval('$cpp_temps', Ts), ( memberchk(tmp(X, _, _), Ts) -> true ; ccl_declare(X, T), ( D = flag(F, _), \+ ccl_declared(F, _) -> ccl_declare(F, base([], [int])) ; true ), nb_setval('$cpp_temps', [tmp(X, T, D)|Ts]) ).
+cpp_lambda_inner(T, T) :- \+ compound(T), !.
+cpp_lambda_inner([declaration(0, none, T, [var(X, T1, none)])|Is], Js) :- T1 == T, atom(X), sub_atom(X, 0, _, _, '$tmp'), cpp_class_of_type(T, C), cpp_dtor(C, D), !, cpp_lambda_held(X, T, D), cpp_lambda_inner(Is, Js).
+cpp_lambda_inner([I|Is], [J|Js]) :- !, cpp_lambda_inner(I, J), cpp_lambda_inner(Is, Js).
+cpp_lambda_inner(T, T1) :- T =.. [F|As], cpp_lambda_inner(As, Bs), T1 =.. [F|Bs].
+%% ... and one that a walk with a list of its own made, which was thrown away (1.6.300): `return [t = T(1)](int p) { return p; }(1) ? T(2) : T(3);' was `not lowered yet: undeclared('$tmp_4')'
+cpp_lambda_tmp(stmt_expr(block(Is)), X) :- is_list(Is), append(_, [expr(_, id(X))], Is), atom(X), !.
+cpp_lambda_tmp_note(E) :- ( cpp_lambda_tmp(E, X), ccl_global('$cpp_temps', Ts, none), is_list(Ts), memberchk(tmp(X, _, _), Ts), \+ catch('$cpp_lam_tmp'(X, _, _, _), _, fail) -> forall(( member(tmp(Y, T, D), Ts), ( Y == X -> true ; ck_sub_term(Z, E), Z == id(Y) -> true ) ), assertz('$cpp_lam_tmp'(X, Y, T, D))) ; true ).
 %% THE NAMES THAT A LAMBDA'S BODY TAKES FROM AROUND IT ARE THOSE THAT NO SCOPE IN IT DECLARES ([basic.scope.block], [expr.prim.lambda.capture]/7; 1.6.214): a name declared
 %% anywhere in the body was none, so `[=] { { int z = 1; f(z); } return z; }' captured no z, `use of undeclared identifier 'z'', and an inner lambda's parameter was one:
 %% `[](int x) { return [=](int y) { return [=](int z) { return x + y + z; }; }; }' beside a local z had two classes for one closure, `no viable conversion from returned value'
@@ -772,10 +781,13 @@ cpp_lambda_key_ids(Ps, Body, Ids) :- ( nb_getval('$cpp_in_lib', no) -> cpp_lambd
 cpp_fv_params(Ps, Ns) :- findall(N, ( is_list(Ps), member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ), atom(N) ), Ns).
 cpp_fv(T, _, R, R) :- \+ compound(T), !.
 cpp_fv(id(N), Bs, Ns, R) :- atom(N), !, ( memberchk(N, Bs) -> Ns = R ; Ns = [N|R] ).
-cpp_fv(lambda(Caps, Ps, Ret, B), Bs, Ns, R) :- !, cpp_fv(Caps, Bs, Ns, R1), cpp_fv_params(Ps, Ps1), findall(N, ( member(cap(_, N, _), Caps), atom(N) ), Cs), append(Ps1, Cs, Bs1), append(Bs1, Bs, Bs2), cpp_fv(l(Ps, Ret, B), Bs2, R1, R).
+cpp_fv(lambda(Caps, Ps, Ret, B), Bs, Ns, R) :- !, cpp_fv_caps(Caps, Bs, Ns, R1), cpp_fv_params(Ps, Ps1), findall(N, ( member(cap(_, N, _), Caps), atom(N) ), Cs), append(Ps1, Cs, Bs1), append(Bs1, Bs, Bs2), cpp_fv(l(Ps, Ret, B), Bs2, R1, R).
 cpp_fv(catch(P, B), Bs, Ns, R) :- cpp_fv_params([P], Ps), !, append(Ps, Bs, Bs1), cpp_fv(B, Bs1, Ns, R).   % a handler's parameter (1.6.219): `[] { try { ... } catch (int p) { return p; } }' beside an outer p was `variable 'p' cannot be implicitly captured'
 cpp_fv(block(Is), Bs, Ns, R) :- is_list(Is), !, cpp_fv_block(Is, Bs, Ns, R).
 cpp_fv(T, Bs, Ns, R) :- cpp_fv_level(T, Vs, []), append(Vs, Bs, Bs1), T =.. [_|As], cpp_fv_list(As, Bs1, Ns, R).
+%% ... a nested lambda's captures are uses, whatever its body names ([expr.prim.lambda.capture]/7; 1.6.300): `[=] { return [q] { return 2; }(); }' captures q; it was `use of undeclared identifier 'q'', valid C++
+cpp_fv_caps([], _, R, R).
+cpp_fv_caps([C|Cs], Bs, Ns, R) :- ( C = cap(K, N), atom(N), memberchk(K, [val, ref, pack, ref_pack]) -> ( memberchk(N, Bs) -> Ns = R1 ; Ns = [N|R1] ) ; cpp_fv(C, Bs, Ns, R1) ), cpp_fv_caps(Cs, Bs, R1, R).
 cpp_fv_list([], _, R, R).
 cpp_fv_list([A|As], Bs, Ns, R) :- cpp_fv(A, Bs, Ns, R1), cpp_fv_list(As, Bs, R1, R).
 cpp_fv_block([], _, R, R).

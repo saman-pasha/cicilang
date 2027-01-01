@@ -163,6 +163,15 @@ cpp_ttp_unfit(In, A, Pl, W, Ns) :- is_list(In), cpp_ttp_named(A, X), cpp_lib_ori
     ;   nth0(I, XPs, tparam(K2, _, none)), I >= NI, \+ cpp_pack_kind(K2), \+ ( '$cpp_tmpl'(X, TPs1, _), cpp_targs_params(TPs1, TPs2), nth0(I, TPs2, tparam(_, _, D)), D \== none ) -> W = ['too few template arguments for ', Kd, ' \'', B, '\''], append(Hd, [n(tmpl(B), ['template is declared here'])], Ns)
     ;   nth0(I, IPs, tparam(K3, _, _)), ( nth0(I, XPs, tparam(K4, XP, _)) -> true ; last(XPs, tparam(K4, XP, _)) ), cpp_ttp_kind(K3, KA), cpp_ttp_kind(K4, KB), KA \== KB, ( KB == value, KA == type -> W = at(Pl, ['template argument for non-type template parameter must be an expression']) ; KB == type, KA == value, W = at(Pl, ['template argument for template type parameter must be a type']) ),
         ( atom(XP), XP \== anon -> XPl = tparam(B, XP) ; XPl = tmpl(B) ), append(Hd, [n(XPl, ['template parameter is declared here'])], Ns) ), !.
+%% ... A TEMPLATE WHOSE LIST THE TEMPLATE TEMPLATE PARAMETER'S DOES NOT FIT IS NOT DEDUCED ([temp.arg.template]/3, [temp.deduct.type]/8; 1.6.300): `f(TT<T>)' of a `template <class> class TT' was deduced from an `I<3>' of `template <int N>
+%% struct I', `h(TT<Ts...>)' of a `template <class...> class TT' from an `Ar<int, 2>', and the call took it, and the partial specialization of `X<TT<T>>', with no word
+cpp_ttp_refuses(N, N1, TPs) :- memberchk(ttp(N, In), TPs), nb_getval('$cpp_in_lib', no), is_list(In), atom(N1), cpp_class_template(N1, XAll, _), cpp_targs_params(In, IPs), IPs \== [], cpp_targs_params(XAll, XPs), \+ cpp_ttp_fits(IPs, In, XPs, XAll, N1), !.
+cpp_ttp_fits([], _, Xs, _, N1) :- !, \+ ( member(tparam(K, P, none), Xs), \+ cpp_pack_kind(K), \+ cpp_ttp_defaulted(N1, P) ).
+cpp_ttp_fits([tparam(K, P, _)|_], In, Xs, XAll, _) :- cpp_pack_kind(K), !, cpp_ttp_pkind(K, P, In, KA), \+ ( member(tparam(K1, P1, _), Xs), \+ cpp_ttp_pkind(K1, P1, XAll, KA) ).
+cpp_ttp_fits([tparam(K, P, _)|Is], In, [X|Xs], XAll, N1) :- X = tparam(K1, P1, _), cpp_ttp_pkind(K, P, In, KA), cpp_ttp_pkind(K1, P1, XAll, KA), ( cpp_pack_kind(K1) -> Xs1 = [X|Xs] ; Xs1 = Xs ), cpp_ttp_fits(Is, In, Xs1, XAll, N1).
+cpp_ttp_pkind(K, P, L, KA) :- ( K == pack -> ( memberchk(ttp(P, _), L) -> KA0 = template ; KA0 = type ) ; cpp_ttp_kind(K, KA0) ), !, KA = KA0.
+%% ... a default that an earlier declaration of the template gives
+cpp_ttp_defaulted(N1, P) :- '$cpp_tmpl'(N1, TPs, _), member(tparam(_, P, D), TPs), D \== none, !.
 cpp_ttp_named(A, X) :- ( A = tname(X) ; A = id(X) ; A = base(_, [typedef(X)]) ), atom(X), !.
 cpp_ttp_kind(type, type).
 cpp_ttp_kind(pack, type).
@@ -1539,15 +1548,20 @@ cpp_pick_spec(N, Args, SB, Item) :-
     %% early and defines it later, both matching `[char]' and equally specialized, so the empty one won and every
     %% `traits_type::copy' was a call to nothing. A declared-only specialization still stands where none is defined
     %% (an incomplete type a template argument may name).
-    ( findall(M, ( member(M, Ms0), M = m(_, _, I2, _), cpp_template_class_def(I2) ), [D|Ds]) -> Ms = [D|Ds] ; Ms = Ms0 ),
+    ( findall(M, ( member(M, Ms0), M = m(_, _, I2, _), cpp_template_class_def(I2) ), [D|Ds]) -> Ms1 = [D|Ds] ; Ms1 = Ms0 ), ( Ms1 = [_, _|_], nb_getval('$cpp_in_lib', no), findall(M, ( member(M, Ms1), \+ cpp_ttp_filled(M) ), [D2|Ds2]) -> Ms = [D2|Ds2] ; Ms = Ms1 ),
     cpp_most_special(Ms, Ms, M1), M1 = m(TPs1, _, Item, SB0), cpp_spec_tied(N, Args, Ms, M1),
     cpp_vbinds_typed(TPs1, SB0, SB).   % ITS VALUE PARAMETERS OF THEIR TYPES (0.205; [temp.arg.nontype]/1, as the primary's are since 0.199): `S<T[N]>' over `int[7]' with `size_t N' binds `7ul', where the bound was an `int' and `decltype(S<int[7]>::n)' of `static constexpr auto n = N;' no `const size_t'
+%% ... and one whose template-id the template's own defaults filled is behind one that names every argument (1.6.300): `X<TT<T, U>>' takes a `P<int>' of two parameters beside `X<TT<T>>'
+cpp_ttp_filled(m(TPs, Pat, _, B)) :- ck_sub_term(X, Pat), compound(X), X = tmpl(TT, Sub), atom(TT), is_list(Sub), memberchk(tparam(template, TT, _), TPs), memberchk(TT-tname(N1), B), cpp_class_template(N1, XAll, _), cpp_targs_params(XAll, XPs), \+ ( member(tparam(K, _, _), XPs), cpp_pack_kind(K) ), length(XPs, L1), length(Sub, L2), L2 < L1, \+ last(Sub, pack(_)), !.
 %% ... TWO OF WHICH NONE IS MORE SPECIALIZED ARE AMBIGUOUS ([temp.spec.partial.match]/1; 1.6.291): `S<int, int>' over `S<T, int>' and `S<int, U>' was the first declared, with no word. Asked of the program's own templates whose
 %% patterns have no name that the arguments do not give, no alias and no constraint
-cpp_spec_tied(N, Args, Ms, M) :- Ms = [_, _|_], nb_getval('$cpp_in_lib', no), \+ catch('$cpp_lib'(N), _, fail), cpp_spec_plain(M), member(Y, Ms), Y \== M, cpp_spec_plain(Y), \+ cpp_more_special(M, Y), \+ cpp_more_special(Y, M), !,
+cpp_spec_tied(N, Args, Ms, M) :- Ms = [_, _|_], nb_getval('$cpp_in_lib', no), \+ catch('$cpp_lib'(N), _, fail), cpp_spec_plain(M), member(Y, Ms), Y \== M, cpp_spec_plain(Y), \+ cpp_spec_better(M, Y), \+ cpp_spec_better(Y, M), \+ cpp_spec_again(M, Y), !,   % (two that each match the other are a tie as two that match not, 1.6.300: `X<const U, T>' of `<class T, class U>' beside `X<const T, W>')
+   
     findall(n(L, ['partial specialization matches [with ', BS, ']']), ( member(m(TPs, _, It, B), Ms), arg(1, It, L), integer(L), cpp_del_binds(TPs, B, _, BS) ), Ns), ( cpp_variable_template(N) -> T = N ; ( nb_current('$cpp_tie_args', as(Args1)) -> true ; Args1 = Args ), findall(T1, ( member(A, Args1), cpp_rc_targ_text(A, T1) ), Ts), atomic_list_concat(Ts, ', ', TT), atomic_list_concat([N, '<', TT, '>'], T) ),
     cpp_refuse_prog(with_notes(fault(['ambiguous partial specializations of \'', T, '\'']), Ns)).
 cpp_spec_tied(_, _, _, _).
+%% ... one specialization declared twice, the parameters' names apart
+cpp_spec_again(m(TPs1, P1, _, _), m(TPs2, P2, _, _)) :- length(P1, K), length(P2, K), catch(( cpp_rename_params(TPs2, TPs1, B), ( B == [] -> P3 = P2 ; cpp_subst(P2, B, P3) ) ), _, fail), P3 == P1, !.
 cpp_spec_plain(m(TPs, Pat, _, _)) :- \+ memberchk(requires(_), TPs), \+ ( ck_sub_term(X, Pat), compound(X), ( functor(X, F, _), memberchk(F, [scoped, decltype, bin, call, cond, sizeof_type, neg, not]) ; X = tmpl(A, _), atom(A), \+ memberchk(tparam(_, A, _), TPs), \+ catch(cpp_class_template(A, _, _), _, fail) ) ).
 %% A PARTIAL SPECIALIZATION'S ARGUMENT LIST IS FILLED FROM THE PRIMARY'S DEFAULTS ([temp.spec.partial]): libc++
 %% writes `template <class _Tp, class _Up, class = void> inline const bool __is_trivially_equality_comparable_impl
@@ -1655,7 +1669,7 @@ cpp_match_later([P-A|Ls], TPs, B) :- cpp_subst(P, B, P1),
 cpp_match_one(base(Q, [typedef(P)]), A, TPs, B0, B) :- memberchk(tparam(type, P, _), TPs), !,
     cpp_pattern_quals(Q, A, A1),                                                     % `numeric_limits<const _Tp>' matches only a CONST argument, and binds _Tp to it WITHOUT the const -- the qualifiers were ignored, so it matched everything and the class derived from itself
     ( memberchk(P-A0, B0) -> cpp_same_type(A0, A1), B = B0 ; B = [P-A1|B0] ).
-cpp_match_one(base(_, [typedef(P)]), tname(X), TPs, B0, B) :- memberchk(tparam(template, P, _), TPs), !, ( memberchk(P-A0, B0) -> A0 == tname(X), B = B0 ; B = [P-tname(X)|B0] ).
+cpp_match_one(base(_, [typedef(P)]), tname(X), TPs, B0, B) :- memberchk(tparam(template, P, _), TPs), !, \+ cpp_ttp_refuses(P, X, TPs), ( memberchk(P-A0, B0) -> A0 == tname(X), B = B0 ; B = [P-tname(X)|B0] ).
 cpp_match_one(base(_, [typedef(X)]), tname(X), _, B, B) :- !.
 cpp_match_one(id(P), A, TPs, B0, B) :- memberchk(tparam(K, P, _), TPs), \+ memberchk(K, [type, pack, template]), !, ( memberchk(P-A0, B0) -> cpp_same_value(A0, A), B = B0 ; B = [P-A|B0] ).
 cpp_match_one(base(Q, [typedef(tmpl(N, Sub))]), A, TPs, B0, B) :- !, cpp_spec_cv_same_type(Q, A), cpp_match_tmpl(N, Sub, A, TPs, B0, B).
@@ -1703,8 +1717,11 @@ cpp_pattern_quals(Q, arr(N, E), arr(N, E1)) :- cpp_pattern_quals(Q, E, E1).   % 
 cpp_pattern_quals(Q, ptr(Q0, X), ptr(Q1, X)) :- forall(member(W, Q), memberchk(W, Q0)), subtract(Q0, Q, Q1).   % `const U' over `int *const' (1.6.196)
 cpp_pattern_quals(Q, memptr(C, Q0, X), memptr(C, Q1, X)) :- forall(member(W, Q), memberchk(W, Q0)), subtract(Q0, Q, Q1).   % (1.6.285)
 cpp_match_tmpl(N, Sub, A, TPs, B0, B) :- memberchk(tparam(template, N, _), TPs), !,               % `_Sp<_Tp, _Args...>': the template deduced too (tname)
-    cpp_instance_of(A, N1, SubArgs), ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ), cpp_match_pattern(Sub, SubArgs, TPs, B1, B).
+    cpp_instance_of(A, N1, SubArgs), \+ cpp_ttp_refuses(N, N1, TPs), ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ), ( nb_getval('$cpp_in_lib', no) -> \+ cpp_ttp_strict(N, N1, TPs), cpp_fill_pattern(N1, Sub, SubArgs, Sub1) ; Sub1 = Sub ), cpp_match_pattern(Sub1, SubArgs, TPs, B1, B).   % (its template's own defaults after the written ones, `X<TT<T>>' of a `P<int>' of two parameters, 1.6.300)
 cpp_match_tmpl(N, Sub, A, TPs, B0, B) :- cpp_instance_of(A, N, SubArgs), cpp_fill_pattern(N, Sub, SubArgs, Sub1), cpp_match_pattern(Sub1, SubArgs, TPs, B0, B).
+%% ... and a parameter that is no pack does not stand for a pack in a specialization's pattern, as clang++ has it: `X<TT<T>>' of a `template <class> class TT' takes no instance of a `template <class... Ts> struct Tu'
+cpp_ttp_strict(N, N1, TPs) :- memberchk(ttp(N, In), TPs), is_list(In), cpp_class_template(N1, XAll, _), cpp_targs_params(In, IPs), cpp_targs_params(XAll, XPs), cpp_ttp_strict_lists(IPs, XPs), !.
+cpp_ttp_strict_lists(IPs, XPs) :- nth0(I, XPs, tparam(K, _, _)), cpp_pack_kind(K), nth0(J, IPs, tparam(K1, _, _)), J >= I, \+ cpp_pack_kind(K1), !.
 %% A TEMPLATE-ID IN A PATTERN NAMES THE SPECIALIZATION WITH ITS DEFAULTS ([temp.arg]/2): `basic_string<_CharT>' is
 %% `basic_string<_CharT, char_traits<_CharT>, allocator<_CharT>>', so the pattern is filled from the primary's
 %% defaults, substituted with the pattern's own elements, before it meets an instance's full argument list --

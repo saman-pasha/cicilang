@@ -1,0 +1,1 @@
+gr_f5.cpp:1: error: a borrow leaves the function: 'a temporary' in reference_to_local(call(id('_Z2mkv'),[])) (function C.f.0)

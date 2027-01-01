@@ -558,6 +558,7 @@ ccl_float_shaped(neg(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(pos(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(paren(E)) :- ccl_float_shaped(E).
 ccl_float_shaped(bin(Op, A, B)) :- memberchk(Op, ['+', '-', '*', '/']), ( ccl_float_shaped(A) -> true ; ccl_float_shaped(B) ).
+ccl_float_shaped(cond(_, A, B)) :- ( ccl_float_shaped(A) -> true ; ccl_float_shaped(B) ).   % (1.6.300)
 ccl_float_shaped(E) :- ccl_const_read(E, ET, _), catch(( ccl_resolve_type(ET, RT), ccl_is_float(RT) ), _, fail), !.   % (1.6.286)
 ccl_float_shaped(id(N)) :- atom(N), ccl_consts_float(N, _), !.   % a const floating object's name (1.6.92; ir_fp_value/2 of 1.6.91 gives its value)
 ccl_float_cast_type(T) :- catch(ccl_resolve_type(T, RT), _, fail), ccl_is_float(RT), !.
@@ -2052,7 +2053,7 @@ ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ccl_ms_packing(Ms, P
 ccl_ms_record(Ms) :- memberchk(ms_struct(_), Ms), ( memberchk(ms_struct(attr), Ms) -> true ; memberchk(ms_struct(pragma), Ms), \+ memberchk(ms_struct(gcc), Ms) ).
 %% a record's packing: `packed', #pragma pack's cap, else -fpack-struct's, which every record with no cap of its own takes (1.6.214;
 %% clang's RecordLayoutBuilder, LangOptions::PackStruct), a library header's among them; it was taken and ignored
-ccl_ms_packing(Ms, Pk) :- ( memberchk(packed(_), Ms) -> Pk = packed ; ccl_ms_cap(Ms, K) -> Pk = pack(K) ; Pk = natural ).
+ccl_ms_packing(Ms, Pk) :- ( ccl_ms_cap(Ms, K) -> ( memberchk(packed(_), Ms) -> Pk = packed_cap(K) ; Pk = pack(K) ) ; memberchk(packed(_), Ms) -> Pk = packed ; Pk = natural ).   % (both, 1.6.300: the cap is the alignment of a bit-field of the record, above `packed')
 ccl_ms_cap(Ms, K) :- ( memberchk(pack(K0), Ms) -> K = K0 ; ccl_fopt(pack, K), K > 0 ).
 ccl_ms_pack(Ms, Pk, Cap) :- ( ccl_ms_cap(Ms, K) -> Cap is K * 8 ; Cap = 0 ), ( memberchk(packed(_), Ms) -> Pk = packed ; Cap > 0 -> K1 is Cap // 8, Pk = pack(K1) ; Pk = natural ).
 ccl_ms_layout([], _, _, Bits, _, _, Al, [], Bits, Al).
@@ -2139,6 +2140,7 @@ ccl_members_layout_([_|Ms], Bit0, Al0, Acc, Lays, Bits, Al, EE) :- ccl_members_l
 %% packed bitfield lies at the next bit, whatever unit of its type it crosses -- a zero-width one moves nothing there, as clang lays it
 ccl_member_align(packed, T1, A0, A) :- ccl_nonpod_field(T1), \+ once(catch(pp_os(darwin), _, fail)), !, A = A0.
 ccl_member_align(packed, T1, _, A) :- !, ccl_packed_align(T1, A).
+ccl_member_align(packed_cap(K), T1, A0, A) :- !, ccl_member_align(packed, T1, A0, A1), A is min(A1, K).
 ccl_member_align(pack(K), _, A0, A) :- !, A is min(A0, K).   % #pragma pack(N) (1.6.82): the lesser of its own and N
 ccl_member_align(_, _, A, A).
 %% A MEMBER OF A CLASS THAT IS NO POD IS NOT PACKED (0.203; clang's FieldPacked since its ABI 16, but on Apple's platforms): a packed
@@ -2155,10 +2157,11 @@ ccl_packed_align(_, 1).
 %% __attribute__((packed))' had b in a's byte, and `struct { long long : 6; short f : 9; }' was 8 bytes for clang's 2
 ccl_bit_place(_, _, _, W, S, Bit0, Start, FA) :- W > S * 8, !, ( W >= 64 -> FA = 8 ; W >= 32 -> FA = 4 ; W >= 16 -> FA = 2 ; FA = 1 ), B is FA * 8, ccl_round_up(Bit0, B, Start).   % ... past its type's bits (C++'s; the ABI's 2.4), as the largest integer type of no more bits, whatever the packing
 ccl_bit_place(Pk, T1, N, W, S, Bit0, Start, FA) :- ( ( T1 = base(Q, _) ; T1 = ptr(Q, _) ) -> true ; Q = [] ), ( T1 = base(_, Sp) -> T2 = base([], Sp) ; T2 = T1 ), ccl_size_align(T2, _, NA), ccl_q_align(Q, 0, X), ( ccl_packed_field(Pk, T1) -> P = yes ; P = no ),
-    ( Pk = pack(K), W > 0 -> Cap = K ; Cap = 0 ), ( P == yes, W > 0 -> A1 = X ; A1 is max(NA, X) ), ( Cap =:= 0 -> A2 is max(1, A1) ; P == yes -> A2 is min(max(NA, X), Cap) ; A2 is min(A1, Cap) ), B is A2 * 8,
-    ( W =:= 0 -> ccl_round_up(Bit0, B, Start) ; Pk \= pack(_), \+ ( P == yes, X =:= 0 ), (Bit0 mod B) + W > S * 8 -> ccl_round_up(Bit0, B, Start) ; X > 0, ( Cap =:= 0 ; X =< Cap ) -> XB is X * 8, ccl_round_up(Bit0, XB, Start) ; Start = Bit0 ),
+    ( ( Pk = pack(K) ; Pk = packed_cap(K) ), W > 0 -> Cap = K ; Cap = 0 ), ( P == yes, W > 0 -> A1 = X ; A1 is max(NA, X) ), ( Cap =:= 0 -> A2 is max(1, A1) ; P == yes -> A2 is min(max(NA, X), Cap) ; A2 is min(A1, Cap) ), B is A2 * 8,
+    ( W =:= 0 -> ccl_round_up(Bit0, B, Start) ; Cap =:= 0, \+ ( P == yes, X =:= 0 ), (Bit0 mod B) + W > S * 8 -> ccl_round_up(Bit0, B, Start) ; X > 0, ( Cap =:= 0 ; X =< Cap ) -> XB is X * 8, ccl_round_up(Bit0, XB, Start) ; Start = Bit0 ),
     ( N == anon, \+ ccl_zero_width_aligns -> FA = 1 ; FA = A2 ).
 ccl_packed_field(packed, _) :- !.
+ccl_packed_field(packed_cap(_), _) :- !.
 ccl_packed_field(_, T1) :- ( T1 = base(Q, _) ; T1 = ptr(Q, _) ), memberchk(packed, Q), !.
 ccl_empty_tag(base(_, [struct(Tag, _)]), Tag) :- !.
 ccl_empty_tag(base(_, [union(Tag, _)]), Tag) :- !.

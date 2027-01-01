@@ -227,7 +227,7 @@ cpp_stmt_(Ctx, '$inits'(Is), '$splice'(Js)) :- !, cpp_assign_ask(no, cpp_stmts(C
 cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), '$splice'(Js)) :- Sto \== static, Sto \== extern, append(Pre, [var(N, RT, I0)|Post], Vs), ( RT = ref(_, _), E = P ; RT = rref(_, _), E = move(P) ),
     cpp_array_under(I0, X, P, T, I), !, ccl_gensym('$range', X), ( Pre == [] -> Ds = [] ; Ds = [declaration(L, Sto, B, Pre)] ),
     append(Ds, [declaration(L, none, T, [var(X, T, I)]), declaration(L, Sto, B, [var(N, RT, E)|Post])], Ds1), cpp_stmts(Ctx, Ds1, Js).
-cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), S) :- !, ( Sto == extern -> true ; cpp_inst_wanted_vars(Vs) ), cpp_ice_vars(L, block, Sto, B, Vs), cpp_cxa_vars(Vs, L, Sto, B), cpp_decl_stmt(Ctx, L, Sto, B, Vs, S), cpp_note_block_decls(Ctx, Sto, B, Vs).
+cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), S) :- !, cpp_fn_array_decl(L, Sto, Vs), ( Sto == extern -> true ; cpp_inst_wanted_vars(Vs) ), cpp_ice_vars(L, block, Sto, B, Vs), cpp_cxa_vars(Vs, L, Sto, B), cpp_decl_stmt(Ctx, L, Sto, B, Vs, S), cpp_note_block_decls(Ctx, Sto, B, Vs).
 %% A STRUCTURED BINDING THE READER DEFERRED (bindings/4): the initializer desugared and typed, a temporary of that
 %% type (a reference to it for `auto &'), then one `auto' declaration per name from the class's data members by
 %% position -- a pair's first and second, a struct's members; a tuple's get<I> is not done
@@ -371,12 +371,13 @@ cpp_stmt_(Ctx, for_each(L, D, init(Items), S), Out) :- Items = [item(_, E0)|_], 
     ccl_unref(T0, TU), ccl_decay(TU, T1), ccl_strip_quals(T1, ET0), ( nb_getval('$cpp_in_lib', no) -> ccl_add_quals([const], ET0, ET) ; ET = ET0 ), ccl_gensym('$ri', Rg), AT = arr(int(K), ET),
     cpp_stmt(Ctx, block([declaration(L, none, ET, [var(Rg, AT, init(Items))]), for_each(L, D, id(Rg), S)]), Out).
 cpp_stmt_(Ctx, for_each(L, Decl, R, S), Out) :-
-    cpp_expr(Ctx, R, R0), cpp_range_class(R0, C), cpp_range_ends(C, How),
+    cpp_range_walk(Ctx, R, R0, RTs), cpp_range_class(R0, C), cpp_range_ends(C, How),
     ( Decl = var(_, _, _) ; Decl = bindings(_, _) ), !,
     (   cpp_lvalue(R0), \+ cpp_term_calls(R) -> R1 = R0, Range = R1, Pre = []
-    ;   cpp_lvalue(R0) -> ccl_gensym('$range', Rn), Pre = [declaration(L, none, base([], [auto]), [var(Rn, ref([], base([], [auto])), '$cpp_walked'(R0))])], Range = id(Rn)   % A RANGE THAT A CALL GIVES BY REFERENCE IS ASKED ONCE ([stmt.ranged]/1; 1.6.219): `for (int x : next())' over a `V &next()' called it for `begin' and again for `end', with no word
-    ;   cpp_temp_elide(R0, R1),                                                           % THE PRVALUE RANGE IS THE `auto &&' OBJECT (0.117): its temporary was registered with THIS statement, and the declaration below is a statement of its own whose elision looks in its own register -- the vector of `for (auto x : std::vector<int>(3, 7))' was destroyed by both
-        ccl_gensym('$range', Rn), Pre = [declaration(L, none, base([], [auto]), [var(Rn, rref([], base([], [auto])), '$cpp_walked'(R1))])], Range = id(Rn) ),
+    ;   cpp_lvalue(R0) -> ccl_gensym('$range', Rn), Pre = [declaration(L, none, base([], [auto]), [var(Rn, ref([], base([], [auto])), '$cpp_walked'(R0, RTs))])], Range = id(Rn)   % A RANGE THAT A CALL GIVES BY REFERENCE IS ASKED ONCE ([stmt.ranged]/1; 1.6.219): `for (int x : next())' over a `V &next()' called it for `begin' and again for `end', with no word
+    ;   ccl_std_at_least(23) -> cpp_temp_elide(R0, R1), ccl_gensym('$range', Rn), Pre = [declaration(L, none, base([], [auto]), [var(Rn, rref([], base([], [auto])), '$cpp_walked'(R1))])], Range = id(Rn)   % (P2718, 1.6.300: every temporary of the range lives while the loop runs)
+    ;   R1 = R0,                                                           % THE PRVALUE RANGE IS THE `auto &&' OBJECT (0.117): its temporary was registered with THIS statement, and the declaration below is a statement of its own whose elision looks in its own register -- the vector of `for (auto x : std::vector<int>(3, 7))' was destroyed by both
+        ccl_gensym('$range', Rn), Pre = [declaration(L, none, base([], [auto]), [var(Rn, rref([], base([], [auto])), '$cpp_walked'(R1, RTs))])], Range = id(Rn) ),
     ccl_gensym('$it', B), ccl_gensym('$end', E),
     cpp_range_call(How, begin, Range, BCall), cpp_range_call(How, end, Range, ECall),
     Decls = [declaration(L, none, base([], [auto]), [var(B, base([], [auto]), BCall)]),
@@ -472,6 +473,8 @@ cpp_stmt_(Ctx, return(L, E), _) :- cpp_lambda_body_now(Ret), \+ cpp_ret_arm_now(
 %% (after the checks of the returns' one type, which ask the whole conditional and neither arm, 1.6.218: `[](int x) { return x > 2 ? std::optional<int>(x) : std::nullopt; }' has one
 %% return of one type, and its second arm was refused `return type 'std::nullopt_t' must match previous return type 'std::optional<int>'')
 %% ... a throw arm throws and returns nothing (1.6.284; [expr.cond]/2.1): `return b == 0 ? throw 1 : S(b);' was `no viable conversion from returned value of type 'void''
+%% ... A STATIC CONSTANT OF A CLASS RETURNED BY REFERENCE IS THE OBJECT, NOT ITS VALUE ([basic.def.odr]/4; 1.6.300): `const int &s() { return sk; }' over a `static const int sk = 7' returned the address of a temporary that held 7, with no word
+cpp_stmt_(Ctx, return(L, E), Out) :- ( E = id(_) ; E = scoped(_, _) ; E = member(_, _) ; E = arrow(_, _) ), nb_getval('$cpp_in_lib', no), nb_getval('$cpp_ret', Ret), nonvar(Ret), Ret = ref(_, _), cpp_static_named(Ctx, E, S), !, cpp_stmt_(Ctx, return(L, deref(addr(S))), Out).
 cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, _), !, cpp_cond_arms_check(Ctx, A, B),   % A RETURN OF A CONDITIONAL OVER CLASS ARMS returns each arm on its own ([expr.cond], [class.copy.elision]: the chosen arm's prvalue IS the result object): optional's `value_or' is `return has_value() ? __get() : static_cast<value_type>(...)', and as one value the lvalue arm was copied BITWISE and the temporary arm destroyed under the caller
     (   cpp_cond_temps(Ctx, Ret, C) -> ccl_gensym('$rc', V), cpp_stmt_(Ctx, block([declaration(L, nrvo, Ret, [var(V, Ret, cond(C, A, B))]), return(L, nrvo(V))]), Out)   % the condition's temporaries end after the value is made (1.6.245, cpp_cond_temps/3)
     ;   cpp_ret_arm(A, A1), cpp_ret_arm(B, B1), cpp_ret_arm_stmt(L, A1, SA), cpp_ret_arm_stmt(L, B1, SB), cpp_with_ret_arms([A1, B1], cpp_stmt_(Ctx, if(L, C, SA, SB), Out)) ).   % ... a local named by an arm is copied, never moved from (1.6.214, cpp_ret_arm/2)
@@ -982,10 +985,14 @@ cpp_catches(_, [catch(P, _)|_], _) :- nb_getval('$cpp_in_lib', no), compound(P),
 cpp_catches(Ctx, [catch(P, B)|Cs], Out) :- ( P = param(T0, N) ; P = param(T0, N, _) ), N \== anon, T0 \= ref(_, _), T0 \= rref(_, _),
     catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_has_ctors(C), !,
     ccl_gensym('$exref', X), ( B = block([S1|_]), arg(1, S1, L), integer(L) -> true ; L = 0 ),
-    cpp_catches(Ctx, [catch(param(ref([], T0), X), block([declaration(L, none, T0, [var(N, T0, id(X))]), B]))|Cs], Out).
+    cpp_catches(Ctx, [catch(param(ref([], T0), X), block([declaration(L, none, T0, [var(N, T0, id(X))]), B]))|Cs], Out0), cpp_handler_copied(Out0, N, L, Out).
 cpp_catches(Ctx, [catch(P, B)|Cs], [catch(R, T, N, B1)|Cs1]) :-
     ( P = param(T0, N) -> true ; P = param(T0, N, _) ), cpp_type(T0, T), cpp_rtti_of_type(T, R),
     cpp_in_frame(( ( N == anon -> true ; ccl_declare(N, T) ), cpp_stmt(Ctx, B, B1) )), cpp_catches(Ctx, Cs, Cs1).
+%% ... and an exception that the copy of the handler's object throws calls std::terminate ([except.terminate]/1.1; 1.6.300): it went on to the handlers around
+cpp_handler_copied([catch(R, T, X, B0)|Cs], N, L, [catch(R, T, X, B)|Cs]) :- nb_getval('$cpp_in_lib', no), B0 = block([D0|Ss]), ( D0 = '$splice'(Is) -> D = '$splice'(Js) ; D0 = block(Is) -> D = block(Js) ), append(Pre, [expr(Lx, E)|Post], Is), E = call(id(_), [addr(id(N1))|_]), N1 == N, !,
+    append(Pre, [try(L, block([expr(Lx, E)]), [catch(terminate, block([expr(L, eh_terminate)]))])|Post], Js), B = block([D|Ss]).
+cpp_handler_copied(Cs, _, _, Cs).
 %% A CLASS VALUE WHERE A BOOL IS WANTED -- an if, a loop's test, `!x', the operands of && and || -- converts through its
 %% `operator bool' (explicit or not: these are the contextual conversions C++ allows it), which is how a stream's
 %% sentry says whether the stream is good: `if (__s)'. Compared with zero as a struct, LLVM refused the icmp.
@@ -1276,6 +1283,10 @@ cpp_conv_enum_tag(T, Tag) :- catch(ccl_resolve_type(T, base(_, [E])), _, fail), 
 %% and `end(range)' that ARGUMENT-DEPENDENT LOOKUP finds in the namespace of the range's class (0.134; cpp_adl_fn) -- libc++'s
 %% `std::filesystem::begin(directory_iterator)' and `end(directory_iterator)', the only begin and end a directory iterator
 %% has; `for (const auto &e : fs::directory_iterator(d))' fell to the raw range-for, which the safe part refused (`not_checked')
+%% A RANGE'S TEMPORARIES END WITH ITS INITIALIZER BELOW C++23 (1.6.300; [stmt.ranged]/1, [class.temporary]/4): each but the one that `auto &&__range' binds was destroyed after the loop at every level, as C++23's P2718 has it
+cpp_range_walk(Ctx, R, R0, []) :- ccl_std_at_least(23), !, cpp_expr(Ctx, R, R0).
+cpp_range_walk(Ctx, R, R0, Ts) :- nb_getval('$cpp_temps', B), nb_setval('$cpp_temps', []),
+    ( catch(cpp_expr(Ctx, R, R0), X, ( nb_setval('$cpp_temps', B), throw(X) )) -> nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', B) ; nb_setval('$cpp_temps', B), fail ).
 cpp_range_class(R, C) :- catch(cpp_class_of_type_of(R, C), _, fail), !.
 cpp_range_class(R, C) :- catch(cpp_arg_type(R, T), _, fail), ccl_unref(T, T1), ccl_resolve_type(T1, base(_, [struct(C, _)])), atom(C), C \== anon.   % a PLAIN struct is a range too, by the free functions of its namespace
 cpp_range_ends(C, member) :- catch(( cpp_method(C, begin, [], _, _), cpp_method(C, end, [], _, _) ), _, fail), !.
@@ -1311,6 +1322,8 @@ cpp_lvalue(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(R, _, _)), R =
 cpp_lvalue(rtti(_)).   % `typeid(X)' is an lvalue ([expr.typeid]/1; 1.6.196): `const std::type_info &r = typeid(d);' made a temporary of it, `not lowered yet: expr(rtti_dyn(id(d)))'
 cpp_lvalue(rtti_dyn(_)).
 cpp_lvalue(member(_, _)).
+cpp_lvalue(ccast(_, rref(_, T), _)) :- cpp_names_fn_type(T).   % ... and one to an rvalue reference to a function ([expr.static.cast]/1; 1.6.300), and a call that gives one
+cpp_lvalue(call(id(F), _)) :- atom(F), ccl_declared(F, fn(rref(_, T), _, _)), cpp_names_fn_type(T).
 cpp_lvalue(ccast(_, ref(_, _), _)).                                       % a cast to an lvalue reference is an lvalue (`const_cast<T &>(x)'); to `T &&' an xvalue, which forwards as a temporary does
 cpp_lvalue(cast(ref(_, _), _)).   % ... AND SO IS A C-STYLE CAST TO ONE ([expr.cast]/1; 1.6.6): libc++'s `operator>>(basic_istream<char, _Traits> &, unsigned char &)' is `__is >> (char &)__c', and its operand, taken for an rvalue, misfit the free operator's `char &' (cpp_operands_misfit/2) -- `cin >> uc' read nothing
 cpp_lvalue(arrow(_, _)).
@@ -1327,7 +1340,7 @@ cpp_lvalue(predec(_)).
 cpp_collapses_lref(T) :- ( T = ref(_, _) -> true ; T = base(_, [typedef(_)]), nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T, ref(_, _)), _, fail) ), !.
 cpp_xvalue_object(move(_)).
 cpp_xvalue_object(call(scoped(_, move), _)).
-cpp_xvalue_object(ccast(_, rref(_, T), _)) :- \+ cpp_collapses_lref(T).   % one to `T &&' of a T that is an lvalue reference is an lvalue ([dcl.ref]/6): `static_cast<T &&>(t).v' for a `T &&t' of an lvalue was a temporary's
+cpp_xvalue_object(ccast(_, rref(_, T), _)) :- \+ cpp_collapses_lref(T), \+ cpp_names_fn_type(T).   % one to `T &&' of a T that is an lvalue reference is an lvalue ([dcl.ref]/6): `static_cast<T &&>(t).v' for a `T &&t' of an lvalue was a temporary's
 cpp_xvalue_object(X) :- cpp_xvalue_call(X).
 cpp_xvalue_object(index(X, _)) :- nb_getval('$cpp_in_lib', no), \+ atomic(X), \+ X = id(_), cpp_xvalue_object(X), catch(( ccl_type_of(X, XT0), ( XT0 == unknown -> cpp_arg_type(X, XT) ; XT = XT0 ), ccl_resolve_type(XT, arr(_, _)) ), _, fail).   % (a braced temporary's typed by its walk, 1.6.283)   % an element of an xvalue's array ([expr.sub]/2)
 cpp_xvalue_object(comma(_, X)) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(X).   % ([expr.comma]/1; 1.6.214): `T b = (g(), m());' of a `T &&m()' took the object's bytes, no constructor run, and both destroyed
@@ -1338,6 +1351,12 @@ cpp_xvalue_object(member(X, F)) :- ( X = id(N) -> true ; X = stmt_expr(block(Is)
 cpp_xvalue_object(member(X, N)) :- cpp_class_prvalue_form(X), \+ ( nb_getval('$cpp_in_lib', no), cpp_member_is_ref(X, N) ).   % A MEMBER OF A CLASS PRVALUE IS AN XVALUE (1.6.152; [expr.ref]/6.2, the temporary
 %% materialized): `int &&y = Q(13).v;', `lit(13).v' and `(c ? Q(1) : Q(2)).v' bind, where `rvalue reference to type 'int' cannot bind
 %% to lvalue of type 'int'' refused them
+%% ... a static data member of the program's class whose value the walk gives in place of its name, by its path
+cpp_static_named(Ctx, id(N), id(N)) :- atom(N), \+ cpp_local(N), cpp_bare_static_class(Ctx, N, C), \+ cpp_lib_class(C), cpp_static_folds(Ctx, id(N)), !.
+cpp_static_named(Ctx, scoped(P, N), scoped(P, N)) :- atom(N), catch(cpp_scope_class(P, C), _, fail), atom(C), \+ cpp_lib_class(C), cpp_static_member(C, N, _), cpp_static_folds(Ctx, scoped(P, N)), !.
+cpp_static_named(Ctx, E, scoped([C], N)) :- ( E = member(X, N), catch(cpp_class_of_type_of(X, C), _, fail) ; E = arrow(X, N), catch(cpp_class_of_type_of(deref(X), C), _, fail) ), atom(N), atom(C), \+ cpp_lib_class(C), cpp_static_member(C, N, _), cpp_static_folds(Ctx, E), !.
+cpp_static_folds(Ctx, E) :- catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), ( E1 = cast(_, E2) -> true ; E2 = E1 ), compound(E2), functor(E2, F, _), memberchk(F, [int, uint, long, ulong, llong, ullong, float, chr, bool, neg]).
+cpp_names_fn_type(T) :- ( T = fn(_, _, _) -> true ; T = base(_, [_]), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ), !.
 cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; \+ ( nb_getval('$cpp_in_lib', no), cpp_fn_valset(F) ), ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.   % one of several functions of its name is cpp_plain_prvalue/1's: `od(1).v' of `C od(double)' and `C &od(int)' was a temporary's by the first of them
 cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_prvalue_form(B).
 %% ... and of a plain struct's (1.6.214): `int &&m = mk(5).a;' over `P mk(int)' was refused, and `over(mk(1).a)' called `over(const int &)' beside `over(int &&)', with no word
@@ -2251,7 +2270,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         ;   Args = [E], cpp_class_of_type_of(E, C), \+ cpp_dtor(C, _) -> Pieces = [declaration(L, Sto, B, [var(N, T, E)])|P1]   % the implicit copy, bitwise
         ;   cpp_no_init_ctor(L, I, T, C, Args, NA) )
     ;   cpp_trace(plain_init(N, T, I)), ( compound(I), atom(N), ck_sub_term(id(N1), I), N1 == N -> ccl_declare(N, T) ; true ),   % in scope in its own initializer (1.6.214; [basic.scope.pdecl]/1): `N b = { &b, sizeof b };' narrowed a size that no type gave
-        cpp_list_sans_empty(keep, T, I, Il), cpp_plain_init(Il, T, I0), cpp_expr(Ctx, I0, I0wa), ( cpp_sliced(T, I0wa, I0w) -> true ; I0w = I0wa ), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]), \+ cpp_copy_listed(N, L) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_init_conv_to(I, N, L, I00, T, I10), cpp_static_value_check(Sto, I, N, L, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
+        cpp_list_sans_empty(keep, T, I, Il), cpp_plain_init(Il, T, I0), cpp_expr(Ctx, I0, I0wa), ( cpp_sliced(T, I0wa, I0w) -> true ; I0w = I0wa ), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]), \+ cpp_copy_listed(N, L) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), ( cpp_copy_listed(N, L) -> cpp_braced_narrow(I, T, I0w) ; cpp_narrow_direct(cpp_braced_narrow(I, T, I0w)) ), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_init_conv_to(I, N, L, I00, T, I10), cpp_static_value_check(Sto, I, N, L, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
         cpp_ref_init_check(T, I0), cpp_ref_call_value_check(T, I0w),
         ( cpp_binds_const_lvalue(T, I1) -> cpp_refuse(L, binds_const(N)) ; true ),
         (   cpp_class_of_type(T, C0), cpp_dtor(C0, _), ( cpp_lvalue(I1) -> CpX = I1, CpK = ref ; I1 = move(CpX), cpp_lvalue(CpX) -> CpK = rref ; cpp_xvalue_arg(I1, CpX) -> CpK = rref )   % two owners of one buffer, but by the class's own copy or
@@ -2971,8 +2990,11 @@ cpp_narrow_words(T0, X, W) :- ccl_unref(T0, T), catch(ccl_resolve_type(T, RT0), 
     catch(ccl_type_of(X, XT0), _, fail), nonvar(XT0), XT0 \== unknown, ccl_unref(XT0, XT), catch(ccl_resolve_type(XT, RX), _, fail), \+ cpp_class_of_type(XT, _),
     cpp_narrow_kind(RX, RT, X, K), ( cpp_string_literal(X, LT) -> XT1 = LT ; XT1 = XT ), ( cpp_narrow_refd(T0) -> T2 = ref([], T) ; T2 = T ), cpp_narrow_term(K, XT1, T2, W), !.
 %% ... A CLASS'S VALUE by the result of the conversion function that is chosen ([dcl.init.list]/7, [over.ics.user]/1; 1.6.295): `int i{p};' over `operator unsigned()' built with no word
-cpp_narrow_words(T0, X, W) :- nb_getval('$cpp_in_lib', no), X \= init(_), cpp_ics_arg(X, V), V = v(b(_, class(_)), _, _, _, _), ccl_unref(T0, T), cpp_ics_type(T, N), N \= b(_, class(_)), cpp_ics_of(N, T, V, user, S), S = user(cv(_, R, _, _), _), ccl_unref(R, R1), \+ cpp_class_of_type(R1, _),
+cpp_narrow_words(T0, X, W) :- nb_getval('$cpp_in_lib', no), X \= init(_), cpp_ics_arg(X, V), V = v(b(_, class(_)), _, _, _, _), ccl_unref(T0, T), \+ cpp_narrow_explicit(X, T), cpp_ics_type(T, N), N \= b(_, class(_)), cpp_ics_of(N, T, V, user, S), S = user(cv(_, R, _, _), _), ccl_unref(R, R1), \+ cpp_class_of_type(R1, _),
     cpp_narrow_words(T0, deref(cast(ptr([], R1), int(0))), W), !.
+%% ... `double d{a};' asks the explicit conversion functions too, and one to the type itself is the best ([over.match.conv]/1; 1.6.300): it was narrowed from the implicit one's int since 1.6.295, a valid program refused
+cpp_narrow_explicit(X, T) :- nb_current('$cpp_narrow_how', direct), cpp_class_of_type_of(X, D), catch(ccl_resolve_type(T, RT), _, fail), cpp_conv_member_(exact, explicit, D, RT, _, _, _), !.
+cpp_narrow_direct(G) :- ( nb_current('$cpp_narrow_how', H) -> true ; H = copy ), nb_setval('$cpp_narrow_how', direct), ( catch(G, E, true) -> R = yes ; R = no ), nb_setval('$cpp_narrow_how', H), ( nonvar(E) -> throw(E) ; R == yes ).
 cpp_narrow_kind(RX, RT, _, type) :- ccl_is_float(RX), \+ ccl_is_float(RT), !.
 cpp_narrow_kind(RX, RT, _, type) :- ( RX = ptr(_, _) ; RX = arr(_, _) ; RX = memptr(_, _, _) ), cpp_bool_res(RT), !.
 cpp_narrow_kind(RX, RT, X, K) :- ccl_is_float(RX), ccl_is_float(RT), !, ccl_size_of(RX, SX), ccl_size_of(RT, ST), SX > ST, ( cpp_fp_const(X, F) -> \+ cpp_fp_fits(F, ST), format(atom(V), '~6e', [F]), K = const(V) ; K = nonconst ).
@@ -3394,6 +3416,9 @@ cpp_elems_from(I, K1, ET, Arr, Es, L, Inits, Rest) :- Place = index(Arr, int(I))
 %% with it and the array's defer at the scope's end takes over -- `T arr[5];' over a constructor that throws at the
 %% fourth left three elements built. A static local array's alike, under its guard (cpp_guard_abort/4).
 cpp_elems_unwind(I, K1, _, _, _, _, Inits, Inits) :- I > K1, !.
+cpp_elems_unwind(I, K1, ET, Arr, Es, L, Inits, Rest) :- nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(ET, arr(_, _)), _, fail), !,   % an element that is an array: its own elements each by itself (1.6.300; a row was destroyed whole or not at all)
+    Place = index(Arr, int(I)), cpp_with_unwind(yes, ( Es = [E|Es1] -> cpp_elem_from(ET, Place, E, L, Inits, Inits1) ; Es1 = [], cpp_value_init(ET, Place, L, Inits, Inits1) )),
+    I1 is I + 1, cpp_elems_unwind(I1, K1, ET, Arr, Es1, L, Inits1, Rest).
 cpp_elems_unwind(I, K1, ET, Arr, Es, L, Inits, Rest) :- Place = index(Arr, int(I)),
     ( Es = [E|Es1] -> cpp_elem_from(ET, Place, E, L, Inits, Inits1) ; Es1 = [], cpp_value_init(ET, Place, L, Inits, Inits1) ),
     ( cpp_member_dtor(ET, Place, L, Ds), Ds \== [] -> Inits1 = [eh_cleanup(L, block(Ds))|Inits2] ; Inits2 = Inits1 ),
@@ -3540,7 +3565,7 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     cpp_plain_uncopy_check(PT, A), cpp_arg_copied_check(P, A),   % a plain struct by value whose copy is deleted (1.6.134), a class's (1.6.214)
     (   cpp_param_ref(PT, PTr), ( PTr = ref(_, _) ; PTr = rref(_, _) ), cpp_dtor_prvalue(A, T, Dtor), \+ cpp_arg_converts(PT, A), ccl_global('$cpp_temps', Ts, none), is_list(Ts)   % A CLASS PRVALUE BOUND TO A REFERENCE PARAMETER is a temporary of the statement, destroyed at its end ([class.temporary]/4; 0.197): the slot the lowering materialized for it was never destroyed, `cref(make(1))' ran no `~V' and a string it held leaked
     ->  ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]), A1 = stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, id(Tmp))]))
-    ;   cpp_param_ref(PT, PTr), ( PTr = ref(_, _) ; PTr = rref(_, _) ), A = cond(_, _, _), cpp_cond_made(A, T, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts)   % ... AND A CONDITIONAL OF TWO (1.6.115):
+    ;   cpp_param_ref(PT, PTr), ( PTr = ref(_, _) ; PTr = rref(_, _) ), ( A = cond(_, _, _) ; A = comma(_, _) ), cpp_cond_made(A, T, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts)   % ... AND A CONDITIONAL OF TWO (1.6.115):
     ->  cpp_byval_arg_(A, Dtor, A1)   % each arm's a flagged temporary, as a by-value argument's (cpp_byval_arm/3); `use(b ? mk(2) : mk(3))' destroyed none
     ;   cpp_param_takes_class(PT, C), ccl_type_of(A, AT), AT \== unknown, \+ cpp_class_of_type_of(A, C), \+ cpp_arg_derives(A, C), cpp_converting_ctor(C, A)   % the argument's type KNOWN and not the parameter's own class: what cannot be typed is never converted -- nor A DERIVED CLASS's (0.201), which binds its base sub-object ([dcl.init.ref]/5.1.1) and copies by its base's copy (the slicing below): a base's converting template that takes it, `template <class U> Al(const Al<U> &)', built a temporary from it whose constructor's parameter took it again, without end (scoped_allocator_adaptor)
     ->  cpp_implicit_temp(base([], [typedef(C)]), C, A, A10),                                   % A CONVERTING CONSTRUCTOR at a call: libc++ hands a `__long' where a `__rep' is wanted, and `__rep(__long)' is how a string becomes long
@@ -3569,6 +3594,7 @@ cpp_copies_([_|Ps], [A|As], [A|Bs]) :- cpp_copies_(Ps, As, Bs).
 %% ... an arm that is an object of the class made there, `rf(c ? f.g(2) : D(9))' (1.6.214): the call's value was never destroyed, with no word
 cpp_cond_made(A, T, Dtor) :- cpp_cond_leaves(A, Ls, []), member(L, Ls), cpp_dtor_prvalue(L, T, Dtor), !, cpp_class_of_type(T, C), forall(member(L1, Ls), ( ( cpp_elidable_arm(L1) -> true ; L1 = comma(_, _), cpp_dtor_prvalue(L1, _, _) ), catch(cpp_class_of_type_of(L1, D), _, fail), D == C )).
 cpp_cond_leaves(cond(_, A, B), Ls0, Ls) :- !, cpp_cond_leaves(A, Ls0, Ls1), cpp_cond_leaves(B, Ls1, Ls).
+cpp_cond_leaves(comma(_, B), Ls0, Ls) :- nb_getval('$cpp_in_lib', no), !, cpp_cond_leaves(B, Ls0, Ls).   % (1.6.300): `pass(c ? (f(), d ? mk(2) : T(3)) : T(4))' never destroyed mk's value
 cpp_cond_leaves(A, [A|Ls], Ls).
 %% AN LVALUE OF A CLASS WITH NO COPY FOR A PARAMETER BY VALUE (1.6.214; [dcl.init.general]/16.6.2, [class.copy.ctor]/6): `f(p)' over `void f(std::unique_ptr<int>)' and
 %% over a class of the program that declares a move alone are clang++'s `call to implicitly-deleted copy constructor of 'std::unique_ptr<int>'', with its reason and

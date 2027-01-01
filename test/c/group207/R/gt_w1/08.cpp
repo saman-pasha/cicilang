@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); template <int N> struct Tag { static const int v = N; }; template <class T> Tag<1> f(T *&&); template <class T> Tag<2> f(T &&); template <class W> Tag<3> f(W *); template <class T> T &&dv(); int main() { printf("%d\n", decltype(f(dv<int *>()))::v); return 0; }

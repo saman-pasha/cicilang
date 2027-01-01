@@ -1,0 +1,1 @@
+namespace n0 { struct Q { }; } namespace n1 { struct Q { }; int f(Q *, int) { return 2; } int f(const Q &) { return 2; } int g() { return f(1.5, 1); } } int main() { n1::f(2.5); n1::Q q; n0::Q z; n1::f(q, 1); n1::f(z); }

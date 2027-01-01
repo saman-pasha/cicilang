@@ -12,7 +12,7 @@ cpp_ics_norm(ptr(Q, T), p(CV, N)) :- !, cpp_ics_cv(Q, CV), cpp_ics_type(T, N).
 cpp_ics_norm(arr(K0, E), a(K, N)) :- !, ( K0 == none -> K = none ; catch(ccl_const_eval(K0, K1), _, fail), integer(K1) -> K = K1 ; fail ), cpp_ics_type(E, N).
 cpp_ics_norm(memptr(C0, Q, M), m(CV, C, N)) :- !, atom(C0), ( cpp_class_of_type(base([], [typedef(C0)]), C) -> true ; C = C0 ), cpp_ics_cv(Q, CV), cpp_ics_type(M, N).
 cpp_ics_norm(fn(R, Ps, V), f(NR, NPs, Va, Nx)) :- !, cpp_ics_type(R, NR), findall(NP, ( member(P, Ps), cpp_ics_ptype(P, NP0), cpp_ics_decay(NP0, NP1), cpp_ics_top(NP1, _, NP) ), NPs), length(Ps, K), length(NPs, K),
-    ( cpp_fn_type_nx(fn(R, Ps, V)) -> Nx = y ; Nx = n ), ( ( V == true ; compound(V), V = q(true, _) ) -> Va0 = y ; Va0 = n ), ( compound(V), cpp_fn_q(V, _, Qs0), cpp_quals_no_nx(Qs0, Qs1), sort(Qs1, Qs), Qs \== [] -> Va = q(Va0, Qs) ; Va = Va0 ).
+    ( cpp_fn_type_nx(fn(R, Ps, V)) -> Nx = y ; Nx = n ), ( ( V == true ; compound(V), V = q(true, _) ) -> Va0 = y ; Va0 = n ), ( compound(V), cpp_fn_q(V, _, Qs0), cpp_quals_no_nx(Qs0, Qs1), sort(Qs1, Qs), Qs \== [] -> Va1 = q(Va0, Qs) ; Va1 = Va0 ), ( ccl_gattr_of(R, cc(CC)), CC \== sysv_abi -> Va = cc(CC, Va1) ; Va = Va1 ).   % (a calling convention is of the type, 1.6.300)
 cpp_ics_norm(T, b(CV, K)) :- T = base(Q, _), cpp_ics_cv(Q, CV), cpp_ics_kind(T, K).
 cpp_ics_ptype(P, N) :- ( P = param(T, _) ; P = param(T, _, _) ), !, T \= pack(_), cpp_ics_type(T, N).
 cpp_ics_kind(T, nullptr) :- ccl_nullptr_type(T), !.
@@ -65,13 +65,15 @@ cpp_ics_arg(init(Is), v(list, prvalue, list(Vs), none, init(Is))) :- !, is_list(
 cpp_ics_arg(nullptr, v(b([], nullptr), prvalue, null, base([], [nullptr_t]), nullptr)) :- !.
 cpp_ics_arg(A, v(N, lvalue, str, AT, A)) :- cpp_string_literal(A, AT), !, cpp_ics_type(AT, N).
 cpp_ics_arg(A, v(b([], class(C)), prvalue, none, base([], [typedef(C)]), A)) :- A = stmt_expr(block(Is)), last(Is, expr(_, id(T))), atom(T), sub_atom(T, 0, _, _, '$tmp'), ( ccl_declared(T, TT) -> true ; ccl_global('$cpp_temps', Ts, none), is_list(Ts), member(tmp(T, TT, _), Ts) ), \+ TT = ref(_, _), \+ TT = rref(_, _), cpp_class_of_type(TT, C), atom(C), !.   % a temporary that the walk made, which no second walk asks (it noted the compiler's own memset as the program's)
-cpp_ics_arg(A, v(N, Cat, X, AT, A)) :- \+ cpp_ics_named_set(A), ( ( A == this ; A == id(this) ; cpp_ics_value_form(A) ) -> Cat = prvalue ; cpp_xvalue_object(A) -> Cat = xvalue ; cpp_arg_lvalue(A) -> Cat = lvalue ; Cat = prvalue ),
-    ( A = comma(_, A9) -> true ; A9 = A ), catch(cpp_arg_type(A9, AT8), _, fail), AT8 \== unknown, \+ cpp_raw_type(AT8), cpp_ics_fn_type(A, AT8, AT0), ccl_unref(AT0, AT), cpp_ics_type(AT, N7), ( A = cond(_, _, _), N7 = b(CV7, class(C7)), \+ memberchk(const, CV7), catch(cpp_obj_const(A, const), _, fail) -> N0 = b([const|CV7], class(C7)) ; N0 = N7 ), ( Cat == prvalue, N0 \= b(_, class(_)), N0 \= a(_, _) -> cpp_ics_bare(N0, N) ; N = N0 ),
+cpp_ics_arg(A, v(N, Cat, X, AT, A)) :- \+ cpp_ics_named_set(A), ( ( A == this ; A == id(this) ; cpp_ics_value_form(A) ) -> Cat0 = prvalue ; cpp_xvalue_object(A) -> Cat0 = xvalue ; cpp_arg_lvalue(A) -> Cat0 = lvalue ; Cat0 = prvalue ),
+    ( A = comma(_, A9) -> true ; A9 = A ), catch(cpp_arg_type(A9, AT8), _, fail), AT8 \== unknown, \+ cpp_raw_type(AT8), cpp_ics_fn_type(A, AT8, AT0), ccl_unref(AT0, AT), cpp_ics_type(AT, N7), ( Cat0 == xvalue, catch(ccl_resolve_type(AT, fn(_, _, _)), _, fail) -> Cat = lvalue ; Cat = Cat0 ),   % (an rvalue reference to a function names an lvalue, [expr.call]/13; 1.6.300)
+    ( A = cond(_, _, _), N7 = b(CV7, class(C7)), \+ memberchk(const, CV7), catch(cpp_obj_const(A, const), _, fail) -> N0 = b([const|CV7], class(C7)) ; N0 = N7 ), ( Cat == prvalue, N0 \= b(_, class(_)), N0 \= a(_, _) -> cpp_ics_bare(N0, N) ; N = N0 ),
     ( N = b(_, arith(_)), cpp_null_constant(A) -> X = null ; X = none ).   % (a class's value is not asked: the question walks it)
 %% ... a number's or a pointer's expression whose type is told is a value, with no second walk of it (cpp_arg_lvalue/1 makes one of each form that is no lvalue, a sum's at each level)
 cpp_ics_value_form(A) :- compound(A), functor(A, F, _), memberchk(F, [bin, neg, pos, bitnot, not, addr, cast, int, uint, long, ulong, float]), catch(ccl_type_of(A, T), _, fail), nonvar(T), T \== unknown, T \= ref(_, _), T \= rref(_, _), catch(once(ccl_resolve_type(T, R)), _, fail), ( R = ptr(_, _) -> true ; ccl_is_arith(R) ), !.
 %% ... a function's name has the type of its declaration, its noexcept with it ([dcl.fct]/8)
-cpp_ics_fn_type(A, _, T) :- ( A = addr(B) -> true ; B = A ), B = id(F), atom(F), \+ cpp_local(F), catch(cpp_decltype_of(B, T1), _, fail), ccl_unref(T1, T2), catch(once(ccl_resolve_type(T2, T3)), _, fail), T3 = fn(_, _, _), !, ( A = addr(_) -> T = ptr([], T3) ; T = T3 ).
+cpp_ics_fn_type(A, _, T) :- ( A = addr(B) -> true ; B = A ), B = id(F), atom(F), \+ cpp_local(F), catch(cpp_decltype_of(B, T1), _, fail), ccl_unref(T1, T2), catch(once(ccl_resolve_type(T2, T4)), _, fail), T4 = fn(R4, Ps4, V4), !,
+    ( \+ cpp_fn_type_nx(T4), cpp_nx_source(B) -> ( nonvar(V4), V4 = q(W4, Qs4) -> V5 = q(W4, [noexcept|Qs4]) ; V5 = q(V4, [noexcept]) ), T3 = fn(R4, Ps4, V5) ; T3 = T4 ), ( A = addr(_) -> T = ptr([], T3) ; T = T3 ).
 cpp_ics_fn_type(_, T, T).
 %% ... a name of several functions, or of a template, has no type of its own; one function's has
 cpp_ics_named_set(A) :- ( A = addr(B) -> true ; B = A ), ( cpp_fn_template_ref(A, _) -> true ; B = id(F), atom(F), \+ cpp_local(F), findall(x, catch('$cpp_fn'(F, _, _, _, _), _, fail), [_, _|_]) -> true ; ( B = scoped(_, _) ; B = tmpl(_, _) ) ), !.
@@ -123,7 +125,10 @@ cpp_ics_list(T0, PT, Vs, _, M, S) :- cpp_ics_bare(T0, T), ( Vs == [] -> S = std(
 cpp_ics_narrows(Fs) :- \+ ( member(F, Fs), \+ ( F = p(_, T, V), \+ catch(cpp_int_ptr_words(value, T, V, _), _, fail), \+ cpp_ics_unfit(T, V), catch(cpp_narrow_words(T, V, _), _, fail) ) ).
 cpp_ics_unfit(T, V) :- nonvar(V), V \= init(_), cpp_ics_arg(V, X), cpp_ics_type(T, N), cpp_ics_of(N, T, X, user, S), !, S == none.
 %% ... an item at its own member that the member's type is not made of: `{nullptr}' makes no aggregate of an int (an item whose braces are elided is not asked)
-cpp_ics_agg_unfit(T, Is) :- is_list(Is), cpp_bad_kind(T, parts(_, Ts)), cpp_ics_agg_walk(Ts, Is).
+cpp_ics_agg_unfit(T, Is0) :- is_list(Is0), cpp_bad_kind(T, parts(_, Ts)), cpp_ics_grouped(T, Is0, Is), cpp_ics_agg_walk(Ts, Is).
+%% ... an anonymous struct's own braces hold its members' items, `use({{2, 3}, "u"})' (1.6.300)
+cpp_ics_grouped(T, Is0, Is) :- member(item(_, V9), Is0), nonvar(V9), V9 = init(_), \+ ( member(item(D0, _), Is0), D0 \== [], D0 \== none ), !, findall(V, member(item(_, V), Is0), Vs0), cpp_list_grouped(T, Vs0, Vs1), ( Vs1 == Vs0 -> Is = Is0 ; findall(item([], V1), member(V1, Vs1), Is) ).
+cpp_ics_grouped(_, Is, Is).
 cpp_ics_agg_walk([T|Ts], [item(D, V)|Is]) :- ( D == [] ; D == none ), !, cpp_bad_kind(T, K), ( V = init(Js) -> ( K = parts(_, _), cpp_ics_agg_unfit(T, Js) -> true ; cpp_ics_agg_walk(Ts, Is) ) ; K = parts(_, [_|_]) -> fail ; cpp_ics_unfit(T, V) -> true ; cpp_ics_agg_walk(Ts, Is) ).
 cpp_ics_list_one(T, [V], V) :- V = v(U, _, _, _, _), U \== list, cpp_ics_related(T, U), !.
 cpp_ics_rebound(std(C, _, _), B, T, std(C, B, T)) :- !.
@@ -132,6 +137,8 @@ cpp_ics_rebound(S, _, _, S).
 cpp_ics_each([], _, _, _, []).
 cpp_ics_each([V|Vs], N, E, M, [S|Ss]) :- ( E == none -> cpp_ics_scalar_type(N, PT) ; PT = E ), cpp_ics_of(N, PT, V, M, S), !, cpp_ics_each(Vs, N, E, M, Ss).
 cpp_ics_scalar_type(b(_, arith(S)), base([], S)).
+cpp_ics_scalar_type(b(_, class(C)), base([], [typedef(C)])).
+cpp_ics_scalar_type(a(_, _), none).   % (an array of arrays, `{{1, 2}, {3, 4}}' for a `const int (&)[2][2]', 1.6.300)
 cpp_ics_worst([], std(c(1, id), val, none)).
 cpp_ics_worst(Ss, S) :- Ss = [_|_], ( memberchk(none, Ss) -> S = none ; member(S, Ss), \+ ( member(T, Ss), cpp_ics_cmp(S, T, better) ) ), !.
 %% ... a class's by its constructors: one of an initializer list first, the whole list its argument, then each by the list's items ([over.match.list]/1), no explicit one among them, as clang has it
@@ -183,7 +190,7 @@ cpp_ics_one_of(Ss, S) :- member(S0, Ss), \+ ( member(S1, Ss), S1 \== S0, \+ cpp_
 cpp_ics_one_of(_, amb).
 cpp_ics_user_better(user(F, S), user(G, T)) :- cpp_ics_fn_cmp(F, G, R0), ( R0 == better -> true ; R0 == same, cpp_ics_cmp_std(S, T, better) ).
 %% ... a const member function is worse over an object that is not const; a constructor is ranked by its parameter's own sequence
-cpp_ics_fn_cmp(cv(_, _, Q1, O), cv(_, _, Q2, O1), R) :- !, O = O1, ( Q1 == Q2 -> R = same ; cpp_ics_sub(Q1, Q2) -> R = better ; cpp_ics_sub(Q2, Q1) -> R = worse ; R = same ).
+cpp_ics_fn_cmp(cv(_, _, Q1, _), cv(_, _, Q2, _), R) :- !, ( Q1 == Q2 -> R = same ; cpp_ics_sub(Q1, Q2) -> R = better ; cpp_ics_sub(Q2, Q1) -> R = worse ; R = same ).
 cpp_ics_fn_cmp(ct(_, _, S), ct(_, _, T), R) :- !, cpp_ics_cmp(S, T, R).
 cpp_ics_fn_cmp(ct(_, _, S), cv(_, _, _, O), R) :- !, cpp_ics_cmp(S, O, R).
 cpp_ics_fn_cmp(cv(_, _, _, O), ct(_, _, S), R) :- !, cpp_ics_cmp(O, S, R).
@@ -255,7 +262,15 @@ cpp_ics_fn_rows(F, As, Ks) :- length(As, N),
     ( once(catch('$cpp_fn'(F, _, _, _, _), _, fail)) -> cpp_fn_ready(F), cpp_fn_of_program(F),
         findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C), \+ cpp_ics_friend_hid(F, C, As) ), Cs0), cpp_seen_cands(F, As, Cs0, Cs1), cpp_enif_cands(Cs1, As, Cs)
     ; Cs = [] ),
-    ( \+ \+ ( catch(cpp_template(F, _, I), _, fail), cpp_fn_item(I, _) ) -> \+ cpp_lib_origin(F, yes), cpp_held_quietly(F, [], As, Hs0), cpp_ics_tmpl_once(Hs0, Hs1), findall(H, ( member(H, Hs1), \+ cpp_ics_friend_tmpl_hid(F, H, As) ), Hs) ; Hs = [] ), cpp_ics_free_ks(F, Cs, Hs, Ks).
+    ( \+ \+ ( catch(cpp_template(F, _, I), _, fail), cpp_fn_item(I, _) ) -> \+ cpp_lib_origin(F, yes), cpp_held_quietly(F, [], As, Hs0), cpp_ics_tmpl_once(Hs0, Hs1), findall(H, ( member(H, Hs1), \+ cpp_ics_friend_tmpl_hid(F, H, As), cpp_ics_enif_open(H, As) ), Hs) ; Hs = [] ), cpp_ics_free_ks(F, Cs, Hs, Ks).
+%% ... a candidate whose conditions of clang's enable_if fail is none (1.6.196's rule, which the sequences knew not for a template and for a member, 1.6.300)
+cpp_ics_enif_open(h(_, _, Fn, B, _), As) :- arg(5, Fn, Ps), ( is_list(Ps), ccl_enif_of(Ps, _) -> cpp_enif_bound(Ps, B, Ps1), ccl_enif_of(Ps1, Es), ccl_enif_holds(Es, Ps1, As) ; true ).
+cpp_ics_enif_member(C, Ps, As) :- ( ccl_enif_of(Ps, Es) -> cpp_enif_args(As, As1), cpp_as_callee(C, ccl_enif_holds(Es, Ps, As1)) ; true ).
+%% ... and of two that are alike in all else, the one with the more conditions (clang's compareEnableIfAttrs)
+cpp_ics_enif_more(I, J) :- cpp_ics_enif_ps(I, Ps), ccl_enif_of(Ps, Cs), cpp_ics_enif_ps(J, Qs), ( ccl_enif_of(Qs, Ds) -> findall(E, member(c(E, _, _), Cs), Es), findall(D, member(c(D, _, _), Ds), Fs), append(Fs, [_|_], Es) ; true ), !.
+cpp_ics_enif_ps(p(Ps), Ps).
+cpp_ics_enif_ps(m(_, Ps), Ps).
+cpp_ics_enif_ps(t(h(_, _, Fn, _, _)), Ps) :- arg(5, Fn, Ps), is_list(Ps).
 %% ... A FUNCTION THAT A CLASS ALONE DECLARES, ITS FRIEND, IS SEEN BY THE ARGUMENTS OF ITS CLASS, AND BY NO PATH ([namespace.memdef]/3, [basic.lookup.argdep]/4.2; 1.6.299): `f(1)' over `struct S { S(int); friend int f(const S &); };'
 %% called the friend, and so did `::f(s)'
 cpp_ics_friend_hid(F, Ps, As) :- once(catch('$cpp_friend_inst'(_, _), _, fail)), ( cpp_qualified_hides(F) -> As1 = [] ; As1 = As ), cpp_ics_friend_alone(F, Ps, As1).
@@ -299,16 +314,23 @@ cpp_ics_adl_go(V, F, As, E) :- cpp_ics_go(V, F, As, E).
 %% ... a template of the key that the set sees
 cpp_ics_tmpl_seen(F, K, As) :- catch('$cpp_tmpl'(K, TPs, Fn), _, fail), ( sub_atom(F, 0, _, _, '$uj') -> functor(Fn, function, _), cpp_ics_set_roads(F, K, As, Rds), \+ cpp_ics_row_hidden(F, K, Rds, k(t(h(0, TPs, Fn, [], 0)), [], no, none)) ; \+ cpp_ics_friend_tmpl_hid(K, h(0, TPs, Fn, [], 0), As) ), !.
 %% ... the candidates of some plain functions and some templates that hold
-cpp_ics_free_ks(F, Cs, Hs, Ks) :- cpp_ics_once_each(Cs, [], Cs9), findall(k(p(Ps), Ps, Va, plain), ( member(Ps, Cs9), ( '$cpp_fn'(F, _, Ps, _, O1), cpp_fn_variadic(O1) -> Va = yes ; Va = no ) ), Ks1),
+cpp_ics_free_ks(F, Cs, Hs, Ks) :- cpp_ics_once_each(Cs, F, [], Cs9), findall(k(p(Ps), Ps, Va, plain), ( member(Ps, Cs9), ( '$cpp_fn'(F, _, Ps, _, O1), cpp_fn_variadic(O1) -> Va = yes ; Va = no ) ), Ks1),
     findall(k(t(H), Qs, Va, H), ( member(H, Hs), H = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Qs), ( arg(6, Fn, true) -> Va = yes ; Va = no ) ), Ks2), length(Hs, NH), length(Ks2, NH), append(Ks1, Ks2, Ks).
 %% ... a template once, its definition where it is declared before ([temp.over.link]): two heads alike but for their parameters' names, with one result and one constraint
 cpp_ics_tmpl_once(Hs, Ds) :- findall(H, ( nth1(I, Hs, H), \+ ( nth1(J, Hs, H2), J =\= I, cpp_ics_tmpl_body(H, B1), cpp_ics_tmpl_body(H2, B2), ( B1 == no, B2 == yes -> true ; B1 == B2, J < I ), cpp_ics_tmpl_same(H, H2) ) ), Ds).
 cpp_ics_tmpl_body(h(_, _, F, _, _), B) :- functor(F, _, N), arg(N, F, X), ( X == none -> B = no ; B = yes ).
-cpp_ics_tmpl_same(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)) :- F = function(_, _, R, _, _, V, _), G = function(_, _, R2, _, _, V2, _), V == V2, cpp_fn_params_alike(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)), cpp_fn_tparams(TPs, Ns), cpp_fn_tparams(TPs2, Ms), findall(M-base([], [typedef(N)]), ( nth1(I, Ms, M), nth1(I, Ns, N), M \== N ), B),
+cpp_ics_tmpl_same(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)) :- F = function(_, _, R, _, _, V, _), G = function(_, _, R2, _, _, V2, _), V == V2, cpp_fn_params_alike(h(_, TPs, F, _, _), h(_, TPs2, G, _, _)), cpp_tparams_renamed(TPs2, TPs, B9), cpp_fn_pnames(G, Ms9), cpp_fn_pnames(F, Ns9), findall(M9-id(N9), ( nth1(I9, Ms9, M9), nth1(I9, Ns9, N9), M9 \== N9, atom(M9), atom(N9), M9 \== anon, N9 \== anon ), B8), append(B9, B8, B),
     findall(Q, member(requires(Q), TPs), Qs), findall(Q2, member(requires(Q2), TPs2), Qs2), ( B == [] -> R == R2, Qs == Qs2 ; cpp_subst(R2, B, R3), R3 == R, cpp_subst(Qs2, B, Qs3), Qs3 == Qs ).
+cpp_fn_pnames(F, Ns) :- arg(5, F, Ps), findall(N, ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ) ), Ns).   % (`auto r(T t) -> decltype(t + 1)' declared again with another name, [temp.over.link]/5)
 %% ... each function once, one that is declared again with more default arguments too
-cpp_ics_once_each([], _, []).
-cpp_ics_once_each([C|Cs], Ks, Ds) :- cpp_params_key(C, K), ( memberchk(K, Ks) -> cpp_ics_once_each(Cs, Ks, Ds) ; Ds = [C|Ds1], cpp_ics_once_each(Cs, [K|Ks], Ds1) ).
+cpp_ics_once_each([C], _, [], [C]) :- !.
+cpp_ics_once_each([], _, _, []).
+cpp_ics_once_each([C|Cs], F, Ks, Ds) :- cpp_ics_row_key(C, K), ( memberchk(K, Ks) -> cpp_ics_once_each(Cs, F, Ks, Ds) ; cpp_ics_row_join(Cs, F, K, C, D), Ds = [D|Ds1], cpp_ics_once_each(Cs, F, [K|Ks], Ds1) ).
+%% ... by its parameters' types, which two declarations may write by two names ([dcl.fct]/5; 1.6.300): `int f(size_t n); int f(unsigned long n) { ... }' were two candidates, and a call of f ambiguous since 1.6.295; the one that is defined stands for both, with each one's defaults
+cpp_ics_row_key(C, k(Ns)) :- \+ ccl_enif_of(C, _), findall(N, ( member(P, C), cpp_ics_ptype(P, N0), cpp_ics_decay(N0, N1), cpp_ics_top(N1, _, N) ), Ns), length(C, L), length(Ns, L), !.
+cpp_ics_row_key(C, K) :- cpp_params_key(C, K).
+cpp_ics_row_join([], _, _, C, C).
+cpp_ics_row_join([C2|Cs], F, K, C0, C) :- ( cpp_ics_row_key(C2, K2), K2 == K -> ( '$cpp_fn'(F, _, C2, yes, _) -> cpp_params_join(C2, C0, C1) ; cpp_params_join(C0, C2, C1) ) ; C1 = C0 ), cpp_ics_row_join(Cs, F, K, C1, C).
 cpp_ics_go(best(p(Ps)), F, As, E) :- cpp_ics_listed(fn([F]), p(Ps), As), cpp_fn_defined(F, Ps, D), cpp_free_call(F, Ps, D, As, E).
 cpp_ics_go(best(t(H)), F, As, E) :- cpp_ics_listed(fn([F]), t(H), As), nb_setval('$cpp_ics_held', F-H), cpp_tmpl_call(F, As, E).   % (of the template that the sequences chose, cpp_instantiate_function__/4)
 cpp_ics_go(ellist, _, _, _) :- cpp_refuse_prog(fault(['cannot pass initializer list to variadic function'])).
@@ -322,8 +344,8 @@ cpp_ics_member(C, M, As, V) :- nb_getval('$cpp_in_lib', no), atom(C), ( atom(M) 
 %% ... the rows of a class's functions of one name for an object of the class OC, the class itself or one derived from it; [] where none takes the count
 cpp_ics_member_rows(C, OC, M, As, Vs, Ts, Rs) :- length(As, N), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( catch('$cpp_mused'(C, M1), _, fail), M1 == M ), \+ ( member(U, Ms), nonvar(U), U = using(_, Q9), \+ Q9 = name(_) ),
     \+ ( catch('$cpp_mem_del'(C, M2, _, _, _), _, fail), M2 == M ), \+ catch(cpp_deleted_mt(C, M, _, _), _, fail),
-    findall(k(m(Qs, Ps), Ps, Va, plain), ( member(method(_, Qs, _, M0, Ps, Va0, _), Ms), M0 == M, ( Va0 == true -> Va = yes, cpp_required(Ps, Mn), N >= Mn ; Va = no, cpp_arity_fits(Ps, N) ) ), Ks1), \+ ( member(k(m(Q0, P0), _, _, _), Ks1), ( memberchk(requires(_), Q0) ; memberchk(deleted, Q0) ; \+ cpp_method_viable(C, Q0, P0) ) ),
-    findall(X, ( catch('$cpp_mt'(C, M3, TPs, Mem), _, fail), M3 == M, X = TPs-Mem ), Ts), ( Ts == [] -> Hs = [] ; cpp_const_mcands(Ts, C, Ts1), cpp_member_holding(Ts1, C, [], As, Hs) ),
+    findall(k(m(Qs, Ps), Ps, Va, plain), ( member(method(_, Qs, _, M0, Ps, Va0, _), Ms), M0 == M, ( Va0 == true -> Va = yes, cpp_required(Ps, Mn), N >= Mn ; Va = no, cpp_arity_fits(Ps, N) ), cpp_ics_enif_member(C, Ps, As) ), Ks1), \+ ( member(k(m(Q0, P0), _, _, _), Ks1), ( memberchk(requires(_), Q0) ; memberchk(deleted, Q0) ; \+ cpp_method_viable(C, Q0, P0) ) ),
+    findall(X, ( catch('$cpp_mt'(C, M3, TPs, Mem), _, fail), M3 == M, X = TPs-Mem ), Ts), ( Ts == [] -> Hs = [] ; cpp_const_mcands(Ts, C, Ts1), cpp_member_holding(Ts1, C, [], As, Hs9), findall(H9, ( member(H9, Hs9), cpp_ics_enif_open(H9, As) ), Hs) ),
     findall(Q2, ( ( member(k(m(Q1, _), _, _, _), Ks1) ; member(_-method(_, Q1, _, _, _, _, _), Ts) ), cpp_ics_objq(Q1, Q2), Q2 \== static ), OQ0), sort(OQ0, OQ), ( ( OQ == [] ; OQ = [_] ) -> true ; cpp_obj_const_now(K0), K0 \== none ),
     findall(k(t(H), Qs3, Va3, H), ( member(H, Hs), H = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Qs3), ( arg(6, Fn, true) -> Va3 = yes ; Va3 = no ) ), Ks2), length(Hs, NH), length(Ks2, NH), append(Ks1, Ks2, Ks),
     cpp_as_callee(C, cpp_ics_rows(Ks, Vs, user, Rs1)), findall(w(Id, [So|Ss], Kd), ( member(w(Id, Ss, Kd), Rs1), cpp_ics_object(C, Id, So0), cpp_ics_object_of(OC, C, So0, So) ), Rs), length(Rs1, NR), length(Rs, NR).
@@ -388,12 +410,20 @@ cpp_ics_rows([k(Id, Ps, Va, Kd)|Ks], Vs, M, [w(Id, Ss, Kd)|Rs]) :- cpp_ics_row(V
 cpp_ics_row([], _, _, _, []).
 cpp_ics_row([V|Vs], [], Va, M, [S|Ss]) :- !, ( Va == yes -> ( V = v(list, _, _, _, _) -> S = ellist ; S = ell ) ; S = none ), cpp_ics_row(Vs, [], Va, M, Ss).
 cpp_ics_row([V|Vs], [P|Ps], Va, M, [S|Ss]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_ics_type(PT, N), cpp_ics_of(N, PT, V, M, S), cpp_ics_row(Vs, Ps, Va, M, Ss).
+%% A FUNCTION THAT WANTS A LITERAL'S CHARACTERS AS NO CONSTANTS' IS BEHIND EACH OTHER, WHATEVER THE OTHER ARGUMENTS SAY (clang's IsIllFormedConversion; 1.6.300): `f("a", 1)' over `f(char *, int)' and `f(const char *, long)' is the second, and was ambiguous since 1.6.295
+cpp_ics_beats(w(_, Ss, _), w(_, Ts, _)) :- ( memberchk(strw, Ss) ; memberchk(strw, Ts) ), cpp_ics_ill(Ss, Ts, R), R \== same, !, R == better.
 cpp_ics_beats(w(I, Ss, K), w(J, Ts, L)) :- cpp_ics_cmps(Ss, Ts, Rs), ( memberchk(worse, Rs) -> cpp_ics_rev_same(I, J), Bt = no ; memberchk(better, Rs) -> Bt = yes ; Bt = no ),
     (   Bt == yes -> true
     ;   K == plain, L \== plain -> true
     ;   K \== plain, L == plain -> fail
+    ;   K \== plain, L \== plain, ( cpp_ics_packs(L) -> \+ cpp_ics_packs(K), Pk = yes ; cpp_ics_packs(K), Pk = no ) -> Pk == yes
     ;   K \== plain, cpp_ics_ordered_over(K, L, Ss) -> true
-    ;   cpp_ics_rw_rank(I, X), cpp_ics_rw_rank(J, Y), X < Y, ( K == plain -> true ; \+ cpp_ics_ordered_over(L, K, Ss) ) ).
+    ;   cpp_ics_rw_rank(I, X), cpp_ics_rw_rank(J, Y), X < Y, ( K == plain -> true ; \+ cpp_ics_ordered_over(L, K, Ss) ) -> true
+    ;   cpp_ics_enif_more(I, J), ( K == plain -> true ; \+ cpp_ics_ordered_over(L, K, Ss) ) ).
+cpp_ics_ill(Ss, Ts, R) :- ( nth0(I, Ss, strw), nth0(I, Ts, T), T \== strw -> R = worse ; nth0(I, Ts, strw), nth0(I, Ss, S), S \== strw -> R = better ; R = same ).
+%% ... a template template parameter of no pack that stands for a template with one is behind each other template ([temp.arg.template]/3, as clang++ orders them; 1.6.300): `f(TT<T>)' of a `template <class> class TT' beside `f(W)', over a `Tu<int>' of
+%% `template <class... Ts> struct Tu'
+cpp_ics_packs(h(_, TPs, _, B, _)) :- member(ttp(N, _), TPs), memberchk(N-tname(N1), B), cpp_ttp_strict(N, N1, TPs), !.
 cpp_ics_ordered_over(K, L, Ss) :- length(Ss, N0), ( K = h(_, _, method(_, _, _, _, _, _, _), _, _) -> N is N0 - 1 ; N = N0 ), cpp_ics_ordered(K, L, N).
 %% ... the more specialized of two templates for a call of N arguments ([temp.deduct.partial]/3): by the parameters that the arguments have alone, and of two that are alike the one with no trailing pack that no argument has
 %% ([temp.func.order]/6.1): `A(int, Ts *...)' beside `A(T)' for `A(1)', and `f(T *)' beside `f(T, int = 0)' for `f(&i)', were ambiguous
@@ -413,8 +443,10 @@ cpp_ics_cmps([], [], []).
 cpp_ics_cmps([S|Ss], [T|Ts], [R|Rs]) :- cpp_ics_cmp(S, T, R), !, cpp_ics_cmps(Ss, Ts, Rs).
 %% AN OPERATOR OVER AN OPERAND OF A CLASS OR AN ENUMERATION OF THE PROGRAM IS ONE SET ([over.match.oper]; 1.6.296): the functions of the left operand's class, the free ones that the place and the operands' classes find, and the
 %% built-in ones over the values that the operands convert to. V is best(mem(OC, C, Id)), best(free(Id)), best(bi(_)), amb(_), tie(Rows) or none. It fails where a type is not told, and the older roads stand
-cpp_ics_op(Op, A, Args, F, V) :- nb_getval('$cpp_in_lib', no), atom(Op), \+ memberchk(Op, ['=', '->', '->*']), cpp_ics_args([A|Args], Vs), \+ ( member(v(T, _, _, _, _), Vs), cpp_ics_op_foreign(T) ), once(( member(v(T1, _, _, _, _), Vs), cpp_ics_op_own(T1) )),
+cpp_ics_op(Op, A, Args, F, V) :- nb_getval('$cpp_in_lib', no), atom(Op), \+ memberchk(Op, ['=', '->', '->*']), cpp_ics_args([A|Args], Vs), \+ ( member(v(T, _, _, _, _), Vs), cpp_ics_op_foreign(T) ), once(( member(v(T1, _, _, _, _), Vs), cpp_ics_op_own(T1) )), \+ cpp_ics_scalars(Vs),
     ( Args = [B], cpp_ics_cmp_op(Op) -> cpp_ics_cmp_set(Op, A, B, Vs, F, Rs1) ; cpp_ics_op_rows(Op, A, Args, Vs, F, Rs1) ), cpp_ics_op_builtin(Op, Vs, Rs1, Rs3), append(Rs1, Rs3, Rs), cpp_ics_best_row(Rs, V), \+ cpp_ics_relops(Op, V), cpp_ics_rev_warn(Op, A, Args, F, Rs, V), cpp_trace(ics_op(Op, V)).
+%% ... operands whose own types are arithmetic, a file's `typedef int N8' by `::N8' in a class with a nested N8 (1.6.300): the class's name stood for both
+cpp_ics_scalars(Vs) :- \+ ( member(v(_, _, _, AT, _), Vs), \+ ( nonvar(AT), catch(ccl_resolve_type(AT, R), _, fail), ccl_is_arith(R), \+ cpp_enum_type(R, _) ) ).
 %% ... std::rel_ops's, which a using-directive brought, where the program's own give none (1.6.298; [operators]): the older road has them (cpp_relops_using/2)
 cpp_ics_relops(Op, none) :- memberchk(Op, ['!=', '>', '<=', '>=']), nb_current('$cpp_relops', R), ( R == all -> true ; is_list(R), memberchk(Op, R) ).
 cpp_ics_op_rows(Op, A, Args, Vs, F, Rs) :- Vs = [Va|Vbs], cpp_ics_op_members(Op, A, Va, Args, Vbs, Rs1), cpp_ics_op_free(Op, [A|Args], Vs, F, Rs2), append(Rs1, Rs2, Rs).
@@ -488,7 +520,7 @@ cpp_ics_bi_assigns(Op, Pls, Vb, Rs) :- atom_concat(B, '=', Op), cpp_ics_bi_types
     findall(w(bi([lr(T), N]), [S, S2], plain), ( member(pl(T, S), Pls), ( T = p(_, _) -> memberchk(B, ['+', '-']), once(( member(pt(N1, P1), Ts), cpp_ics_bi_integral(N1, P1) )), N = b([], arith([long])), P = base([], [long]) ; ( K == arith -> true ; cpp_ics_shown_type(T, Tt), cpp_ics_bi_integral(T, Tt) ), member(pt(N, P), Ts) ), cpp_ics_of(N, P, Vb, user, S2) ), Rs0),
     (   Ts \== [], cpp_ics_bi_multi(Vb), member(pl(T9, S9), Pls), T9 = b(_, _) -> Rs = [w(bi(amb), [S9, amb], plain)|Rs0] ; Rs = Rs0 ).
 %% ... A CLASS THAT CONVERTS TO TWO ARITHMETIC TYPES TAKES A BUILT-IN CANDIDATE OF A THIRD, whose conversion is ambiguous and ranks with each other user's conversion ([over.built], [over.best.ics]/10): `c | 1' over `operator long()' and `operator double()' is clang++'s ambiguity
-cpp_ics_bi_multi(v(b(CV, class(D)), Cat, X, AT, A)) :- cpp_ics_convs(D, v(b(CV, class(D)), Cat, X, AT, A), Cs), findall(R, ( member(cf(_, R0), Cs), cpp_ics_result(R0, R), ( R = b(_, arith(_)) ; R = b(_, enum(_)) ) ), Rs0), sort(Rs0, [_, _|_]).
+cpp_ics_bi_multi(v(b(CV, class(D)), Cat, X, AT, A)) :- cpp_ics_convs(D, v(b(CV, class(D)), Cat, X, AT, A), Cs), findall(R, ( member(cf(F, R0), Cs), \+ ( member(cf(G, _), Cs), cpp_ics_fn_cmp(G, F, better) ), cpp_ics_result(R0, R), ( R = b(_, arith(_)) ; R = b(_, enum(_)) ) ), Rs0), sort(Rs0, [_, _|_]).   % (one that the object takes better is the only one, 1.6.300)
 cpp_ics_bi_amb(Vs, Ss) :- once(( member(V0, Vs), cpp_ics_bi_multi(V0) )), cpp_ics_bi_ambs(Vs, Ss).
 cpp_ics_bi_ambs([], []).
 cpp_ics_bi_ambs([V|Vs], [S|Ss]) :- ( cpp_ics_bi_multi(V) -> S = amb ; cpp_ics_bi_types(V, Ts), member(pt(N, P), Ts), cpp_ics_bi_arith(N), cpp_ics_of(N, P, V, user, S) ), !, cpp_ics_bi_ambs(Vs, Ss).

@@ -1361,7 +1361,11 @@ cpp_object_held(B, stmt_expr(block([expr(0, assign('=', id(Tmp), X)), expr(0, P)
     ccl_gensym('$tmp', Tmp), cpp_tmp_declare(Tmp, X, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
 cpp_object_held(comma(I, B0), comma(I, B)) :- cpp_object_held(B0, B), !.   % ... of a call on such a one (1.6.242): `mk(1).dup() + mk(2)', `-x.f()', `*x.f()' and `if (x.f())' never destroyed the value of dup
 %% ... a conditional of which one arm alone is a call's value (1.6.242): `(c ? T(37) : mk(8)).dup()' was `not lowered yet: lvalue(cond(...))'
-cpp_object_held(cond(C, A0, B0), cond(C, A, B)) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), ( catch(cpp_dtor_prvalue(A0, _, D), error(not_lowered(_), _), fail) -> true ; catch(cpp_dtor_prvalue(B0, _, D), error(not_lowered(_), _), fail) ), !, cpp_byval_arm(A0, D, A), cpp_byval_arm(B0, D, B).
+cpp_object_held(cond(C, A0, B0), cond(C, A, B)) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), catch(cpp_arm_prvalue(cond(C, A0, B0), D), error(not_lowered(_), _), fail), !, cpp_byval_arm(A0, D, A), cpp_byval_arm(B0, D, B).
+%% ... an arm of an arm too (1.6.300): `(c ? (d ? T(7) : mk(8)) : T(9)).v()'
+cpp_arm_prvalue(cond(_, A, B), D) :- !, ( cpp_arm_prvalue(A, D) -> true ; cpp_arm_prvalue(B, D) ).
+cpp_arm_prvalue(comma(_, B), D) :- !, cpp_arm_prvalue(B, D).
+cpp_arm_prvalue(X, D) :- cpp_dtor_prvalue(X, _, D).
 cpp_held_root(member(B, F), X, V, member(P, F)) :- !, cpp_held_root(B, X, V, P).
 cpp_held_root(X, X, V, V) :- ( cpp_called_value(X) -> true ; X = cond(_, _, _) -> true ; X = stmt_expr(_) ).   % (... or a virtual call's, its object held)
 %% ... and there each of the program's members of a deduced result that a member's type does not wait for yet, `decltype(st()) k; auto get() { return k; }' (1.6.214): the class's

@@ -2749,7 +2749,7 @@ ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, id(N))], Is),
 ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, id(N))], Is), atom(N), member(declaration(_, _, _, Vs), Is), memberchk(var(N, _, _), Vs),
     member(expr(_, call(id(F), [addr(id(N))|As])), Is), atom(F), cpp_library_function(F), ck_lib_handed(As, none, St, P), !.
 ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$tmp', _, N), member(I, Is), ck_tmp_member(I, N, V), ck_borrows_from(V, St, P), !.   % AN AGGREGATE OR A CLOSURE THAT THE DESUGARING MAKES MEMBER BY MEMBER (1.6.196): `[p, s]' of a pointer and a class's value held the borrow of p, as the compound literal of `[p]' does, and was `no owner behind: 'l''
-ck_borrows_from(stmt_expr(block(Is)), St, P) :- ccl_lang(cpp), append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$tmp', _, N), member(expr(_, call(id(F), [addr(id(N0))|As])), Is), N0 == N, atom(F), \+ ck_library_fn(F), ck_ctor_holds(F, As, St, P), !.   % ... and one that its constructor fills with an argument's address (1.6.294), `return C(x);' over `C(int &a) : q(&a)'
+ck_borrows_from(E, St, P) :- ck_ctor_made(E, St, P), !.   % ... and one that its constructor fills with an argument's address (1.6.294), `return C(x);' over `C(int &a) : q(&a)'
 ck_borrows_from(stmt_expr(B), St, P) :- ck_block_value(B, E), !, ck_borrows_from(E, St, P).   % ... a block of declarations alone, then its value (1.6.22)
 ck_borrows_from(stmt_expr(block(Is)), St, P) :- append(_, [expr(_, E)], Is), !, ck_borrows_from(E, St, P).
 %% A CLOSURE THAT A FUNCTION OF THE PROGRAM GIVES BACK HOLDS WHAT IT CAPTURED OF THE ARGUMENTS, by its flows (1.6.294; [expr.prim.lambda.capture]/10): `add(std::string("a"))("b")("c")' over `[](auto a) { return [a](auto b)
@@ -4059,7 +4059,8 @@ ck_no_escape(E, St) :- ( E = id(N) ; E = move(id(N)) ), atom(N), ( nb_current('$
 ck_no_escape(E, St) :-
     nb_getval('$ck_ret_tie', RT),
     (   nb_getval('$ck_ret', Ret), ck_ref_as_ptr(Ret, RP), RP \== Ret                 % C++: a reference result is a pointer out
-    ->  (   E = id(N), ck_is_ref(N) -> ( ck_state(St, N, borrow(P)) -> ck_ret_borrow(St, P, RT, N, borrowed_from(P)) ; true )
+    ->  (   ck_ret_temp(E, Ret) -> ck_fail(borrow_escapes, 'a temporary', reference_to_local(E))   % (1.6.300)
+        ;   E = id(N), ck_is_ref(N) -> ( ck_state(St, N, borrow(P)) -> ck_ret_borrow(St, P, RT, N, borrowed_from(P)) ; true )
         ;   ck_lvalue_form(E), ck_storage_base(E, B), ck_is_local(B), \+ ck_is_ref(B), ( ck_is_param(B) -> ck_param_storage(B) ; true ) -> ck_fail(borrow_escapes, B, reference_to_local(E))   % a parameter by value too (0.217): `int &f(int n) { return n; }'
         ;   true )
     ;   E = id(N), ck_is_ref(N) -> true                                                % a value out of the referent
@@ -4068,8 +4069,25 @@ ck_no_escape(E, St) :-
     ;   E = id(N), ck_state(St, N, dangling(P)) -> ck_fail_dangling(N, P)
     ;   E = id(N), ck_state(St, N, borrow(P)) -> ( ck_local_type(N, T), ck_borrowing_type(T) -> ck_ret_borrow(St, P, RT, N, borrowed_from(P)) ; true )
     ;   ck_array_typed(E), catch(ck_storage_base(E, B), _, fail), ck_is_local(B), \+ ck_is_param(B), \+ ck_is_static(B) -> ck_fail(borrow_escapes, B, E)   % A LOCAL'S ARRAY RETURNED DECAYS TO A POINTER INTO IT (1.6.35; C17 6.3.2.1/3): `char buf[8]; return buf;' and a local record's array member were built, the caller reading a dead frame
+    ;   RT == none, ck_ctor_made(E, St, P), \+ ck_short_lived(P), \+ ck_state(St, P, dangling(_)) -> true   % an iterator over the object's own field, `Iter begin() const { return Iter(p); }', which 1.6.294 refused with a local's address (1.6.300)
     ;   ck_ref_view(E, EV), ccl_type_of(EV, T), ck_borrowing_type(T), ck_borrows_from(E, St, P) -> ck_ret_borrow(St, P, RT, P, E)   % the value's type with each reference its referent (1.6.23): `return cr + 1;' over `const int &cr = x;' is an int
     ;   true ).
+%% A REFERENCE THAT A FUNCTION RETURNS BOUND TO A TEMPORARY DANGLES ([class.temporary]/6.2; 1.6.300): `const int &f() { return 1; }', `const S &g() { return S{1}; }' and `const double &h(const int &i) { return i; }', whose i converts, were taken
+%% with no word, where a reference to a local was refused
+ck_ret_temp(E, Ret) :- ck_temp_value(E, Ret), !.
+ck_temp_value(E, _) :- compound(E), functor(E, F, _), memberchk(F, [int, uint, long, ulong, llong, ullong, int128, float, chr, bool, neg, pos, not, bitnot, postinc, postdec, sizeof, sizeof_type, compound_lit]), !.
+ck_temp_value(bin(_, _, _), _) :- !.
+ck_temp_value(nullptr, _) :- !.
+ck_temp_value(addr(_), _) :- !.
+ck_temp_value(cast(T, _), _) :- T \= ref(_, _), T \= rref(_, _), !.
+ck_temp_value(ccast(_, T, _), _) :- T \= ref(_, _), T \= rref(_, _), !.
+ck_temp_value(call(F, _), _) :- ck_callee_sig(F, fn(R, _, _)), nonvar(R), R \= ref(_, _), R \= rref(_, _), !.
+ck_temp_value(stmt_expr(block(Is)), Ret) :- is_list(Is), last(Is, expr(_, X)), ( X = id(N) -> atom(N), sub_atom(N, 0, _, _, '$tmp'), member(declaration(_, _, T, [var(N, _, _)]), Is), T \= ref(_, _), T \= rref(_, _) ; ck_temp_value(X, Ret) ), !.
+%% ... an object of another scalar type converts, and the reference names the converted value
+ck_temp_value(E, Ret) :- ck_lvalue_form(E), ( Ret = ref(_, T0) ; Ret = rref(_, T0) ), catch(ccl_resolve_type(T0, T1), _, fail), ck_plain_scalar(T1, K1), ( ck_ref_view(E, E1) -> true ; E1 = E ), catch(ccl_type_of(E1, T2), _, fail), T2 \== unknown, ccl_unref(T2, T3), catch(ccl_resolve_type(T3, T4), _, fail), ck_plain_scalar(T4, K2), K1 \== K2, !.
+ck_plain_scalar(base(_, S), K) :- \+ ( member(X, S), compound(X) ), ccl_is_arith(base([], S)), cpp_ics_type(base([], S), b(_, arith(K))).   % (`signed int' is int)
+%% ... a class's object that its constructor fills with an argument's address (1.6.294)
+ck_ctor_made(stmt_expr(block(Is)), St, P) :- ccl_lang(cpp), append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$tmp', _, N), member(expr(_, call(id(F), [addr(id(N0))|As])), Is), N0 == N, atom(F), \+ ck_library_fn(F), ck_ctor_holds(F, As, St, P), !.
 %% a local of a ccllib instance whose elements borrow (1.6.153, ck_ccl_borrowing_fn/2)
 ck_ccl_borrowing_obj(N) :- catch(ccl_type_of(id(N), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), ccl_inst_type_name(R, IN),
     nb_current('$ccl_instances', Is), memberchk(borrows(IN), Is), !.

@@ -1,0 +1,1 @@
+gr_f3.cpp:1: error: a borrow leaves the function: 'a temporary' in reference_to_local(id(i)) (function f)

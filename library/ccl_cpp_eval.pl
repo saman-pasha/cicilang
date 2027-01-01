@@ -299,7 +299,7 @@ cpp_eval_drop(K, [_|E0], E) :- K1 is K - 1, cpp_eval_drop(K1, E0, E).
 %% A STATEMENT THAT READS A PARAMETER, WHERE NO CALL IS SEEN, IS PASSED (1.6.276, as clang's checkingPotentialConstantExpression keeps on): `constexpr int f(int t) { int k = t; return g(2); }' is never a constant,
 %% whatever t is, and had no word. A declaration, its constructor's call and a plain assignment are passed so; what they give has a value that is not seen, and a later read of it stops the evaluation with no word
 cpp_eval_passed(S, Env0, Env) :- ( nb_current('$cpp_eval_why', Y) -> Y == none ; true ), ( S = declaration(_, _, _, Vs), is_list(Vs) ; S = expr(_, assign('=', _, _)) ; S = expr(_, call(id(_), [addr(id(_))|_])) ), !, cpp_eval_unseen_in(S), cpp_eval_passed_names(S, Ns),
-    ( nb_current('$cpp_eval_passed', Ns0) -> true ; Ns0 = [] ), append(Ns, Ns0, Ns1), nb_setval('$cpp_eval_passed', Ns1), ( S = expr(_, _) -> Env = Env0, cpp_eval_passed_objs(Ns, Env0) ; cpp_eval_passed_vars(Vs, Env0, Env) ).
+    ( nb_current('$cpp_eval_passed', Ns0) -> true ; Ns0 = [] ), append(Ns, Ns0, Ns1), nb_setval('$cpp_eval_passed', Ns1), ( S = expr(_, E9) -> Env = Env0, cpp_eval_passed_objs(Ns, Env0), ( E9 = assign('=', P9, _), \+ P9 = id(_), cpp_eval_unfaulted(cpp_eval_store(P9, '$unseen'(param), Env0, _)) -> true ; true ) ; cpp_eval_passed_vars(Vs, Env0, Env) ).   % (a member's value too, which the constructor's later initializers read, 1.6.300: `constexpr A(int i) : v(i), w(v ? v : throw 1) {}' was refused)
 cpp_eval_unseen_in(S) :- ( nb_current('$cpp_eval_callers', [fr(_, Ps, _, _, _)|_]) -> true ; Ps = [] ), ( nb_current('$cpp_eval_passed', Ns0) -> true ; Ns0 = [] ), ck_sub_term(X, S), nonvar(X), X = id(N1), ( memberchk(N1, Ns0) -> true ; member(P, Ps), arg(2, P, N2), N2 == N1 ), !.
 cpp_eval_passed_objs([], _).
 cpp_eval_passed_objs([N|Ns], Env) :- ( N \== this, memberchk(N-'$cell'(Id), Env) -> cpp_ec_put(Id, '$unseen'(param)) ; true ), cpp_eval_passed_objs(Ns, Env).
@@ -379,7 +379,8 @@ cpp_eval_decls([var(N, T, Init)|Vs], Env0, Env) :- atom(N), \+ ccl_resolve_type(
 cpp_eval_unwritten(N, V) :- ( sub_atom(N, 0, 1, _, '$') -> V = 0 ; ( nb_current('$cpp_eval_line', L) -> true ; L = 0 ), V = '$undef'(N, L) ).
 %% an expression with its effects: the assignments and the increments change the environment, the rest folds
 cpp_eval_effect(assign('=', P, E), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_effect(E, Env0, Env1, V0), cpp_eval_place_conv(P, E, Env1, Env0, V0, V), cpp_eval_store(P, V, Env1, Env).
-cpp_eval_effect(assign(Op, P, E), Env0, Env, V) :- cpp_eval_placeish(P), atom_concat(BinOp, '=', Op), !, cpp_eval_effect(E, Env0, Env1, RV), cpp_eval_place(P, Env1, LV), cpp_eval_binop(BinOp, P, LV, E, RV, Env1, V0), cpp_eval_place_conv(P, E, Env1, Env0, V0, V), cpp_eval_store(P, V, Env1, Env).
+cpp_eval_effect(assign(Op, P0, E), Env0, Env, V) :- cpp_eval_placeish(P0), atom_concat(BinOp, '=', Op), !, cpp_eval_effect(E, Env0, Env1, RV), ( cpp_eval_moves(P0) -> cpp_eval_once(P0, Env1, P) ; P = P0 ), cpp_eval_place(P, Env1, LV), cpp_eval_binop(BinOp, P, LV, E, RV, Env1, V0), cpp_eval_place_conv(P, E, Env1, Env0, V0, V), cpp_eval_store(P, V, Env1, Env).
+cpp_eval_effect(S, Env0, Env, V) :- ( S = preinc(P), S1 = preinc(P1) ; S = predec(P), S1 = predec(P1) ; S = postinc(P), S1 = postinc(P1) ; S = postdec(P), S1 = postdec(P1) ), cpp_eval_placeish(P), cpp_eval_moves(P), !, cpp_eval_once(P, Env0, P1), cpp_eval_effect(S1, Env0, Env, V).
 cpp_eval_effect(preinc(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V0), cpp_eval_add(V0, 1, V1), cpp_eval_stepped(P, Env0, V1, V), cpp_eval_store(P, V, Env0, Env).
 cpp_eval_effect(predec(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V0), cpp_eval_add(V0, -1, V1), cpp_eval_stepped(P, Env0, V1, V), cpp_eval_store(P, V, Env0, Env).
 cpp_eval_effect(postinc(P), Env0, Env, V) :- cpp_eval_placeish(P), !, cpp_eval_place(P, Env0, V), cpp_eval_add(V, 1, V1), cpp_eval_stepped(P, Env0, V1, V2), cpp_eval_store(P, V2, Env0, Env).
@@ -393,6 +394,9 @@ cpp_eval_effect(bin(Op, A, B), Env0, Env, V) :- cpp_eval_side_effects(A), !, cpp
 cpp_eval_effect(bin(Op, A, B), Env0, Env, V) :- cpp_eval_side_effects(B), !, cpp_eval_effect(A, Env0, Env1, AV), cpp_eval_effect(B, Env1, Env, BV), cpp_eval_values_op(Op, A, AV, B, BV, Env, V).
 cpp_eval_effect(cast(T, E), Env0, Env, V) :- cpp_eval_side_effects(E), !, cpp_eval_effect(E, Env0, Env, V0), ( T = base(_, [void]) -> V = V0 ; cpp_eval_conv_ptr(T, E, Env0, V0, V) ).   % ... of the cast's type (1.6.196): `(unsigned char)(x += 300)' was the whole value
 cpp_eval_effect(E, Env, Env, V) :- cpp_eval_expr(E, Env, V).
+%% ... A PLACE WHOSE EVALUATION DOES SOMETHING IS EVALUATED ONCE ([expr.ass]/7; 1.6.300): `a[i++] += x' and `a[next(n)]++' found the element twice, for the read and for the write, and wrote another than the run time's, with no word
+cpp_eval_moves(P) :- ( compound(P), functor(P, F, _), memberchk(F, [cond, comma, preinc, predec, assign, call]) -> true ; cpp_eval_side_effects(P) -> true ; ck_sub_term(X, P), compound(X), X = call(_, _) ), P \= '$at'(_, _), !.
+cpp_eval_once(P, Env, '$at'(A, T)) :- cpp_eval_addr(P, Env, A), !, ( cpp_eval_type_of(P, Env, T0) -> T = T0 ; T = none ).
 %% A STORED VALUE IS OF ITS PLACE'S TYPE, A STEP'S AND A BIT-FIELD'S TOO (1.6.196; [expr.pre.incr]/1, [class.bit]/1): `v--' over an unsigned 0 kept -1,
 %% `s++' over a signed char 127 kept 128, and `v.a = 9' over `unsigned a : 3' was 9 in a constant and 1 at run time
 cpp_eval_stepped(_, _, V, V) :- integer(V), V >= 0, V < 2, !.
@@ -902,6 +906,14 @@ cpp_eval_placeish(arrow(_, _)).
 cpp_eval_placeish(ccast(_, ref(_, _), P)) :- cpp_eval_placeish(P).   % `const_cast<int &>(a) = 2' (1.6.291)
 cpp_eval_placeish(cast(ref(_, _), P)) :- cpp_eval_placeish(P).
 cpp_eval_placeish(deref(_)).   % EVERY `*p' IS A PLACE (0.258; [expr.unary.op]/1), its address the pointer's value: `*(unsigned long *)(raw + 0) = n', an array new's cookie, and `*(p + 1) = v' were no assignment
+%% ... a conditional of two places, a comma's right side, an assignment and a prefix step ([expr.cond]/4, [expr.comma]/1, [expr.ass]/1, [expr.pre.incr]/1; 1.6.300): `int &q = c ? x : y; q = 9;' and `return c ? a : b;' of a function that returns a
+%% reference bound a copy of the value, so a write through it was lost, and the constant was another value than the run time's, with no word
+cpp_eval_placeish(cond(_, A, B)) :- cpp_eval_placeish(A), cpp_eval_placeish(B).
+cpp_eval_placeish(comma(_, B)) :- cpp_eval_placeish(B).
+cpp_eval_placeish(preinc(P)) :- cpp_eval_placeish(P).
+cpp_eval_placeish(predec(P)) :- cpp_eval_placeish(P).
+cpp_eval_placeish(assign(_, P, _)) :- cpp_eval_placeish(P).
+cpp_eval_placeish('$at'(_, _)).
 cpp_eval_placeish(call(id(F), _)) :- cpp_eval_ref_fn(F).   % A CALL OF A FUNCTION THAT RETURNS A REFERENCE IS A PLACE TO STORE THROUGH (0.201): `__partial_sums[__i] = __running_sum;' over a std::array in <mdspan>'s `__static_partial_sums', and `constexpr std::array<int, 3> r = f();' over such a store was a run-time initialization
 %% THE ADDRESS OF A PLACE (0.99): a name's cell (an alias: what it aliases; a const global: a cell holding its value, one
 %% per fold), an element (the array's address one step deeper, or a pointer's value stepped), a member, `p->f', `*p'
@@ -919,6 +931,10 @@ cpp_eval_addr(arrow(P, F), Env, A) :- cpp_eval_expr(P, Env, A0), ( A0 == 0 -> cp
 cpp_eval_addr(deref(X), Env, A) :- cpp_eval_memptr_addr(X, Env, A0), !, A = A0.
 cpp_eval_addr(deref(P), Env, A) :- cpp_eval_expr(P, Env, A), ( A == 0 -> cpp_eval_fault(null) ; A = ptr(_, _) ).
 cpp_eval_addr(move(E), Env, A) :- cpp_eval_addr(E, Env, A).
+cpp_eval_addr('$at'(A, _), _, A).
+cpp_eval_addr(cond(C, X, Y), Env, A) :- cpp_eval_placeish(X), cpp_eval_placeish(Y), !, cpp_eval_effect(C, Env, Env1, CV), ( \+ cpp_eval_false(CV) -> cpp_eval_addr(X, Env1, A) ; cpp_eval_addr(Y, Env1, A) ).
+cpp_eval_addr(comma(X, Y), Env, A) :- cpp_eval_placeish(Y), !, cpp_eval_effect(X, Env, Env1, _), cpp_eval_addr(Y, Env1, A).
+cpp_eval_addr(E, Env, A) :- ( E = preinc(P), E1 = preinc(P1) ; E = predec(P), E1 = predec(P1) ; E = assign(Op, P, R), E1 = assign(Op, P1, R) ), cpp_eval_placeish(P), !, ( cpp_eval_moves(P) -> cpp_eval_once(P, Env, P1) ; P1 = P ), cpp_eval_effect(E1, Env, Env1, _), cpp_eval_addr(P1, Env1, A).
 cpp_eval_addr(ccast(_, T, E), Env, ptr(C, Path1)) :- cpp_eval_ref_type(T), cpp_eval_addr(E, Env, ptr(C, Path)), cpp_eval_base_path(T, E, Env, Hops), !, append(Path, Hops, Path1).   % A CAST TO A BASE'S REFERENCE names the base sub-object (0.168): libc++'s `std::get<I>(t)' is `static_cast<__tuple_leaf<I, T> &>(t.__base_).get()', the I-th leaf a later base of `__tuple_impl', and the cast named the whole object, which has no `__value_' of its own
 cpp_eval_addr(ccast(_, T, E), Env, A) :- cpp_eval_ref_type(T), cpp_eval_addr(E, Env, A).
 cpp_eval_addr(ccast(_, T, E), Env, A) :- cpp_eval_ref_type(T), cpp_eval_temp_type(E, _), cpp_eval_arg(T, E, Env, V0), cpp_eval_conv_val(T, E, Env, V0, '$val'(A)).   % a temporary's base (1.6.214): `static_cast<const B &>(mk()).b'
@@ -956,7 +972,7 @@ cpp_eval_static_cell(N, Id) :- atom(N), cpp_static_split(N, C, SN), '$cpp_sinit'
     ;   nb_setval('$cpp_temps', Ts), fail ),
     cpp_ec_new(V, Id), assertz('$cpp_scell'(N, Id)).
 cpp_static_split(N, C, SN) :- atomic_list_concat(Ps, '.', N), Ps = [_, _|_], append(CPs, [SN], Ps), SN \== '', !, atomic_list_concat(CPs, '.', C).   % the name SPLIT ONCE (0.165): it searched the name for each dot and each suffix for another, a million times in a std::visit build
-cpp_eval_load(ptr(cell(Id), Path), V) :- cpp_ec_get(Id, W), W \= '$unseen'(_), ( W == freed -> cpp_eval_fault(uaf) ; true ), cpp_eval_at(W, Path, V), ( V = '$undef'(N, L) -> cpp_eval_fault(uninit(N, L)) ; true ).
+cpp_eval_load(ptr(cell(Id), Path), V) :- cpp_ec_get(Id, W), W \= '$unseen'(_), ( W == freed -> cpp_eval_fault(uaf) ; true ), cpp_eval_at(W, Path, V), V \= '$unseen'(_), ( V = '$undef'(N, L) -> cpp_eval_fault(uninit(N, L)) ; true ).
 %% THE SHAPE AT A PLACE, for its address alone (0.257): what it holds, or -- down an inactive union member, which a store begins
 %% (cpp_eval_upd/4) -- that member's type's zero value; a read of it is no constant expression still (cpp_eval_at/3)
 cpp_eval_shape(ptr(cell(Id), Path), V) :- cpp_ec_get(Id, W), cpp_eval_shape_at(W, Path, V).
@@ -1028,6 +1044,11 @@ cpp_eval_type_of(deref(E), Env, ET) :- cpp_eval_type_of(E, Env, T), ( ccl_resolv
 cpp_eval_type_of(member(E, F), Env, MT) :- cpp_eval_type_of(E, Env, T0), ( cpp_eval_ref_type(T0) -> T0 =.. [_, _, T] ; T = T0 ), cpp_eval_agg_kind(T, K), arg(1, K, Ms), is_list(Ms), memberchk(member(MT, F, _), Ms), !.   % a reference's member is its referent's (0.168)
 cpp_eval_type_of(arrow(E, F), Env, MT) :- cpp_eval_type_of(E, Env, T), ccl_resolve_type(T, ptr(_, PT)), cpp_eval_agg_kind(PT, K), arg(1, K, Ms), is_list(Ms), memberchk(member(MT, F, _), Ms), !.
 cpp_eval_type_of(id(N), Env, T) :- atom(N), nb_getval('$cpp_in_lib', no), \+ memberchk(N-_, Env), ( nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, F), ccl_fr_in(F, '$lagg'(N), agg(T0, _)) -> T = T0 ; atom_concat('$cpp_gagg:', N, K), nb_current(K, G), arg(1, G, T0) -> T = T0 ; ccl_type_of(id(N), T), T \== unknown ), !.   % the file's or the block's own object (1.6.214), whose base's part a reference binds
+cpp_eval_type_of('$at'(_, T), _, T) :- T \== none, !.
+cpp_eval_type_of(cond(_, A, B), Env, T) :- cpp_eval_placeish(A), cpp_eval_placeish(B), cpp_eval_type_of(A, Env, T), !.
+cpp_eval_type_of(comma(_, B), Env, T) :- cpp_eval_type_of(B, Env, T), !.
+cpp_eval_type_of(E, Env, T) :- ( E = preinc(P) ; E = predec(P) ; E = assign(_, P, _) ), cpp_eval_type_of(P, Env, T), !.
+cpp_eval_type_of(call(id(F), _), _, T) :- cpp_eval_ref_fn(F), cpp_eval_ret_type(F, T0), cpp_eval_unref(T0, T), !.
 cpp_eval_place(P, Env, V) :- cpp_eval_addr(P, Env, A), cpp_eval_load(A, V).
 %% A REFERENCE MEMBER NAMES ITS REFERENT (0.168): its slot holds the address it was bound to -- a closure's `$this' and its
 %% captures by reference, built as a compound literal of addresses -- so the place `x.r' is that address; the tuple

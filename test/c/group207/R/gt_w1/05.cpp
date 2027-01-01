@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); template <class T> struct V { T t; }; template <class T> int f(V<T>) { return 1; } template <class T> int f(V<T> &&) { return 2; } int main() { printf("%d\n", f(V<int>())); return 0; }

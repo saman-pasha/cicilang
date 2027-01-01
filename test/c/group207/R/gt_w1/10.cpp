@@ -1,0 +1,1 @@
+template <class A, class B> struct X { static const int v = 0; }; template <class T, class U> struct X<const U, T> { static const int v = 1; }; template <class T, class W> struct X<const T, W> { static const int v = 2; }; int a = X<const int, char>::v;
