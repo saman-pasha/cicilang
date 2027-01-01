@@ -1781,7 +1781,7 @@ cpp_rc_unk(I, _, I, [], []).
 cpp_rc_unk_fn(I, I1, Gs) :- ( ( I = function(_, _, R0, N, _, _, _), I1 = function(_, _, R, _, _, _, _) ; I = declaration(_, _, _, [var(N, fn(R0, _, _), _)]), I1 = declaration(_, _, _, [var(_, fn(R, _, _), _)]) ), atom(N), R \== R0 -> Gs = [N] ; Gs = [] ).
 %% ... the declarations of a template's body, which no instance may walk: the names that the body and the class declare are none of them
 cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex0, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), cpp_rc_unk_scope(N, Ex00), !, append(Ex00, Ex0, Ex), cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, Fs).
-cpp_rc_unk_body(declare(L, base(Q, [class(K, C, Bs, Ms0)])), Ex0, declare(L, base(Q, [class(K, C, Bs, Ms)])), Fs) :- is_list(Ms0), \+ ( member(base(_, Bn), Bs), \+ atom(Bn) ), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs).
+cpp_rc_unk_body(declare(L, base(Q, [class(K, C, Bs, Ms0)])), Ex0, declare(L, base(Q, [class(K, C, Bs, Ms)])), Fs) :- is_list(Ms0), \+ ( member(base(_, Bn), Bs), \+ atom(Bn) ), !, cpp_members_own_names(Ms0, Ex1), cpp_members_value_names(Ms0, Ex2), append([[C], Ex1, Ex2, Ex0], Ex), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs).
 cpp_rc_unk_body(I, _, I, []).
 cpp_rc_unk_bodies([], _, [], []).
 cpp_rc_unk_bodies([M0|Ms0], Ex, [M|Ms], Fs) :- ( M0 = method(L, Qs, R, N, Ps, V, B0), compound(B0) -> cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, F), M = method(L, Qs, R, N, Ps, V, B) ; M = M0, F = [] ), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs1), append(F, Fs1, Fs).
@@ -1793,7 +1793,7 @@ cpp_rc_unk_text(X0, Ex, X, Fs) :- X0 =.. [G|As0], cpp_rc_unk_text(As0, Ex, As, F
 %% ... AND A MEMBER DEFINED OUT OF ITS CLASS TEMPLATE LOOKS ITS NAMES UP IN THE CLASS (1.6.218; [basic.lookup.unqual]/8): `template <class T> int Q<T>::o(int j) { vt v; ... }'
 %% over `typedef T vt;' of Q was `unknown type name 'vt'', a valid program refused. The names are those of each class of the path, its
 %% partial and full specializations' too; a class that is not found, or that has a template's instance as its base, has no word of its bodies
-cpp_rc_unk_scope(scoped(P, _), Ex) :- !, cpp_rc_unk_path(P, Mss), Mss \== [], findall(E, ( member(Ms, Mss), cpp_members_own_names(Ms, Es), member(E, Es) ), Ex).
+cpp_rc_unk_scope(scoped(P, _), Ex) :- !, cpp_rc_unk_path(P, Mss), Mss \== [], findall(E, ( member(Ms, Mss), ( cpp_members_own_names(Ms, Es) ; cpp_members_value_names(Ms, Es) ), member(E, Es) ), Ex).
 cpp_rc_unk_scope(_, []).
 cpp_rc_unk_path(P, Mss) :- append(_, [X|Rest], P), ( X = tmpl(C, _) -> true ; X = C, atom(C) ), atom(C), findall(Bs-Ms, ( ( catch('$cpp_tmpl'(C, _, I), _, fail) ; catch('$cpp_spec'(C, _, _, I), _, fail) ), cpp_rc_unk_class(I, C, Bs, Ms) ), Ds), Ds \== [], !,
     \+ ( member(Bs1-_, Ds), member(base(_, Bn), Bs1), \+ atom(Bn) ), findall(Ms1, member(_-Ms1, Ds), Mss0), cpp_rc_unk_inner(Rest, Mss0, Mss).
@@ -1829,7 +1829,7 @@ cpp_rc_unk_ps([], _, _, [], [], []).
 cpp_rc_unk_ps([P0|Ps0], Ex, L, [P|Ps], Fs, Ns) :- ( compound(P0), P0 =.. [param, T0, N|As] -> cpp_rc_unk_t(T0, Ex, L, T, F), P =.. [param, T, N|As] ; P = P0, F = [], N = anon ), cpp_rc_unk_ps(Ps0, Ex, L, Ps, Fs1, Ns1), append(F, Fs1, Fs), ( F \== [], atom(N), N \== anon -> Ns = [N|Ns1] ; Ns = Ns1 ).
 cpp_rc_unk_ms([], _, _, [], []).
 cpp_rc_unk_ms([M0|Ms0], L, Ex, [M|Ms], Fs) :- ( compound(M0), cpp_unknown_member_line(L, M0, ML), cpp_rc_unk_m(M0, ML, Ex, M, F0) -> true ; M = M0, F0 = [] ),
-    ( F0 = [_-_], M0 = member(_, N, _), atom(N), F0 = [Lf-_], cpp_rc_after_comma(Lf, N) -> F = [] ; F = F0 ), cpp_rc_unk_ms(Ms0, L, Ex, Ms, Fs1), append(F, Fs1, Fs).   % (a member's declaration of several names says its type once, 1.6.214)
+    ( F0 = [_-_], M0 = member(_, N, _), atom(N), F0 = [Lf-_], cpp_rc_after_comma(Lf, N) -> F = [] ; F = F0 ), cpp_members_value_names([M0], Vn), append(Vn, Ex, Ex1), cpp_rc_unk_ms(Ms0, L, Ex1, Ms, Fs1), append(F, Fs1, Fs).   % (a member's declaration of several names says its type once, 1.6.214)
 cpp_rc_unk_m(member(T0, N, W), L, Ex, member(T, N, W), F) :- cpp_rc_unk_t(T0, Ex, L, T, F).
 cpp_rc_unk_m(method(ML, Qs, R0, N, Ps0, V, B), L, Ex, method(ML, Qs, R, N, Ps, V, B), F) :- cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, F, _).
 cpp_rc_unk_m(ctor(ML, Qs, Ps0, Is, B), L, Ex, ctor(ML, Qs, Ps, Is, B), F) :- cpp_rc_unk_ps(Ps0, Ex, L, Ps, F, _).
@@ -2947,11 +2947,14 @@ cpp_nsh_tab(t, '$ccl_nsh_t').
 cpp_nsh_tab(v, '$ccl_nsh_v').
 cpp_nsh_tab(m, '$ccl_nsh_p').
 cpp_nsh_tab(s, '$ccl_nsh_s').
-cpp_nsh_open :- nb_setval('$ccl_nsh_adl', []), ccl_nm_open('$ccl_nsh_tf'), ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), ccl_nm_open('$ccl_nsh_f'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
+cpp_nsh_tab(a, '$ccl_nsh_a').
+cpp_nsh_open :- nb_setval('$ccl_nsh_adl', []), ccl_nm_open('$ccl_nsh_a'), ccl_nm_open('$ccl_nsh_tf'), ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), ccl_nm_open('$ccl_nsh_f'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
 cpp_nsh_text :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_prog_text.
 cpp_nsh_put(_, N, _) :- sub_atom(N, 0, _, _, '$'), !.   % (the read's own, `$rc_num')
 cpp_nsh_put(K, N, P) :- cpp_nsh_tab(K, T), ( ccl_nm_get(T, N, Ps) -> true ; Ps = [] ), ( memberchk(P, Ps) -> true ; ccl_nm_put(T, N, [P|Ps]), nb_getval('$ccl_nsh_any', A), ( memberchk(N, A) -> true ; nb_setval('$ccl_nsh_any', [N|A]) ) ).
 cpp_nsh_else(N) :- ccl_nm_put('$ccl_nsh_e', N, yes).
+%% ... a namespace's alias, which its block, its namespace or the file sees (1.6.290)
+cpp_nsh_alias(N) :- ( atom(N), cpp_nsh_text -> ( ccl_in_block -> ccl_fr_add('$ccl_scope', '$nsa'(N)-yes) ; ccl_ns_path_now(P), ( P == [] -> cpp_nsh_else(N) ; cpp_nsh_put(a, N, P) ) ) ; true ).
 %% ... a type's name that the program's text puts among the types, and whether something had it there before
 cpp_nsh_env(N) :- ( cpp_nsh_text -> ccl_nm_put('$ccl_nsh_m', N, yes) ; true ).
 %% ... a template's, whose set the next file of a command finds as the last one left it: the names of the program's text there are the program's again
@@ -2996,7 +2999,7 @@ cpp_nsh_used(U) :- ( cpp_nsh_text -> ( U = namespace(Q) -> ( Q = scoped(P0, N) -
 cpp_nsh(K, N, Ps) :- atom(N), ccl_lang(cpp), ccl_use_here(_), findall(P, ( ( K == v -> member(K1, [v, t, m]) ; K1 = K ), cpp_nsh_tab(K1, T), ccl_nm_get(T, N, Ps0), member(P, Ps0) ), Ps), Ps = [P1|_], \+ nb_current('$ccl_use_off', o(yes)),   % (a library's own text is asked nothing, before the tables, 1.6.224)
    
     ( ( K \== s, ccl_nm_get('$ccl_nsh_p', N, _) ; ccl_nm_get('$ccl_nsh_t', N, _) ) -> ccl_nm_get('$ccl_nsh_m', N, _) ; true ), \+ ccl_nm_get('$ccl_nsh_e', N, _), \+ ccl_nm_get('$ccl_prog_names', N, _), cpp_nsh_here(H0), \+ append(P1, _, H0), ccl_ns_open_path(H0, H), nb_getval('$ccl_nsh_used', Us), \+ memberchk(name(N), Us), ( nb_current('$ccl_nsq', d(D)) -> true ; D = [] ),
-    \+ ( member(P, Ps), cpp_nsh_seen(P, H, D, Us) ), \+ cpp_nsh_inherits(D, N), \+ ccl_fr_find('$ccl_scope', N, _), \+ ccl_value_param(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ( memberchk(N, Fs) ; Fs \== [], ccl_nm_get('$ccl_nsh_b', N, _) ) ), \+ ( nb_current('$ccl_use_pending', p(Pd)), memberchk(N, Pd) ), \+ ( nb_current('$ccl_tpnames', Tp), member(Ns, Tp), memberchk(N, Ns) ), \+ ( nb_current('$ccl_tp_open', o(To)), memberchk(N, To) ).   % (a template's own, in its head too: `template <class T, T V>' beside a class's enumeration T, 1.6.214)
+    \+ ( member(P, Ps), cpp_nsh_seen(P, H, D, Us) ), \+ cpp_nsh_inherits(D, N), \+ ccl_fr_find('$ccl_scope', N, _), \+ ccl_fr_find('$ccl_scope', '$nsa'(N), _), \+ ( ccl_nm_get('$ccl_nsh_a', N, As), member(A, As), cpp_nsh_seen(A, H, D, Us) ), \+ ccl_value_param(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ( memberchk(N, Fs) ; Fs \== [], ccl_nm_get('$ccl_nsh_b', N, _) ) ), \+ ( nb_current('$ccl_use_pending', p(Pd)), memberchk(N, Pd) ), \+ ( nb_current('$ccl_tpnames', Tp), member(Ns, Tp), memberchk(N, Ns) ), \+ ( nb_current('$ccl_tp_open', o(To)), memberchk(N, To) ).   % (a template's own, in its head too: `template <class T, T V>' beside a class's enumeration T, 1.6.214)
 %% ... or that the class of the declarator, or one around it, inherits (1.6.266; [basic.lookup.unqual]/8, [class.member.lookup]): `void B::go(Ver v) { ... }' over `struct A { enum Ver { X, Y }; };
 %% struct B : A { void go(Ver); };' was `unknown type name 'Ver'; did you mean 'A::Ver'?': the class's body saw its base's names, and a member's declarator out of it saw the names of the class's own path alone
 cpp_nsh_inherits(D, N) :- D = [_|_], ccl_cls_key_enc(E), append(P, _, D), P = [_|_], ccl_cls_known_path(E, P, Ns, _), memberchk(N, Ns), !.

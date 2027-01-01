@@ -1,0 +1,28 @@
+extern "C" int printf(const char *, ...);
+struct A1 { virtual ~A1() = default; constexpr virtual int f1() const { return 1; } int a1 = 1; }; struct B1 { virtual ~B1() = default; constexpr virtual int g1() const { return 2; } int b1 = 2; }; struct D1 : A1, B1 { constexpr int g1() const override { return 20 + b1; } constexpr int f1() const override { return 10; } int d1 = 3; };
+constexpr int u1() { D1 d1; B1 *pb1 = &d1; return (pb1 == &d1); } static_assert(u1() == 1);
+struct A2 { virtual ~A2() = default; constexpr virtual int f2() const { return 1; } int a2 = 1; }; struct B2 { virtual ~B2() = default; constexpr virtual int g2() const { return 2; } int b2 = 2; }; struct D2 : A2, B2 { constexpr int g2() const override { return 20 + b2; } constexpr int f2() const override { return 10; } int d2 = 3; };
+constexpr int u2() { D2 d2; B2 *pb2 = &d2; return static_cast<D2 *>(pb2) == &d2; } static_assert(u2() == 1);
+struct A3 { virtual ~A3() = default; constexpr virtual int f3() const { return 1; } int a3 = 1; }; struct B3 { virtual ~B3() = default; constexpr virtual int g3() const { return 2; } int b3 = 2; }; struct D3 : A3, B3 { constexpr int g3() const override { return 20 + b3; } constexpr int f3() const override { return 10; } int d3 = 3; };
+constexpr int u3() { D3 d3; const B3 &rb3 = d3; return rb3.g3(); } static_assert(u3() == 22);
+struct A4 { virtual ~A4() = default; constexpr virtual int f4() const { return 1; } int a4 = 1; }; struct B4 { virtual ~B4() = default; constexpr virtual int g4() const { return 2; } int b4 = 2; }; struct D4 : A4, B4 { constexpr int g4() const override { return 20 + b4; } constexpr int f4() const override { return 10; } int d4 = 3; };
+constexpr int u4() { D4 d4; const A4 &ra4 = d4; return ra4.f4(); } static_assert(u4() == 10);
+struct A5 { virtual ~A5() = default; constexpr virtual int f5() const { return 1; } int a5 = 1; }; struct B5 { virtual ~B5() = default; constexpr virtual int g5() const { return 2; } int b5 = 2; }; struct D5 : A5, B5 { constexpr int g5() const override { return 20 + b5; } constexpr int f5() const override { return 10; } int d5 = 3; };
+constexpr int u5() { D5 d5; B5 *pb5 = &d5; return pb5->b5; } static_assert(u5() == 2);
+struct A6 { constexpr virtual int f6() const { return 1; } int a6 = 1; constexpr virtual ~A6() = default; }; struct B6 { constexpr virtual int g6() const { return 2; } int b6 = 2; constexpr virtual ~B6() = default; }; struct D6 : A6, B6 { constexpr int g6() const override { return 20 + b6 + a6; } }; struct Z6 { constexpr virtual int z6() const { return 3; } constexpr virtual ~Z6() = default; }; struct E6 : Z6, D6 { int e6 = 5; constexpr int g6() const override { return e6 + b6 + z6(); } constexpr int f6() const override { return e6 * 100; } };
+constexpr int u6() { E6 e6; const B6 &rb6 = e6; const A6 &ra6 = e6; const Z6 &rz6 = e6; const D6 &rd6 = e6; return rb6.g6() + ra6.f6() + rz6.z6() + rd6.g6() + rd6.f6(); } static_assert(u6() == 10 + 500 + 3 + 10 + 500);
+constexpr int v6() { D6 d6; const B6 &rb6 = d6; B6 *p6 = new E6; int k6 = p6->g6() + rb6.g6(); delete p6; return k6; } static_assert(v6() == 33);
+struct A7 { constexpr virtual int f7() const { return 1; } constexpr virtual ~A7() = default; }; struct B7 : A7 { int b7 = 2; constexpr int f7() const override { return b7; } }; struct C7 { constexpr virtual int c7() const { return 7; } constexpr virtual ~C7() = default; }; struct D7 : C7, B7 { constexpr int f7() const override { return 30 + b7; } };
+constexpr int u7() { D7 d7; const A7 &a7 = d7; const B7 &b7 = d7; const C7 &c7 = d7; return a7.f7() + b7.f7() + c7.c7(); } static_assert(u7() == 71);
+constexpr bool f8(float x8) { return x8 > 1e30f; } static_assert(f8(__builtin_inff()));
+constexpr float g9() { return __builtin_inff(); } static_assert(g9() > 1e30f); static_assert(g9() == __builtin_inff());
+constexpr bool f10(double x10) { return x10 > 1e30; } static_assert(f10(__builtin_huge_val())); static_assert(f10(__builtin_inf()));
+constexpr bool n11(double x11) { return x11 != x11; } static_assert(n11(__builtin_nan("")));
+constexpr bool i12(double d12) { return __builtin_isinf(d12); } static_assert(i12(__builtin_inf()) && !i12(1.0)); constexpr bool fi12(double d12) { return __builtin_isfinite(d12); } static_assert(!fi12(__builtin_inf()) && fi12(1.0)); constexpr bool sb12(double d12) { return __builtin_signbit(d12); } static_assert(sb12(-0.0) && !sb12(2));
+constexpr double ab13(double d13) { return __builtin_fabs(d13); } static_assert(ab13(-2.5) == 2.5); constexpr double cs13(double a13, double b13) { return __builtin_copysign(a13, b13); } static_assert(cs13(2, -1) == -2); constexpr double mx13(double a13, double b13) { return __builtin_fmax(a13, b13); } static_assert(mx13(2, 3) == 3); static_assert(__builtin_fmin(2.0, 3.0) == 2);
+template <class T14> class H14 { T14 v14; public: H14(T14 x14) : v14(x14) {} friend class H14; template <class U14> T14 from14(const H14<U14> &h14) { return (T14)h14.v14; } };
+int go14() { H14<int> a14(3); H14<double> b14(2.5); return a14.from14(b14) + b14.from14(a14) - 5; }
+template <class T15> class P15 { T15 v15 = 1; template <class U15> friend class R15; }; template <class T15> class S15 { public: int g15(P15<T15> &p15) { return p15.v15; } }; int go15() { P15<int> p15; S15<int> q15; return q15.g15(p15); }
+namespace a16 { namespace fs16 { int f16() { return 4; } } } int g16() { namespace fs16 = a16::fs16; return fs16::f16(); } int go16() { return fs16::f16(); }
+namespace a17 { namespace fs17 { int f17() { return 4; } } } namespace b17 { namespace fs17 = a17::fs17; } int go17() { return fs17::f17(); }
+int main() { return 0; }

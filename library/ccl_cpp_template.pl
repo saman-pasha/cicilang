@@ -1153,14 +1153,14 @@ cpp_mdef_class(Path, C, Pat) :- ccl_last(Path, S), ( S = tmpl(C, Pat) -> true ; 
 %% class's (in_nested, above); the first clause took `B' for the class, with no pattern, and `template <class T> T A<T>::B::f() const'
 %% reached no instance -- a link that named `A<int>::B::f'
 cpp_mdef_nested_path(Path) :- cpp_mdef_deep(Path, _, _, _).
-cpp_mdef_deep(Path, C, Pat, [N|Ns]) :- append(_, [tmpl(C, Pat), N|Ns], Path), \+ ( member(X, [N|Ns]), \+ atom(X) ), !.
+cpp_mdef_deep(Path, C, Pat, [N|Ns]) :- append(Fr, [tmpl(C0, Pat), N|Ns], Path), \+ ( member(X, [N|Ns]), \+ atom(X) ), !, ( Fr = [_|_], atom(C0), cpp_mdef_nested_of(Fr, C0, C1) -> C = C1 ; C = C0 ).   % (of a member class template's, by that template's own name, 1.6.290: `template <class T> int path::In<T>::D::q()' was an undefined symbol)
 cpp_nest_wrap([], M, M).
 cpp_nest_wrap([N|Ns], M0, in_nested(N, M)) :- cpp_nest_wrap(Ns, M0, M).
 cpp_mdef_nested_of(Front, N, C) :- nb_getval('$cpp_in_lib', no), \+ ( member(S, Front), \+ atom(S) ), catch(cpp_scope_class(Front, E), _, fail), '$cpp_nested_tmpl'(E, N, C), !.
 cpp_mdefn_item(template(_, TPs, I), H, N, HPat, TPs, Pat, M) :- TPs = [_|_],
     (   I = ctor_def(L, scoped(Fr, N), Qs0, Ps, Is, B), Pth = none, cpp_take_pattern(Qs0, Pat, Qs), M = ctor(L, Qs, Ps, Is, B)
     ;   I = dtor_def(L, scoped(Fr, N), Qs0, B), Pth = none, cpp_take_pattern(Qs0, Pat, Qs), M = dtor(L, Qs, B)
-    ;   ( I = function(L, _, _, scoped(Pth, _), _, _, _) ; I = declaration(L, _, _, [var(scoped(Pth, _), _, _)]) ), append(Fr, [tmpl(N, Pat)], Pth), ( cpp_mdef_item(I, _, _, M) -> true ; cpp_static_noinit_item(I, _, _, M) )
+    ;   ( I = function(L, _, _, scoped(Pth, _), _, _, _) ; I = declaration(L, _, _, [var(scoped(Pth, _), _, _)]) ), append(Fr, [tmpl(N, Pat)|Ds1], Pth), \+ ( member(X1, Ds1), \+ atom(X1) ), ( cpp_mdef_item(I, _, _, M) -> true ; cpp_static_noinit_item(I, _, _, M) )   % (or of a class nested in it, 1.6.290)
     ;   I = template(L, TPs3, I3), I3 = function(_, _, _, scoped(Pth, _), _, _, _), append(Fr, [tmpl(N, Pat)], Pth), cpp_mdef_item(I3, _, _, M3), M = template(L, TPs3, M3) ),   % (a function template of the member class template, 1.6.282)
     atom(N), Pat = [_|_], ccl_last(Fr, tmpl(H0, HPat)), ( append(Fr0, [_], Fr), Fr0 \== [], atom(H0), cpp_mdef_nested_of(Fr0, H0, H1) -> H = H1 ; H = H0 ), !.   % (a holder that is a member template itself, by its class's name, 1.6.282)
 cpp_nested_mdefs(C, N, MN) :- atom(N), '$cpp_iname'(H, HArgs, C), !,
@@ -1291,7 +1291,8 @@ cpp_mdef_match(Mode, N, Name, Args, Where, M0, Ps, Ps1, M1) :-
     cpp_subst(Item, [N-base([], [typedef(Name)])|B], M1a), cpp_member_shape(M1a, K1, Ps1, B1), cpp_same_member_key(Name, K, K1, M1a, M1), B1 \== none, ( Mode == types -> cpp_same_tptypes(N, Name, Args, Ps, Ps1) ; cpp_params_key(Ps1, PK) ), cpp_member_const(M0, CK), cpp_member_const(M1, CK),   % ... of the same constness: `find(const _Key &)' and `find(const _Key &) const' are two members, each with its own body out of class
     cpp_member_req(M0, RQ), cpp_member_req(M1, RQ),                      % ... and the same trailing requires-clause (0.205, below)
     ( M0 = template(_, _, _), nb_getval('$cpp_in_lib', no), cpp_lib_origin(N, no) -> cpp_member_hreq(M0, HQ0), cpp_member_hreq(M1, HQ1), HQ1 =@= HQ0 ; true ),   % ... and the same constraint of its head (1.6.285): `template <C U> int g(U);' beside `template <class U> int g(U);' had the first's body, both
-    ( cpp_extern_shipped(N, Args, Where, K, PK, Item) -> cpp_note_shipped_def(Name, K, PK, M1), fail ; true ),   % ... unless the shipped library DEFINES it (below): the member stays declared, and is called by its symbol -- its definition kept for the constant evaluator alone (0.257)
+    ( cpp_extern_shipped(N, Args, Where, K, PK, Item), \+ ( M0 = ctor(_, Qs0, _, _, _), is_list(Qs0), memberchk(hidden, Qs0) ) -> cpp_note_shipped_def(Name, K, PK, M1), fail ; true ),   % (a constructor that its class declares hidden is not, 1.6.290: `basic_ostream(basic_ostream &&)', whose definition out of the class has no mark)
+      % ... unless the shipped library DEFINES it (below): the member stays declared, and is called by its symbol -- its definition kept for the constant evaluator alone (0.257)
     ( Mode == agree -> cpp_tparams_agree(Name, M0, M1) ; true ).
 %% A SHIPPED MEMBER'S DEFINITION, KEPT FOR THE CONSTANT EVALUATOR (0.257): the instance's member as its definition writes it, keyed by
 %% the instance, the member and its parameters -- never merged, so the program still calls the library's symbol; a constant

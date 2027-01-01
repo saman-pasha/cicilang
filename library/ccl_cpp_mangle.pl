@@ -82,7 +82,7 @@ cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name) :-
     cpp_ita_tparams(TPs, 0, Refs), cpp_ita_bound_args(TPs, B, Args),
     nb_setval('$cpp_ita_tps', Refs),
     (   cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name0) -> nb_setval('$cpp_ita_tps', []), Name = Name0
-    ;   nb_setval('$cpp_ita_tps', []), fail ).
+    ;   nb_setval('$cpp_ita_tps', []), cpp_lenc_with_pattern(Refs, Ps, cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name)) ).   % ... in the pattern's words where its types are template-ids over the parameters (1.6.290): `__from_chars_result<_Fp> __from_chars_floating_point(...)', `std::from_chars' of a double
 cpp_ita_fn_inst_(Path, F, TPs, Args, Ret, Ps, V, Name) :-
     cpp_ita_ns(Path, '', '', [], C0, T0, Subs1),
     cpp_ita_fseg(F, Ps, L, F1), atomic_list_concat([C0, L, F1], C1),

@@ -9930,6 +9930,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A STRUCTURED BINDING IS A RANGE-BASED FOR'S INIT-STATEMENT (`ccl_for_rest//3' by `ccl_init_stmt_items/3';
   [stmt.ranged]): `for (auto [i, s] = P{1, {2, 3}}; int c : s)' was `use of undeclared identifier 's''. Gate:
   `ct_r2.cpp'. (1.6.287)
+- - **A class template's own constants and enumerators are names of its members' template arguments**
+  ([class.member.lookup], [basic.scope.class]): `static constexpr long num = N; typedef S<num> type;` was ``use of
+  undeclared identifier 'num'`` in every version. Each member's value names stand from its declaration on, `v(Name)`,
+  and all of them in a body (`cpp_members_value_names/2`, `cpp_targ_unknown/3`). `l2_r4.cpp` gates it. (1.6.290)
+- - **A namespace's alias is a name of its scope** ([namespace.alias]/1): `namespace fs = a::fs;` over an `fs` in an
+  inline namespace was ``use of undeclared identifier 'fs'``; the alias's name stands in its block, its namespace or
+  the file (`cpp_nsh_alias/1`), and after its block it is none. And an alias that a namespace declares is its target
+  where a path names it, `n4::q::f()` (`cpp_al_units/4`, before the names take their keys): it called another
+  namespace's function of the target's name, a wrong value with no word. `l2_r4.cpp` and `l2_w1.cpp` gate them.
+  (1.6.290)
+- - **A member of a nested class that is defined out of it is a name of the outer class** (`cpp_own_index_name/2`):
+  `int path::iterator::g() const { ... }` in two namespaces made `iterator` a name of each namespace, and a valid
+  program was refused. `l2_r5.cpp` gates it. (1.6.290)
+- - **The substatements of an `if` with an init-statement or a condition's declaration, and a range-based `for`'s, are
+  blocks apart**: `if (int p = a) ...; else if (int p = b) ...` was a redefinition. `ccl_substmt_apart//2`.
+  `l2_r1.cpp` gates it. (1.6.290)
 
 ## Includes, summaries and the store
 
@@ -10766,6 +10782,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and the blocks' aliases alone where no name is in two namespaces (`cpp_ns_rewrite_units/3`, `cpp_ns_alias_subst/4`).
   `namespace rv = std::views;` and `v | rv::reverse` was `std::reverse`, and `namespace r = std::ranges; r::sort(v)`
   was `std::sort`, `no matching function`. `ky_r8.cpp`. (1.6.288)
+- - **An implicit member of a library class that cannot be made where the class is registered is made where a use asks
+  it**: `std::filesystem::path` is registered where a candidate of a `std::string`'s call names it, in the middle of
+  the string's own members, and its destructor asked a member that was being made; the class was left with no struct,
+  and a program with a class `path` of its own in a namespace was refused. `cpp_impl_left/6`. `l2_r1.cpp` gates it.
+  (1.6.290)
 
 ## Classes
 
@@ -14991,6 +15012,18 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   ([class.default.ctor]/5; `cpp_impl_waits/5`): `std::vector<int, CA<int>> v(CA<int>{&n});` over an allocator with no
   default constructor was `member_not_constructed`, since the split buffer's `= default` constructor was made with its
   class. `lb_r2.cpp`. (1.6.289)
+- - **A friend class template befriends the template, each instance of it** ([temp.friend]/1): `template <class U>
+  friend class Ptr;` in `template <class T> class Ptr` was bound to the instance that the injected class name is, from
+  1.6.283 on, and a smart pointer's converting constructor was refused. `cpp_subst/3`'s clause of a template friend.
+  `accessctl.cpp` and `l2_r4.cpp` gate it. (1.6.290)
+- - **An override of a function of a virtual base that two bases share is the overrider of both** ([class.virtual]/2):
+  `p2->f()` of an `X2 *` in `struct Z : X1, X2 { };`, over `X1 : virtual I` that overrides f and `X2 : virtual I`,
+  called `I::f` from 1.6.283 on, a wrong value with no word. `cpp_shared_slot/4` asks for the virtual base that has
+  the slot, in `cpp_impl_foreign/5` and in `cpp_chain_impl/6`. `vprimclaim.cpp`, `vprimchain.cpp`,
+  `vprimstolenover.cpp` and `l2_r4.cpp` gate it. (1.6.290)
+- - **The implicit constructor and destructor of a class that holds its enclosing class** (`class path::iterator {
+  path st; };`) are made after the enclosing class is complete: `cpp_impl_enclosed/5` compares the member's name with
+  the enclosing class, which is not registered yet. `l2_r1.cpp` gates it. (1.6.290)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -16878,6 +16911,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   that is deduced through a path, `n::W u('a');`, is the class of that path (`cpp_ctad_name/2`). Before, the guides of
   two namespaces were one set: `W w(1, 2);` in `m` took the guide of `n`, and gave a wrong type with no word.
   `lb_r3.cpp` and `lb_r9.cpp` gate it. (1.6.289)
+- - **A member type that a call names is resolved in the words of its class** ([temp.dep.type],
+  [basic.lookup.unqual]/8): `Q<6>::type{}` over `static constexpr long num = N / 2; typedef Q<num> type;` made a class
+  of the name `num`, so a deduction over it ran without end or gave no value, `std::ratio<6, 8>::type{}` among them.
+  `cpp_ctype_resolve/3` in the three clauses of `cpp_call/4`. `l2_r4.cpp` gates it. (1.6.290)
+- - **A member of a class nested in a member class template is defined out of them all** ([temp.mem.class]/1):
+  `template <class T> int path::In<T>::D::q()` and, of a class template's, `template <class U> template <class T> int
+  path<U>::In<T>::D::q()` were undefined symbols. `cpp_mdef_deep/4` names the member template by its own name, and
+  `cpp_mdefn_item/7` takes the classes after the last template-id. `l2_r5.cpp` gates it. (1.6.290)
 
 ## Concepts and constraints
 
@@ -19545,6 +19586,21 @@ is in `test/cpp/run/`.
   by the partial ordering of the parameters that have an argument. The first that deduced was taken:
   `std::priority_queue q(std::from_range, v)` was a queue whose comparison is the tag. `lb_r3.cpp`, `lb_r4.cpp`.
   (1.6.289)
+- - **An argument of a class is converted to the parameter's other class before a reference binds it**
+  ([dcl.init.ref]/5.4): `f(mk())` over `f(const V &)`, where `mk` gives a `std::string` and V has a constructor over
+  `const std::string &`, bound the string's own bytes as a V, a wrong value with no word. `cpp_arg_converts/2` in the
+  first alternative of `cpp_copies_/3`. `l2_r1.cpp` gates it. (1.6.290)
+- - **A braced list for a deduced parameter** ([temp.deduct.call]/1, [over.ics.list]): a pack of function parameters
+  deduces nothing from a list, so a constructor over `_Args &&...` gives way to the one over `initializer_list<_Up>`
+  (`cpp_pack_given_list/2`); a pack of `std::initializer_list<T>` deduces each element from its own list
+  (`cpp_deduce_args/5`); a list of several items is no conversion to an arithmetic type or a pointer that another
+  argument gave the parameter (`cpp_lists_taken/4`, asked of constructor templates too); and the constructors that
+  take a list first, for `q{1, 2, 3}`, have the templates among them (`cpp_il_ctor_for/3`), as `std::seed_seq` has.
+  `l2_r2.cpp` gates them. (1.6.290)
+- - **A comparison of a class that converts to a scoped enumeration** ([over.match.oper]/3, [class.conv]): `w == E::B`
+  of a `std::atomic<E>` compares the converted values, and `w == 1` is refused. `cpp_conv_enum/3`, `cpp_conv_side/2`,
+  `cpp_conv_enum_key/2`. And `__builtin_invoke` of a pointer to member through a smart pointer, an iterator or an
+  optional takes the object by its `operator*`. `l2_r1.cpp` and `l2_r3.cpp` gate them. (1.6.290)
 
 ## Lambdas
 
@@ -21499,6 +21555,21 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   [conv.prom]/5), through parentheses, a comma, an assignment and a step before it: `sizeof(+s.b)` of an `unsigned
   long b : 5` is 4, and `_Generic(s.u - 1, int: 1, unsigned: 2)` of an `unsigned u : 3` is 1; the lowering's value had
   it since 1.6.106. (`cg_r2.c`; 1.6.286)
+- - **A bit cast in a constant expression reads the value's bytes as the other type** ([bit.cast]/1):
+  `std::bit_cast<unsigned>(1.5f)` gave 1, a wrong value with no word. Integers, `float`, `double` and `_Float16`,
+  arrays and records, the low byte first (`cpp_eval_bit_cast/4`, `cpp_eval_bytes/3`, `cpp_eval_of_bytes/3`); a byte of
+  padding is read by a byte's type alone, and a pointer, a union, a bit-field and a NaN with a payload are no
+  constant. `l2_w2.cpp` gates it. (1.6.290)
+- - **Infinities, NaNs and clang's builtins of a floating value are constants in a `constexpr` function**:
+  `std::numeric_limits<double>::infinity()` and `quiet_NaN()`, `__builtin_fabs`, `copysign`, `fmax`, `fmin`, the
+  classifications and the quiet comparisons (`cpp_eval_fp_builtin/2`, `cpp_eval_fp_class/1`). A NaN compares unequal
+  to each value, and an operation that gives one is no constant, as clang has it. In C++ these builtins keep their
+  names to the lowering, which writes LLVM's intrinsics as in C; it called the C library's functions. `l2_w1.cpp` and
+  `l2_w2.cpp` gate them. (1.6.290)
+- - **A virtual call through a later base's table finds its object at any depth**: the thunk's step back, `(D *)((char
+  *)this + (0 - offsetof(D, $base$2)))`, is read in the form that the thunks have since 1.6.196, over a path of bases
+  (`cpp_eval_des_path/3`); `rb.g()` of a `const B &rb = d;` in a constant was refused. `dyncastlate.cpp` and
+  `l2_w1.cpp` gate it. (1.6.290)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
@@ -23011,6 +23082,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   virtual name with no common base, each had the other's function where a class between overrides one of them, a wrong
   output with no word. `cpp_path_classes/4`, `cpp_chain_impl/5`, `cpp_impl_foreign/5`, `cpp_slot_root/4`. (1.6.283;
   fixture `cls_r3.cpp`)
+- - **The implicit copy constructor has clang++'s symbol, `_ZN1IC1ERKS_`**: its parameter in the symbols' table is the
+  one that the constructor is made with (`cpp_ita_ctor_ps/4`, `cpp_copy_src_ref/2`); from 1.6.283 to 1.6.289 it kept
+  the compiler's own name. `itaspecials.cpp` gates it. (1.6.290)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 - The cleanups of a function's landing pads are one chain (1.6.237; clang's cleanup blocks): each pending destructor or defer is a block, which the
@@ -24348,6 +24422,21 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   (`cpp_lambda_scope/2`): the difference of two iterators of `std::views::zip` names its class's `difference_type` in
   a lambda, and std::ranges::sort over a zip view and std::flat_map's constructors were refused. `lb_r4.cpp`,
   `lb_r5.cpp`. (1.6.289)
+- - **A constructor that its class declares hidden is the program's to make**: `inline _LIBCPP_HIDE_FROM_ABI
+  basic_ostream(basic_ostream &&);` is defined out of its class with no mark, and the shipped library has none of it,
+  so `std::ostringstream b(std::move(a));` was undeclared. A library's constructor keeps the mark `hidden` from its
+  declaration, which `cpp_mdef_match/9` asks. `l2_r2.cpp` gates it. (1.6.290)
+- - **A shipped function template's instance is mangled in the pattern's words where its types are template-ids over
+  its parameters**: `__from_chars_result<_Fp> __from_chars_floating_point(...)`, which `std::from_chars` of a `double`
+  calls, did not link. `cpp_ita_fn_instance/7`. `l2_r7.cpp` gates it. (1.6.290)
+- - **An object of one namespace beside a function of another in two headers' reads has the key that one read would
+  give it**: `<numeric>` reads `std::ranges::swap` alone and `<vector>` the function templates `std::swap`, and `using
+  std::swap; swap(a, b);` called the object, so `push_back` over `<future>`, `<vector>` and `<numeric>` was refused.
+  `cpp_cross_mixed_objs/3`, `cpp_cross_obj_key/3`; the bare name keeps the functions alone (`cpp_hdr_load_items/2`).
+  `l2_r6.cpp` gates it. (1.6.290)
+- - **`return std::getline(i, s);` is the library's function beside C's `getline`** (`cpp_ref_init_form/2`), and the
+  type information of a library class that no unit of the shipped library holds, `std::format_error` among them, is
+  the program's (`cpp_lib_keyless/1`). `l2_r2.cpp` and `l2_r3.cpp` gate them. (1.6.290)
 
 ## ccllib: the library of cicilang's C
 
@@ -28568,6 +28657,12 @@ in the first topic (The ccllib gate).
 - A LOCAL LENT BY A REFERENCE PARAMETER IS ANCHORED AS ONE WHOSE ADDRESS IS TAKEN (`ck_anchor_lent/3`): `{ int k = 7;
   t = std::bind(f, std::ref(k)); }` and `{ int k = 7; r = std::ref(k); }` with a use of t or r after the block built,
   since k had no state that its block's end could find. `lb_bad5.cpp`, `lb_bad6.cpp`. (1.6.289)
+- - **What a view that is a parameter by value sees is its caller's**: `std::string_view head(std::string_view s) {
+  return s.substr(0, 2); }`, a `std::span`'s `first()` and an iterator's place may leave the function; they were `a
+  borrow leaves the function: 's'`. `ck_borrow_seen/4` answers it for a library view, an iterator or a range that is
+  such a parameter and borrows nothing of the function; a member that answers the view itself answers the parameter's
+  storage still, and a view of a local is refused as before. `l2_r6.cpp`, `l2_bad1.cpp` and `l2_bad2.cpp` gate them.
+  (1.6.290)
 
 ## The lowering
 - A TARGET THAT HAS NO THREAD'S STORAGE (1.6.196; clang's DarwinTargetInfo; `ir_tls_target/1`): macOS below 10.7, a

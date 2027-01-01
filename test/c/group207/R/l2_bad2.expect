@@ -1,0 +1,1 @@
+l2_bad2.cpp:3: error: a borrow leaves the function: 't' in call(id('basic_string_view.char.char_traits.char--.substr.size_type.size_type.c'),[addr(id(s)),int(0),int(1)]) (function b3)

@@ -20,7 +20,7 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_ns_members_note(Flat0), cpp_reset('$cpp_ns_path'/1), findall(NPx, ( member(in(Px, _), Flat0), Px \== c, cpp_ns_named_path(Px, NPx0), append(NPx, _, NPx0), NPx \== [] ), NPs0), sort(NPs0, NPs), forall(member(NPx1, NPs), assertz('$cpp_ns_path'(NPx1))),
     findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ; member(unit(Is1), Units0), cpp_ns_blocks(Is1, S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
     findall(A, ( member(in(_, AI), Flat0), cpp_alias_name_in(AI, A) ), As0), sort(As0, As), cpp_reset('$cpp_ns_alias'/1), assertz('$cpp_ns_alias'(As)),   % the namespace aliases' names, a block's too (1.6.193, cpp_ns_only/1)
-    findall(N-NP, ( member(in(Path, I), Flat), ( catch(once(cpp_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ; cpp_ns_union_name(I, N) ), atom(N), cpp_ns_named_path(Path, NP) ), Pairs0),   % an ENUM's tag and an unscoped enum's enumerators are names of the namespace too (0.127)
+    findall(N-NP, ( member(in(Path, I), Flat), ( catch(once(cpp_own_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ; cpp_ns_union_name(I, N) ), atom(N), cpp_ns_named_path(Path, NP) ), Pairs0),   % an ENUM's tag and an unscoped enum's enumerators are names of the namespace too (0.127)
     sort(Pairs0, Pairs), findall(TyN-[], ( member(in([], typedef(_, TyVs)), Flat), member(var(TyN, _, _), TyVs), atom(TyN), member(TyN-TyP, Pairs), TyP \== [] ), TyPs), cpp_ns_named_as_ns(Flat, NsPs), cpp_ns_td_beside(Flat, Pairs, TdPs), append(NsPs, TyPs, TyPs0), append(TyPs0, TdPs, TyPs1), append(TyPs1, Pairs, PairsT0), sort(PairsT0, PairsT),   % ... a file's typedef of the name of a namespace's function, object or class too (1.6.196): `typedef ns::S twice;' beside `ns::twice(int)', and `twice{k + 1}' called the function
     cpp_ns_short_first(PairsT, PairsS), cpp_ns_quals_(PairsS, Qs0), cpp_anon_quals(Pairs, Qs0, Qs00), cpp_lib_quals(Units0, Pairs, Qs00, Qs1), cpp_ns_typedef_quals(Flat, Pairs, Qs1, TQs), append(Qs1, TQs, Qs),   % ... and a name a library header declares too (0.221, cpp_lib_quals/4), and the typedefs of one name in two namespaces (1.6.196), as a header's are (0.201): `typedef int T; namespace n { typedef long T; ... sizeof(T) }' was the int's
     cpp_reset('$cpp_dbg_ns'/2), cpp_reset('$cpp_dbg_targs'/2), cpp_reset('$cpp_dbg_tnamed'/2),                                       % -g: the namespaces of the program's own names, a function template instance's arguments (0.130)
@@ -28,18 +28,43 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_reset('$cpp_using_had'/3), cpp_reset('$cpp_using_join'/2), cpp_reset('$cpp_udecl'/2), cpp_reset('$cpp_ns_seen'/2),   % a using-declaration's key beside its scope's own overloads of the name (1.6.71)
     cpp_reset('$cpp_own_ns'/2), forall(( member(N-NP, Pairs), NP \== [] ), assertz('$cpp_own_ns'(N, NP))),   % the namespace of each of the program's own names, where argument-dependent lookup looks (cpp_adl_fn, 0.134)
     cpp_reset('$cpp_inline_ns'/1), findall(IP, ( member(in(IPath, _), Flat), IPath \== c, append(IPre, [inline(IN)|_], IPath), cpp_ns_plain(IPre, IP0), append(IP0, [IN], IP) ), IPs0), sort(IPs0, IPs), forall(member(IP1, IPs), assertz('$cpp_inline_ns'(IP1))),   % the inline namespaces' paths (cpp_ns_canon/2)
-    cpp_reset('$cpp_own_ns_full'/2), forall(( member(in(FPath, FI), Flat), FPath \== c, memberchk(inline(_), FPath), ( catch(once(cpp_index_name(FI, FN)), _, fail) ; cpp_ns_enum_name(FI, FN) ), atom(FN), cpp_ns_plain(FPath, FP) ),
+    cpp_reset('$cpp_own_ns_full'/2), forall(( member(in(FPath, FI), Flat), FPath \== c, memberchk(inline(_), FPath), ( catch(once(cpp_own_index_name(FI, FN)), _, fail) ; cpp_ns_enum_name(FI, FN) ), atom(FN), cpp_ns_plain(FPath, FP) ),
         ( ( '$cpp_own_ns_full'(FN, _) -> true ; assertz('$cpp_own_ns_full'(FN, FP)) ), cpp_ns_named_path(FPath, FNP), append(FNP, [FN], FKs), atomic_list_concat(FKs, '.', FK), ( '$cpp_own_ns_full'(FK, _) -> true ; assertz('$cpp_own_ns_full'(FK, FP)) ) )),   % by its key too (1.6.196): a class of an inline namespace in an unnamed one, `_ZN12_GLOBAL__N_12v21S1gEv';
           % ... and its whole path where an inline namespace is in it, which a local name spells (0.236: `ZN2ns2in2nfEvE1L')
     cpp_reset('$cpp_type_ns'/2), forall(( member(N-NP, Pairs), NP \== [], cpp_ns_final_name(N, NP, Qs, K) ), assertz('$cpp_type_ns'(K, NP))),   % ... and by the name it has once a collision is keyed (0.180), which the type information's names read (cpp_prog_scope/2)
     ( nb_current('$ccl_debug', file(_)) -> forall(( member(N-NP, Pairs), NP \== [], cpp_ns_final_name(N, NP, Qs, DK), \+ '$cpp_dbg_ns'(DK, _) ), assertz('$cpp_dbg_ns'(DK, NP))) ; true ),   % ... by the name that it has once a collision is keyed (1.6.196): the file's own `b' beside `n::b' was described in n
+    ( As == [] -> Units0e = Units0 ; cpp_al_units(Units0, Flat0, Qs, Units0e) ),   % an alias that a namespace declares, named through that namespace (1.6.290)
     (   Qs == []
-    ->  ( As == [] -> UnitsA = Units0 ; cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0, [], UnitsA), nb_setval('$cpp_nsrw_at', none) ), cpp_nd_units(Flat, UnitsA, Units)   % a namespace's alias is its path where no name collides too (1.6.288): `rv::reverse' of `namespace rv = std::views;' was std::reverse
+    ->  ( As == [] -> UnitsA = Units0 ; cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0e, [], UnitsA), nb_setval('$cpp_nsrw_at', none) ), cpp_nd_units(Flat, UnitsA, Units)   % a namespace's alias is its path where no name collides too (1.6.288): `rv::reverse' of `namespace rv = std::views;' was std::reverse
     ;   ( nb_current('$cpp_trace', yes) -> cpp_trace(ns_collisions(Qs)) ; true ),   % before cpp_register_units has set the trace global
         forall(( member(q(Ns, N, _), Qs), Ns \== bare ), ( atomic_list_concat([Ns, '.', N], K), assertz('$cpp_ns_own'(K)) )),
         forall(( member(q(Ns, N, NP), Qs), Ns \== bare, member(in(TP, TI), Flat), ( cpp_ns_tag_item(TI, N), Kd = tag ; TI = typedef(_, TVs), member(var(N1, _, _), TVs), N1 == N, Kd = td ), cpp_ns_named_path(TP, NP) ), ( atomic_list_concat([Ns, '.', N], K), ( Kd == tag -> assertz('$cpp_ns_tag'(K)) ; assertz('$cpp_ns_td'(K)) ) )),   % the keys that a class or an enumeration has, which an elaborated name finds (cpp_rename_names/3)
-        cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0, Qs, Units1), nb_setval('$cpp_nsrw_at', none), cpp_nd_units(Flat, Units1, Units),
+        cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0e, Qs, Units1), nb_setval('$cpp_nsrw_at', none), cpp_nd_units(Flat, Units1, Units),
         ccl_scope_init, forall(member(unit(Is1), Units), ccl_items_note_program(Is1)) ).
+%% ... a member of a nested class defined out of it is no name of the nested class's own in the namespace (1.6.290): `int path::iterator::g() const { ... }' in two namespaces made `iterator' a name of each, and the
+%% class's own `iterator b() const;' was renamed to it, `no matching constructor for initialization of 'b::path::iterator''
+cpp_own_index_name(I, C) :- cpp_own_nested_def(I, C), !.
+cpp_own_index_name(I, N) :- cpp_index_name(I, N).
+cpp_own_nested_def(template(_, _, I), C) :- !, cpp_own_nested_def(I, C).
+cpp_own_nested_def(function(_, _, _, scoped([S, _|_], _), _, _, B), C) :- B \== none, ( S = tmpl(C, _) -> true ; C = S ), atom(C).
+cpp_own_nested_def(declaration(_, _, _, [var(scoped([S, _|_], _), _, _)|_]), C) :- ( S = tmpl(C, _) -> true ; C = S ), atom(C).
+cpp_own_nested_def(ctor_def(_, scoped([S, _|_], _), _, _, _, _), C) :- ( S = tmpl(C, _) -> true ; C = S ), atom(C).
+cpp_own_nested_def(dtor_def(_, scoped([S, _|_], _), _, _), C) :- ( S = tmpl(C, _) -> true ; C = S ), atom(C).
+%% AN ALIAS THAT A NAMESPACE DECLARES, NAMED THROUGH THAT NAMESPACE ([namespace.alias]/1, [basic.lookup.qual]; 1.6.290): `n4::q::f()' over `namespace n4 { namespace fs { int f(); } namespace q = fs; }' beside another
+%% namespace's fs::f called that one's, a wrong value with no word, for the path [n4,q] is no namespace's. Each such path is its target's, before the names take their keys: al(Path, Name, Target), the
+%% nearest to the place where the path stands; an alias named bare is its block's own walk's (cpp_ns_alias_subst/4)
+cpp_al_units(Units0, Flat, Qs, Units) :- findall(al(NP, N, Segs), ( member(in(P, using(_, namespace_alias(N, Q))), Flat), P \== c, cpp_ns_named_path(P, NP), NP \== [], cpp_alias_segs(Q, NP, Qs, Segs0), cpp_al_abs(Segs0, NP, Segs) ), Al),
+    ( Al == [] -> Units = Units0 ; findall(U, ( member(U0, Units0), ( U0 = unit(Is0) -> cpp_al_term(Is0, [], Al, Is), U = unit(Is) ; U = U0 ) ), Units) ).
+cpp_al_abs(Segs0, NP, Segs) :- length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs0, Segs), '$cpp_ns_path'(Segs), !.
+cpp_al_abs(Segs, _, Segs).
+cpp_al_term(T, _, _, T) :- \+ compound(T), !.
+cpp_al_term(namespace(L, N, Js0), P, Al, namespace(L, N, Js)) :- !, ( atom(N), N \== anon -> append(P, [N], P1) ; P1 = P ), cpp_al_term(Js0, P1, Al, Js).
+cpp_al_term(using(L, U0), P, Al, using(L, U)) :- ( U0 = namespace(Q0), U = namespace(Q) ; U0 = namespace_alias(M, Q0), U = namespace_alias(M, Q) ), cpp_using_ns_segs(Q0, Segs0), !, ( cpp_al_path(Segs0, P, Al, 8, Segs) -> cpp_segs_qname(Segs, Q) ; Q = Q0 ).
+cpp_al_term(scoped(Path0, X0), P, Al, scoped(Path, X)) :- is_list(Path0), !, cpp_al_term(Path0, P, Al, Path1), cpp_al_term(X0, P, Al, X), ( cpp_al_path(Path1, P, Al, 8, Path) -> true ; Path = Path1 ).
+cpp_al_term([X0|Xs0], P, Al, [X|Xs]) :- !, cpp_al_term(X0, P, Al, X), cpp_al_term(Xs0, P, Al, Xs).
+cpp_al_term(T0, P, Al, T) :- T0 =.. [F|As0], cpp_al_term(As0, P, Al, As), T =.. [F|As].
+cpp_al_path(Path0, P, Al, K, Path) :- K > 0, ( Path0 = [global|P0] -> true ; P0 = Path0 ), P0 = [A0, _|_], atom(A0), findall(N1-(Segs-R), ( member(al(NP, N, Segs), Al), append(W, [N|R], P0), W \== [], append(Pre, W, NP), ( P0 == Path0 -> true ; Pre == [] ), ( append(Pre, _, P) -> length(Pre, N1) ; N1 = -1 ) ), Cs), Cs \== [], keysort(Cs, Cs1), last(Cs1, _-(Sg-Rs)), append(Sg, Rs, P1),
+    K1 is K - 1, ( cpp_al_path(P1, P, Al, K1, P2) -> Path = P2 ; Path = P1 ).
 %% A CLASS OR A TYPEDEF OF A NAMESPACE THAT HAS THE NAME OF A NAMESPACE, ITS OWN THE FIRST (1.6.214; [basic.lookup.qual]/1: before `::' the namespace that the
 %% use's scope sees is meant): `namespace n { struct n { int k; }; n s; } n::n &w = n::s;' was `no_member_type(n,n)', the class n taken for the path's
 %% first name. The namespace's name counts as declared where the namespace stands, and the class takes its key, `n.n'
@@ -845,6 +870,7 @@ cpp_ns_lacks([global], N, Q) :- nb_current('$cpp_in_lib', no), atom(N), catch('$
 cpp_ns_key([global], N, K) :- atom(N), nb_current('$cpp_in_lib', no), atom_concat('$own.', N, K), catch('$cpp_ns_own'(K), _, fail), !.   % the file's own name beside a library's object (1.6.288, cpp_lib_entity/1)
 cpp_ns_key(Path, N, K) :- Path \== c, findall(S, ( member(S, Path), atom(S), S \== global ), NP), length(NP, Len), between(0, Len, J), L1 is Len - J, L1 > 0, cpp_last_n(NP, L1, Sfx), atomic_list_concat(Sfx, '.', Ns),   % the path's SUFFIXES, longest first (0.112: a collided name's key may be longer than its innermost namespace)
     atomic_list_concat([Ns, '.', N], K), ( cpp_hdr_item(K, _) -> true ; catch('$cpp_ns_own'(K), _, fail) ), !.   % a header's key, or the program's own (cpp_ns_resolve)
+cpp_ns_key(Path, N, K) :- Path \== c, atom(N), cpp_cross_obj_key(Path, N, K), !.   % ... an object that another header's read declares beside a function of its name (1.6.290)
 %% ... AND A NAME OF A NAMESPACE THAT STANDS IN AN UNNAMED ONE, OR THAT HOLDS ONE (1.6.172; [namespace.unnamed]/1: the unnamed
 %% namespace's names are its enclosing namespace's by its using-directive, a namespace's name among them): the key of such a
 %% name is its whole path with the unit's segment in it (cpp_anon_quals/3), `_GLOBAL__N_<tag>.deep.g', and the written path has
@@ -895,6 +921,15 @@ cpp_cross_fn_key(Path, N, K) :-
     findall(NP, ( catch('$cpp_hdr_ast_ns'(N, P), _, fail), P \== c, cpp_ns_named_path(P, NP) ), NPs), sort(NPs, Ds), Ds = [_, _|_],
     findall(D, ( member(D, Ds), append(_, Q, D) ), [Dk]),
     cpp_cross_make(function, N, Dk, Ds, K).
+%% AN OBJECT OF ONE NAMESPACE BESIDE A FUNCTION OF ANOTHER, IN TWO HEADERS' READS (1.6.290; [basic.lookup.unqual]/1, [namespace.qual]/2): <numeric>'s read has the object std::ranges::swap alone, by its bare name, and
+%% <vector>'s std's function templates `swap'. Each item of a name is loaded under the bare name, so `using std::swap; swap(a, b);' called the object: `std::vector<int> v; v.push_back(1);' over <future>, <vector> and
+%% <numeric> was `reference to overloaded function could not be resolved'. Such an object has the key that one read would have given it, and the bare name is the functions' alone. Asked once a name for the
+%% ASTs loaded: the name's paths, and those whose items are objects where another path's are not
+cpp_cross_mixed_objs(N, Ds, Qs) :- nb_getval('$cpp_ast_gen', G), ( catch('$cpp_cross_mobj'(N, G, Ds0, Qs0), _, fail) -> true ; ( cpp_cross_mobj_(N, Ds0, Qs0) -> true ; Ds0 = [], Qs0 = [] ), assertz('$cpp_cross_mobj'(N, G, Ds0, Qs0)) ), Ds = Ds0, Qs = Qs0.
+cpp_cross_mobj_(N, Ds, Qs) :- \+ '$cpp_hdr'(N, _), findall(NP, ( catch('$cpp_hdr_ast_ns'(N, P), _, fail), P \== c, cpp_ns_named_path(P, NP) ), NPs), sort(NPs, Ds), Ds = [_, _|_],
+    findall(I, '$cpp_hdr_ast'(N, I), Is), findall(P, '$cpp_hdr_ast_ns'(N, P), Ps), cpp_cross_zip(Is, Ps, IPs), findall(Q-O, ( member(I1-P1, IPs), P1 \== c, cpp_ns_named_path(P1, Q), ( cpp_cross_kind_item(object, I1) -> O = yes ; O = no ) ), QOs),
+    findall(Q, ( member(Q, Ds), \+ memberchk(Q-no, QOs), memberchk(_-no, QOs) ), Qs).
+cpp_cross_obj_key(Path, N, K) :- findall(S, ( member(S, Path), atom(S), S \== global ), Q), Q \== [], Q \== [std], cpp_cross_mixed_objs(N, Ds, Qs), Qs \== [], findall(D, ( member(D, Qs), append(_, Q, D) ), [Dk]), cpp_cross_make(object, N, Dk, Ds, K).
 %% THE KEY OF A NAMESPACE'S ITEMS OF A CROSS-READ NAME (0.218, 0.219): N's items whose path is Dk, kept under the key one read
 %% would have given them, the shortest suffix of Dk that no other of N's paths Ds ends with (cpp_ns_unique_suffix/3), renamed as
 %% such a read renames them, each with its path after it as the AST has it -- or the key a read made already. N's items and
@@ -974,7 +1009,7 @@ cpp_hdr_load(N) :- atom(N), cpp_hdr_item(N, _), \+ ( nb_getval('$cpp_hdr_loaded'
 %% A header's items and their paths pair one to one in the AST ('$cpp_hdr_ast_ns' after each item), or the items go as they are
 cpp_hdr_load_items(N, Items) :-
     findall(I, '$cpp_hdr'(N, I), Is1), findall(I0, '$cpp_hdr_ast'(N, I0), Is0),
-    (   Is0 \== [], findall(P, '$cpp_hdr_ast_ns'(N, P), Ps), cpp_cross_zip(Is0, Ps, IPs), cpp_cross_table(T), T \== []
+    (   Is0 \== [], findall(P, '$cpp_hdr_ast_ns'(N, P), Ps), cpp_cross_zip(Is0, Ps, IPs0), cpp_cross_mixed_objs(N, _, MQs), ( MQs == [] -> IPs = IPs0 ; findall(I9-P9, ( member(I9-P9, IPs0), \+ ( P9 \== c, cpp_ns_named_path(P9, Q9), memberchk(Q9, MQs) ) ), IPs) ), cpp_cross_table(T), T \== []
     ->  findall(I2, ( member(I0-P, IPs), ( P \== c, cpp_ns_named_path(P, NP), cpp_cross_map(NP, T, Map), Map \== [] -> cpp_rename_names(I0, Map, I2) ; I2 = I0 ) ), Is2)
     ;   Is2 = Is0 ),
     findall(I, ( member(I2, Is2), ccl_float_thaw(I2, I) ), Is3), append(Is1, Is3, Items).
@@ -999,7 +1034,7 @@ cpp_cross_run(L, _, Ds, Ds, L).
 %% Over libc++ 21's summaries, `__transform' at C++20 to C++26 and `__upper_bound' (std's function, ranges' class) at C++23 and
 %% C++26; none over libc++ 18's
 cpp_cross_map(NP, T, Map) :- nb_getval('$cpp_ast_gen', G), ( catch('$cpp_cross_map'(NP, G, Map0), _, fail) -> Map = Map0 ; cpp_cross_map_(NP, T, Map), assertz('$cpp_cross_map'(NP, G, Map)) ).
-cpp_cross_map_(NP, T, Map) :- findall(N-K, ( member(N-Ds-First, T), cpp_ns_innermost(NP, Ds, Q), ( Q \== First -> true ; cpp_cross_mixed(N, Q) ), ( cpp_cross_make(class, N, Q, Ds, K) -> true ; cpp_cross_objects(N), cpp_cross_make(object, N, Q, Ds, K) ) ), Map).
+cpp_cross_map_(NP, T, Map) :- findall(N-K, ( member(N-Ds-First, T), cpp_ns_innermost(NP, Ds, Q), ( Q \== First -> true ; cpp_cross_mixed(N, Q) ), ( cpp_cross_make(class, N, Q, Ds, K) -> true ; ( cpp_cross_objects(N) -> true ; cpp_cross_mixed_objs(N, _, MQs), memberchk(Q, MQs) ), cpp_cross_make(object, N, Q, Ds, K) ) ), Map).
 %% ... AND AN OBJECT (1.6.265; [basic.lookup.unqual]/1): a name that is an object in each of its namespaces. libc++'s <__format/escaped_output_table.h> and <__format/unicode.h> each hold a table
 %% `__entries', and a file that includes the two had one, the first's: `std::__escaped_output_table::__needs_escape(U'a')' was true, and so was `{:?}' where the read of a class had loaded them in another order
 cpp_cross_objects(N) :- forall('$cpp_hdr_ast'(N, I), cpp_cross_kind_item(object, I)).

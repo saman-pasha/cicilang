@@ -661,9 +661,15 @@ cpp_ctor(C, [], Name) :- cpp_implicit_ctor_needed(C), cpp_dctor_said(C), cpp_man
 cpp_impl_waits(ctor, L, C, Base, Defaults) :- cpp_lib_class(C), catch('$cpp_inst'(C, inst(_, As)), _, fail), member(A, As), compound(A), catch(cpp_class_of_type(A, AC), _, fail), atom(AC), \+ cpp_lib_class(AC), catch(( cpp_has_ctors(AC), \+ cpp_default_ctor_exists(AC) ), _, fail), !,
     assertz('$cpp_impl_wait'(C, ctor, L, Base, Defaults)).
 cpp_impl_waits(K, L, C, Base, Defaults) :- nb_getval('$cpp_in_lib', no), \+ '$cpp_inst'(C, _), \+ cpp_lib_class(C), \+ cpp_has_table(C), \+ '$cpp_vb_holder'(C, _), \+ '$cpp_vbase'(C), cpp_impl_part(C), !, assertz('$cpp_impl_wait'(C, K, L, Base, Defaults)).
+%% ... and a library's nested class's that holds an object of the class around it, which is registered after it (1.6.290): `std::filesystem::path::iterator' holds a path, and `~iterator() = default' was needed by no one
+%% then, so a named iterator of a path, and a range-based for over one, was `not lowered yet: undeclared('path.iterator.dtor.0')'
+cpp_impl_enclosed(K, L, C, Base, Defaults) :- cpp_lib_class(C), catch(cpp_enclosing(C, E), _, fail), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, _, _), Data), ( T = arr(_, T1) -> true ; T1 = T ), T1 = base(_, [typedef(M)]), M == E, !, assertz('$cpp_impl_wait'(C, K, L, Base, Defaults)).
 cpp_impl_part(C) :- catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_impl_part_(B), !.
 cpp_impl_part(C) :- cpp_class_l(C, cls(_, Data, _, _, _)), member(member(T, _, _), Data), cpp_elem_class(T, B), atom(B), cpp_impl_part_(B), !.
 cpp_impl_part_(B) :- ( '$cpp_inst'(B, _) -> \+ cpp_lib_class(B) ; '$cpp_impl_wait'(B, _, _, _, _) ), !.
+%% ... AND ONE OF A LIBRARY CLASS THAT CANNOT BE MADE WHERE THE CLASS IS REGISTERED (1.6.290): std::filesystem::path is registered where a candidate of a std::string's call names it, in the middle of the string's own
+%% members, and its destructor asked one that was being made: the class was left with no struct of its own, `no member named '__stashed_elem_' in 'path::iterator''. It is made where a use asks it
+cpp_impl_left(K, L, C, Base, Defaults, Fns) :- cpp_lib_class(C), \+ '$cpp_inst'(C, _), catch(( cpp_in_class(C, cpp_impl_fns(K, L, C, Base, Defaults, Fns0)) -> R = made(Fns0) ; R = none ), error(not_lowered(_), _), R = left), ( R = made(Fns) -> true ; R == left, assertz('$cpp_impl_wait'(C, K, L, Base, Defaults)), Fns = [] ), !.
 cpp_impl_made(C, K) :- '$cpp_impl_wait'(C, K, L, Base, Defaults), !, retractall('$cpp_impl_wait'(C, K, _, _, _)), ( K == ctor -> cpp_mangle(C, C, [], N) ; atomic_list_concat([C, '.dtor.0'], N) ),
     nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [implicit(N), N|M0]),   % (what it asks is asked at the class's line, by nothing: clang's notes)
     cpp_lazy_lib(C, Lib),

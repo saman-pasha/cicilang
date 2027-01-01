@@ -121,7 +121,9 @@ cpp_rtti_name(C, N) :- once(catch(cpp_ita_type(base([], [typedef(C)]), [], _, T,
 cpp_rtti_name(C, N) :- atom_codes(C, Cs), findall(X, ( member(X, Cs), X \== 0'. ), Cs1), atom_codes(A, Cs1), ccl_byte_length(A, K), atomic_list_concat([K, A], N).
 %% A LIBRARY TEMPLATE'S INSTANCE THAT THE LIBRARY DOES NOT INSTANTIATE HAS ITS TYPE INFORMATION IN EACH UNIT (1.6.289; Itanium 2.9.1): `catch (const std::bad_expected_access<int> &)' and its throw named a symbol
 %% that no library defines. An explicit instantiation (`extern template') and an explicit specialization, whose key function the library has, are shipped
-cpp_rtti_shipped(C) :- ( catch('$cpp_inst'(C, inst(N, Args)), _, fail) -> ( '$cpp_of_spec'(C, full) -> true ; '$cpp_extern'(N, EArgs, all), cpp_extern_args(N, EArgs, Args) ), ! ; true ).
+cpp_rtti_shipped(C) :- ( catch('$cpp_inst'(C, inst(N, Args)), _, fail) -> ( '$cpp_of_spec'(C, full) -> true ; '$cpp_extern'(N, EArgs, all), cpp_extern_args(N, EArgs, Args) ), ! ; cpp_lib_keyless(C) -> fail ; true ).
+%% ... and a library's class whose own virtual functions all stand in the header has no key function (1.6.290): std::format_error, whose destructor is `= default'
+cpp_lib_keyless(C) :- catch(cpp_class(C, cls(B, _, Ms, _, _, _)), _, fail), B \== none, is_list(Ms), \+ ( member(M, Ms), ( M = method(_, Qs, _, _, _, _, none) ; M = dtor(_, Qs, none) ), is_list(Qs), \+ memberchk(pure, Qs), ( memberchk(virtual, Qs) ; memberchk(override, Qs) ; M = dtor(_, _, _) ) ).
 %% the type_info of a TYPE: a class's own, a builtin's the one libc++abi exports (`_ZTIi')
 cpp_rtti_of_type(T0, E) :- ccl_unref(T0, T1), cpp_nullptr_param(T1), !, E = rtti(ext('_ZTIDn')).   % STD::NULLPTR_T, libc++abi's `_ZTIDn' (0.180): resolved, its typedef `decltype(nullptr)' was a `void *', `Pv'
 cpp_rtti_of_type(T0, E) :- ccl_unref(T0, T1), ccl_resolve_type(T1, T2), cpp_strip_top(T2, T),
@@ -530,7 +532,7 @@ cpp_thunk_entry(L, C, _, S, M, K, Ret, Ps, V, _, ThisT, _, E, Fs) :- \+ memberch
     (   memberchk(pure, Qs) -> ( memberchk(deleted, Qs) -> E = id('__cxa_deleted_virtual') ; E = id('__cxa_pure_virtual') ), Fs = []
     ;   cpp_mangle_q(X, M, Qs, XPs, Impl), cpp_slot_name(M, K, SN), atomic_list_concat([C, '.thunk', S, '.', SN], TN), cpp_far_adj(C, Hops, X, XH, Adj), cpp_mk_thunk(L, TN, Impl, Ret, Ps, V, ThisT, Adj, Fn), E = id(TN), Fs = [Fn] ).
 cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, Off, ThisT, DyingT, id(TN), [function(L, static, Ret, TN, [param(TT, this)|Ps1], V, Body)]) :-
-    ( M == '$dtor' -> cpp_dtor(C, Impl), \+ cpp_dtor(N, Impl), TT = DyingT ; M == '$dtor_del' -> cpp_d0_name(C, Impl), \+ cpp_d0_name(N, Impl), TT = DyingT ; cpp_chain_impl(C, N, M, K, Impl), \+ cpp_slot_impl(N, M, K, Impl), \+ ( cpp_poly_hops(C, S, Hs), cpp_path_classes(C, Hs, [], _) ), TT = ThisT ), !,   % a deleting destructor's thunk moves `this' to the complete object and deletes it there (0.202)
+    ( M == '$dtor' -> cpp_dtor(C, Impl), \+ cpp_dtor(N, Impl), TT = DyingT ; M == '$dtor_del' -> cpp_d0_name(C, Impl), \+ cpp_d0_name(N, Impl), TT = DyingT ; cpp_chain_impl(C, N, M, K, Impl, How), \+ cpp_slot_impl(N, M, K, Impl), \+ ( How == derives, cpp_poly_hops(C, S, Hs), cpp_path_classes(C, Hs, [], _) ), TT = ThisT ), !,   % a deleting destructor's thunk moves `this' to the complete object and deletes it there (0.202)
     cpp_slot_name(M, K, SN), atomic_list_concat([C, '.thunk', S, '.', SN], TN),
     cpp_thunk_params(Ps, 1, Ps1, Ids),
     Adj = cast(ptr([], base([], [typedef(C)])), bin('-', cast(ptr([], base([], [char])), id(this)), Off)),
@@ -543,8 +545,11 @@ cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, Off, ThisT, _, id(TN), [Fn]) :- cp
 cpp_thunk_entry(_, _, N, _, M, _, _, _, _, _, _, _, id(Impl), []) :- ( M == '$dtor' -> cpp_dtor(N, Impl) ; M == '$dtor_del' -> cpp_d0_name(N, Impl) ), !.
 cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, _, ThisT, _, E, Fs) :- cpp_slot_own_entry(L, [C, '.thunkc', S, '.'], N, M, K, Ret, Ps, V, ThisT, E, Fs).
 %% ... of a virtual base's sub-object, the first-base chain's class that derives from it; and a final overrider of a class that does not hold it is another function of the name
-cpp_chain_impl(C, N, M, K, Impl) :- cpp_class(C, cls(B, _, Ms, _, _, _)), ( cpp_slot_method(C, Ms, M, K, Qs, Ps) -> cpp_derives(C, N), cpp_mangle_q(C, M, Qs, Ps, Impl) ; B \== none, cpp_chain_impl(B, N, M, K, Impl) ).
-cpp_impl_foreign(C, N, M, K, IE) :- cpp_impl_class(C, M, K, IE, X), X \== N, \+ cpp_derives(X, N), !.
+cpp_chain_impl(C, N, M, K, Impl, How) :- cpp_class(C, cls(B, _, Ms, _, _, _)), ( cpp_slot_method(C, Ms, M, K, Qs, Ps) -> ( cpp_derives(C, N) -> How = derives ; cpp_shared_slot(C, N, M, K), How = shared ), cpp_mangle_q(C, M, Qs, Ps, Impl) ; B \== none, cpp_chain_impl(B, N, M, K, Impl, How) ).
+cpp_impl_foreign(C, N, M, K, IE) :- cpp_impl_class(C, M, K, IE, X), X \== N, \+ cpp_derives(X, N), \+ cpp_shared_slot(X, N, M, K), !.
+%% ... BUT ONE THAT OVERRIDES THE FUNCTION OF A VIRTUAL BASE THAT THE TWO SHARE IS ITS OVERRIDER TOO (1.6.290; [class.virtual]/2, [class.member.lookup]): `p2->f()' of an `X2 *' in `struct Z : X1, X2 { };'
+%% over `struct X1 : virtual I { int f() override; }; struct X2 : virtual I { };' called I::f from 1.6.283 on, a wrong value with no word
+cpp_shared_slot(X, N, M, K) :- catch(cpp_vbases_of(N, Vs), _, fail), member(B, Vs), cpp_class_l(B, cls(_, _, _, _, Ss)), memberchk(slot(M, K, _, _, _), Ss), ( X == B -> true ; catch(cpp_vbases_of(X, Xs), _, fail), memberchk(B, Xs) ), !.
 %% ... the class of the first-base chain that begins a slot of the primary table
 cpp_slot_root(C, M, K, R) :- ( cpp_class_l(C, cls(B, _, _, _, _)), B \== none, cpp_class_l(B, cls(_, _, _, _, Ss)), memberchk(slot(M, K, _, _, _), Ss) -> cpp_slot_root(B, M, K, R) ; R = C ).
 cpp_impl_class(C, M, K, IE, X) :- cpp_class(C, cls(B, _, Ms, _, _, _)), ( cpp_slot_method(C, Ms, M, K, Qs, Ps), cpp_mangle_q(C, M, Qs, Ps, IE0), IE0 == IE -> X = C ; ( B == none -> Bs0 = [] ; Bs0 = [B] ), ( '$cpp_extra'(C, Es) -> append(Bs0, Es, Bs) ; Bs = Bs0 ), member(Y, Bs), cpp_impl_class(Y, M, K, IE, X) ), !.

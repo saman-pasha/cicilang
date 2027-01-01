@@ -2566,10 +2566,10 @@ cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), cpp_fn_twin(F, As, Ps, D), !, cpp_free_call(F, Ps, D, As, E).   % a function before a template of the same parameters
 cpp_call(_, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_std_unseen(F, As), cpp_fn_best(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % the program's own function beside std's template of its name, which no using and no argument brings (1.6.214)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), !, cpp_tmpl_call(F, As, E).
-cpp_call(Ctx, id(N), As, E) :- Ctx \== none, \+ cpp_local(N), cpp_class_typedef(Ctx, N, T0),   % a class-scope TYPE named bare inside its class: `__destroy_vector(*this)' a nested class, `size_type(~0)' a cast
-    catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
-cpp_call(none, id(N), As, E) :- \+ cpp_local(N), cpp_class_ctx(Cx), cpp_class_typedef(Cx, N, T0),   % ... AND IN A HIDDEN FRIEND's body, walked with no `this' in its class's words ([class.friend]/7; 0.132): iota_view's iterator writes `return difference_type(difference_type(__x.__value_) - difference_type(__y.__value_));' in its friend `operator-', and the calls reached the lowering raw, `undeclared(difference_type)' (views::common over views::iota, `cv.end() - cv.begin()')
-    catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
+cpp_call(Ctx, id(N), As, E) :- Ctx \== none, \+ cpp_local(N), cpp_class_typedef(Ctx, N, T0, Def),   % a class-scope TYPE named bare inside its class: `__destroy_vector(*this)' a nested class, `size_type(~0)' a cast; in the words of the class that declares it (1.6.290)
+    catch(cpp_ctype_resolve(Def, T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
+cpp_call(none, id(N), As, E) :- \+ cpp_local(N), cpp_class_ctx(Cx), cpp_class_typedef(Cx, N, T0, Def),   % ... AND IN A HIDDEN FRIEND's body, walked with no `this' in its class's words ([class.friend]/7; 0.132): iota_view's iterator writes `return difference_type(difference_type(__x.__value_) - difference_type(__y.__value_));' in its friend `operator-', and the calls reached the lowering raw, `undeclared(difference_type)' (views::common over views::iota, `cv.end() - cv.begin()')
+    catch(cpp_ctype_resolve(Def, T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
 %% the same for a typedef at FILE scope, which libc++ calls by its own name: `__destruct_at_end(p, false_type())'
 %% makes a temporary of integral_constant<bool, false> by its alias, and `size_t(n)' is the cast it looks like
 cpp_call(_, decltype_expr(X), As, E) :- !, cpp_type(base([], [decltype(X)]), T), cpp_decltype_void_cast(X, T, As), cpp_type_call(T, As, E).   % A FUNCTIONAL CAST TO A decltype TYPE, `decltype(mm)(5)' (1.6.22; [expr.type.conv]): the type's call, as a name's; it was `expr(decltype_expr(...))'
@@ -2588,8 +2588,8 @@ cpp_call(_, id(T), As, E) :- ccl_tag(T, Ms), cpp_tag_takes(Ms, As), !,
     ;   ccl_is_enum_tag(Ms), As == [] -> E = cast(base([], [typedef(T)]), int(0))   % `E()' and `E{}' VALUE-INITIALIZE an enum ([dcl.init]/8, 0.117): the zero, `r.ec == std::errc()' of <charconv>
     ;   As = [X], cpp_record_own_value(X, base([], [typedef(T)])) -> cpp_own_copy(X, base([], [typedef(T)]), E)   % ONE VALUE OF THE STRUCT'S OWN TYPE IS ITS COPY ([expr.type.conv]/1, [dcl.init]/17.6.1; 0.205), as the typedef's road has it (0.161): `R(grab(3))' was the aggregate of one item, the struct stored into its first member, which LLVM refused
     ;   findall(item([], A), member(A, As), Items), cpp_set_items(init(Items), base([], [typedef(T)]), IS), E = compound_lit(base([], [typedef(T)]), IS) ).   % P{3, 4} of a plain struct: C's compound literal
-cpp_call(_, scoped(Path, N), As, E) :- atom(N), cpp_scope_class(Path, Enc), cpp_class_typedef(Enc, N, T0),   % `Plain::Nested(7)': a temporary of a NESTED class; `ios_base::fmtflags(0)': a class-scope typedef's cast, as the bare name's road has it
-    catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
+cpp_call(_, scoped(Path, N), As, E) :- atom(N), cpp_scope_class(Path, Enc), cpp_class_typedef(Enc, N, T0, Def),   % `Plain::Nested(7)': a temporary of a NESTED class; `ios_base::fmtflags(0)': a class-scope typedef's cast, as the bare name's road has it; `Q<6>::type{}' of `typedef Q<num> type;' by Q<6>'s own constant (1.6.290: it was a class `Q.num-')
+    catch(cpp_ctype_resolve(Def, T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
 cpp_call(_, scoped(_, C), As, E) :- atom(C), cpp_class_l(C, _), \+ cpp_fn_hides_class(C), cpp_class_takes(C, As), !, ( nb_getval('$cpp_in_lib', no), As = [X9], catch(cpp_del_cast_word(functional, C, X9, W9), _, fail) -> cpp_refuse_stmt(W9) ; true ), cpp_ambig_cast(functional, cpp_temporary(base([], [typedef(C)]), C, As, E)).   % std::string("x"): a temporary of the class
 %% `X::f(args)' ON A CLASS WITHOUT SUCH A MEMBER REFUSES, as `o.f()' has since 0.51 -- the rejection a detection
 %% needs: libc++ chooses `__to_address' by `decltype((void) pointer_traits<_Pointer>::to_address(declval<const
@@ -4219,6 +4219,8 @@ cpp_builtin_call('__builtin_source_location', [], E) :- !, cpp_srcloc(E).   % th
 cpp_builtin_call(B, [], E) :- cpp_srcloc_builtin(B, K), !, cpp_srcloc_value(K, B, E).   % clang's `__builtin_FILE()', `__builtin_LINE()' and kin: the same place (0.201, below; glibc's `assert')
 cpp_builtin_call('__builtin_invoke', [F, O|As], E) :-     % ... AND THROUGH A std::reference_wrapper THE OBJECT THAT IT HOLDS ([func.require]/1.2, 1.5; 1.6.288): `std::invoke(&Btn::click, std::ref(b), 1)' called the member on the wrapper itself
     cpp_class_of_type_of(O, WC), '$cpp_inst'(WC, inst(reference_wrapper, _)), cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, _)), C \== WC, cpp_call(none, member(O, get), [], O1), !, cpp_builtin_call('__builtin_invoke', [F, O1|As], E).
+cpp_builtin_call('__builtin_invoke', [F, O|As], E) :-     % ... AND THROUGH A SMART POINTER, AN ITERATOR OR AN OPTIONAL WHAT ITS `*' GIVES ([func.require]/1.3, 1.6; 1.6.290): `std::invoke(&A::f, p)' over a shared_ptr called f on the handle's own bytes
+    cpp_class_of_type_of(O, WC), cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, _)), atom(C), \+ cpp_record_is(WC, C), catch(cpp_has_member(WC, operator('*')), _, fail), catch(cpp_expr(none, deref(O), O1), error(not_lowered(_), _), fail), !, cpp_builtin_call('__builtin_invoke', [F, O1|As], E).
 cpp_builtin_call('__builtin_invoke', [F, O], E) :-        % A POINTER TO A DATA MEMBER applied to an object is `o.*pm', and `p->*pm' for a pointer to the object ([func.require]/1.4, 1.5; 0.126): libc++ 21 writes std::invoke and __invoke_result on __builtin_invoke, where libc++ 18 had overloads of __invoke that read `std::forward<_A0>(__a0).*__f' -- a detection of `int Pt::*' called with a `Pt &' met no_member_type(__invoke_result_impl..., type)
     cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, MT)), MT \= fn(_, _, _), !,
     (   cpp_invoke_object(O, C, P, Const-Cat), cpp_memptr_read(P, F, E0) -> cpp_invoke_result(Const, Cat, E0, E)
@@ -4241,7 +4243,7 @@ cpp_builtin_call('__builtin_memcpy', As, call(id(memcpy), As)) :- cpp_lib_arg_co
 %% `inline float ceil(float __x) { return __builtin_ceilf(__x); }', which the hash table's rehash calls, and
 %% <unordered_map>'s closure declares no `ceilf'. The long double form is libm's (`sqrtl'), a long double being x87's
 %% 80 bits on x86-64 since 0.108; the prototype is emitted once, as a mangled declaration is (cpp_use_mangled).
-cpp_builtin_call(B, As, call(id(B), As)) :- atom(B), ccl_lib_builtin(B, F, T), cpp_lib_overloaded(F, T), !, cpp_lib_arg_count(B, As).   % by the builtin's own type where an overload has the function's name
+cpp_builtin_call(B, As, call(id(B), As)) :- atom(B), ccl_lib_builtin(B, F, T), ( cpp_eval_fp_builtin(B, _) -> true ; cpp_lib_overloaded(F, T) ), !, cpp_lib_arg_count(B, As).   % by the builtin's own type where an overload has the function's name
 cpp_builtin_call(B, As, call(id(F), As)) :- atom(B), atom_concat('__builtin_', F0, B), cpp_math_fn(F0, F, Ret, Ps), !, cpp_lib_arg_count(B, As), cpp_math_declared(F, Ret, Ps), ( ir_abs_fn(F, _, _, _) -> cpp_builtin_written(B, F, As) ; true ).
 %% THE INTEGER ABSOLUTE VALUES (0.117, 1.6.21) are the lowering's builtins, `llvm.abs' (ccl_abs_builtin/2): libc++'s <stdlib.h>
 %% writes `abs(long)' as `__builtin_labs(__x)', which `std::abs(-4L)' met as an undeclared name, and from 0.117 to 1.6.20
@@ -5025,6 +5027,7 @@ cpp_op_lookup_check(_, _, _, _).
 %% `e == 1', `e & E::b', `p + e' and `a[e]' over an `enum class E' were built on its integer, with no word, in every version
 %% ... nor has any enumeration a step ([expr.pre.incr]/1, [expr.post.incr]/1)
 cpp_scoped_op_check(Op, A, _) :- memberchk(Op-D, ['++'-increment, '--'-decrement]), nb_getval('$cpp_in_lib', no), cpp_enum_typed(A, S), !, cpp_refuse_stmt(enum_step(D, S)).
+cpp_scoped_op_check(Op, A, [B]) :- nb_getval('$cpp_in_lib', no), cpp_conv_enum(A, B, R), !, ( memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '<=>']), R == same -> true ; Op == ',' -> true ; cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )), cpp_refuse_stmt(binary_operands(TA, TB)) ).
 cpp_scoped_op_check(Op, A, Args) :- nb_getval('$cpp_in_lib', no), ( cpp_scoped_enum_typed(A, _) -> true ; Args = [B0], cpp_scoped_enum_typed(B0, _) ), cpp_scoped_op_word(Op, A, Args, W), !, cpp_refuse_stmt(W).
 cpp_scoped_op_check(_, _, _).
 cpp_scoped_op_word(Op, A, [], W) :- memberchk(Op, ['-', '+', '~', '!']), !, cpp_scoped_enum_typed(A, S), W = unary_operand(S).
@@ -5034,6 +5037,11 @@ cpp_scoped_op_word(Op, A, [B], _) :- memberchk(Op, ['==', '!=', '<', '>', '<=', 
 cpp_scoped_op_word(Op, A, [B], W) :- cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )),
     ( cpp_assign_op(Op) -> Xs = [B-A] ; Xs = [A-B, B-A] ), ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(n(L, ['no implicit conversion for scoped enum; consider casting to underlying type']), ( member(X-Y, Xs), cpp_scoped_enum_typed(X, _), cpp_integral_operand(Y), \+ ( cpp_assign_op(Op), cpp_scoped_enum_typed(Y, _) ) ), Ns),
     ( Ns == [] -> W = binary_operands(TA, TB) ; W = with_notes(binary_operands(TA, TB), Ns) ).
+%% ... A CLASS THAT CONVERTS TO A SCOPED ENUMERATION IS COMPARED AS ONE OF ITS TYPE (1.6.290; [over.built]/16): `w == E::B' over `operator E() const', a std::atomic<E> too, was `invalid operands', and
+%% `w == 1' was built on the integer
+cpp_conv_enum(A, B, R) :- ( cpp_conv_enum_key(A, K) -> true ; cpp_conv_enum_key(B, K) ), ( cpp_conv_side(A, K), cpp_conv_side(B, K) -> R = same ; R = other ).
+cpp_conv_side(X, K) :- ( cpp_conv_enum_key(X, K0) -> true ; cpp_scoped_enum_typed(X, _), cpp_enum_key(X, K0) ), K0 == K.
+cpp_conv_enum_key(X, K) :- catch(cpp_class_of_type_of(X, C), _, fail), atom(C), catch(cpp_scalar_conv(X, X1), _, fail), cpp_scoped_enum_typed(X1, _), cpp_enum_key(X1, K).
 %% an operand of an enumeration type, of any kind, and its type's text; the enumeration's own name
 cpp_enum_key(X, K) :- catch(( ccl_type_of(X, T0), ccl_unref(T0, T), once(ccl_resolve_type(T, R)), R = base(_, Ss), member(Y, Ss), compound(Y), ( Y = enum(K, _) ; Y = enum_class(K, _) ) ), _, fail), atom(K), K \== anon, !.
 %% ... and an object that `auto' gave the enumeration has its bare name (1.6.214): `auto c = static_cast<Color>(5); c == Color::green' was refused, 'enum Color' beside 'Color'

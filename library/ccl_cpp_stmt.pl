@@ -2503,6 +2503,7 @@ cpp_return_movable(id(N), T) :- atom(N), ccl_locals(Fs), member(F, Fs), memberch
 %% ... A CALL OF ONE OF SEVERAL FUNCTIONS OF ITS NAME IS JUDGED BY THE ONE THAT IT CHOSE (1.6.193; cpp_ref_init_form/2): `double &r = h('c');' over
 %% `int &h(int)' and `double &h(char)' was refused by the first one's result, `cannot bind to a value of unrelated type 'int''
 cpp_ref_init_form(I, I1) :- I = call(id(F), _), atom(F), \+ cpp_local(F), ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, I, I0)), _, fail), I0 = call(id(G), _), G \== F, !, I1 = I0.   % in its class ([basic.lookup.unqual]/8): `int &M::g = f();' of M's `static int &f()' was judged by the file's `int f()'
+cpp_ref_init_form(I, I1) :- I = call(scoped(P, F), _), atom(F), is_list(P), P = [N0|_], atom(N0), N0 \== global, \+ catch(cpp_scope_class(P, _), _, fail), catch(ccl_gdeclared(F, FT), _, fail), FT = fn(_, _, _), ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, I, I1)), _, fail), I1 \== I, !.   % ... a library's function by its path beside C's of the name (1.6.290): `return std::getline(i, s);' of an istream & was judged by <stdio.h>'s getline
 %% ... AND A NAME THAT A LAMBDA CAPTURED IS ITS CLOSURE'S MEMBER (1.6.214): `int &&r = p;' and `S &r = q;' in a lambda's body built, the name of no type there.
 %% A CLASS'S OWN MEMBER NAMED BARE, OR WITH ITS CLASS, IS THAT TOO (1.6.219; [expr.prim.id.general]): `int &g() { return a; }' of a member `a' beside a
 %% file's enumerator `a' was `cannot bind to a value of unrelated type 'F'', the enumerator's, and `int &n() { return c; }' of a const member built
@@ -3408,6 +3409,9 @@ cpp_copies(E0, E) :- cpp_copies_call(E0, E).
 cpp_copies_call(call(id(Name), Args), call(id(Name), Args1)) :- ccl_declared(Name, fn(_, Ps, _)), !, ( Args == [] -> Args1 = [] ; cpp_ambig_arg(Name, Ps, Args, cpp_copies_(Ps, Args, Args1)) ).
 cpp_copies_call(call(F, Args), call(F, Args1)) :- Args \== [], cpp_callee_params(F, Ps), !, cpp_copies_(Ps, Args, Args1).   % a call through a pointer or a reference to function takes the copy pass by the FUNCTION TYPE (cpp_callee_params)
 cpp_copies_call(E, E).
+%% ... AN ARGUMENT OF ANOTHER CLASS THAT THE PARAMETER'S CLASS CONVERTS IS CONVERTED FIRST (1.6.290; [dcl.init.ref]/5.4): `f(mk())' over `int f(const V &)', a V(const std::string &) and a mk() that gives a
+%% string bound the string's own bytes as a V, a wrong value with no word, and `v.push_back(std::make_shared<int>(5))' of a vector of optionals an empty element
+cpp_arg_converts(PT, A) :- cpp_param_takes_class(PT, C), \+ cpp_class_of_type_of(A, C), \+ cpp_arg_derives(A, C), catch(cpp_converting_ctor(C, A), error(not_lowered(_), _), fail), !.
 cpp_copies_([], As, As).
 cpp_copies_(_, [], []).
 %% A BRACED ARGUMENT TO A SCALAR PARAMETER is its one item, or the type's zero when empty ([dcl.init.list]/3; 0.93):
@@ -3446,7 +3450,7 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _)
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ( P = param(PT, _) ; P = param(PT, _, _) ), !,
     cpp_plain_uncopy_check(PT, A), cpp_arg_copied_check(P, A),   % a plain struct by value whose copy is deleted (1.6.134), a class's (1.6.214)
-    (   cpp_param_ref(PT, PTr), ( PTr = ref(_, _) ; PTr = rref(_, _) ), cpp_dtor_prvalue(A, T, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts)   % A CLASS PRVALUE BOUND TO A REFERENCE PARAMETER is a temporary of the statement, destroyed at its end ([class.temporary]/4; 0.197): the slot the lowering materialized for it was never destroyed, `cref(make(1))' ran no `~V' and a string it held leaked
+    (   cpp_param_ref(PT, PTr), ( PTr = ref(_, _) ; PTr = rref(_, _) ), cpp_dtor_prvalue(A, T, Dtor), \+ cpp_arg_converts(PT, A), ccl_global('$cpp_temps', Ts, none), is_list(Ts)   % A CLASS PRVALUE BOUND TO A REFERENCE PARAMETER is a temporary of the statement, destroyed at its end ([class.temporary]/4; 0.197): the slot the lowering materialized for it was never destroyed, `cref(make(1))' ran no `~V' and a string it held leaked
     ->  ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]), A1 = stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, id(Tmp))]))
     ;   cpp_param_ref(PT, PTr), ( PTr = ref(_, _) ; PTr = rref(_, _) ), A = cond(_, _, _), cpp_cond_made(A, T, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts)   % ... AND A CONDITIONAL OF TWO (1.6.115):
     ->  cpp_byval_arg_(A, Dtor, A1)   % each arm's a flagged temporary, as a by-value argument's (cpp_byval_arm/3); `use(b ? mk(2) : mk(3))' destroyed none
@@ -3626,6 +3630,9 @@ cpp_il_item(_, E, E).
 cpp_il_ctor_for(C, Items, _) :- Items == [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, _, _), Ms), \+ ( member(P, Ps), P \= param(_, _, _) ), !, fail.
 cpp_il_ctor_for(C, Items, ET) :- cpp_il_ctor(C, ET),
     \+ ( cpp_arith_elem(ET), member(item(_, E), Items), E \= init(_), cpp_arg_type(E, AT), AT \== unknown, cpp_arg_fit(ET, E, 0) ), \+ cpp_il_item_misfits(ET, Items).   % only an ARITHMETIC element type refuses: a class one converts its items (`Names{"x", "yy"}' over `initializer_list<std::string>')
+%% ... A CONSTRUCTOR TEMPLATE'S AMONG THEM (1.6.290; [over.match.list]/1.1, [temp.deduct.call]/1): `std::seed_seq q{1, 2, 3};' over `template <class _Tp, ...> seed_seq(initializer_list<_Tp>)' was `no matching constructor'
+cpp_il_ctor_for(C, Items, ET) :- Items = [_|_], \+ cpp_il_ctor(C, _), catch('$cpp_mt'(C, ctor, TPs, ctor(_, _, [P0|Rest], _, _)), _, fail), ( P0 = param(PT0, _) ; P0 = param(PT0, _, _) ), \+ ( member(R0, Rest), R0 \= param(_, _, _) ),
+    cpp_il_param(PT0, EPT), catch(cpp_deduce_items(Items, EPT, TPs, [], B), _, fail), B \== [], cpp_subst(EPT, B, ET), \+ ( member(TP, TPs), arg(2, TP, TN), atom(TN), cpp_term_mentions(ET, TN) ), !.
 %% ... and of a CLASS element, an item that no constructor of the element takes (1.6.214; [over.match.list]/1.1: a list constructor that is
 %% not viable gives way to the others, over the items): a list itself, `D(std::initializer_list<S> l) : V{l}', whose l was read as one S,
 %% `member_not_constructed('S', 1)', and a braced item of a length that none has, `V v{{1, 2}};' over `S(int)', V's list in braces of

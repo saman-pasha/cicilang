@@ -165,12 +165,15 @@ cpp_all_bound(TPs, Ts, B) :- \+ ( member(tparam(_, P, _), TPs), cpp_names_in(Ts,
 cpp_path_dependent(Path, TPs) :- member(tparam(_, P, _), TPs), atom(P), ( memberchk(P, Path) -> true ; cpp_names_in(Path, P) ), !.   % (a parameter as the path's first name, `typename T::tag', 1.6.282: `struct F<T, typename T::tag>' was never taken)
 cpp_signature_holds(F, TPs, Ps, Explicit, As, B) :- cpp_signature_holds(F, TPs, Ps, false, Explicit, As, B).
 cpp_signature_holds(F, TPs, Ps0, Var, Explicit, As, B) :- cpp_params_own(tmpl, Ps0, Ps), cpp_where(sig(F), cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B)).
+%% ... A PACK OF ITS PARAMETERS DEDUCES NOTHING FROM A BRACED LIST (1.6.290; [temp.deduct.call]/1): `std::variant<std::vector<int>, char> z(std::in_place_index<0>, {1, 2, 3});' chose the constructor over
+%% `_Args &&...', whose element was no type, before the one over `initializer_list<_Up>'
+cpp_pack_given_list(Ps, As) :- member(A, As), nonvar(A), A = init(_), !, append(Pre, [P|_], Ps), ( P = param(pack(T0), _) ; P = param(pack(T0), _, _) ), !, ccl_unref(T0, base(_, [typedef(N)])), atom(N), length(Pre, K), length(Pre2, K), append(Pre2, Rest, As), member(X, Rest), nonvar(X), X = init(_), !.
 %% TWO ARGUMENTS THAT DEDUCE TWO TYPES FOR ONE PARAMETER ARE NO CALL OF THE TEMPLATE (1.6.196; [temp.deduct.type]/2): `t2(1, 2.5)' over
 %% `template <class T> void t2(T, T)' took the first and converted the second. Of the program's templates, in its code, between two
 %% arithmetic types
 cpp_signature_holds_(F, TPs, Ps, _, [], As, _) :- nb_getval('$cpp_in_lib', no), atom(F), \+ catch('$cpp_lib'(F), _, fail), catch(cpp_rc_deduced(TPs, Ps, As, [], conflict(_, _, _)), _, fail), !, cpp_refuse(0, argument_mismatch).
 cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
-    cpp_arity_holds(F, Ps, Var, As),
+    cpp_arity_holds(F, Ps, Var, As), ( Explicit == [], cpp_pack_given_list(Ps, As) -> cpp_refuse(0, argument_mismatch) ; true ),
     \+ ( Explicit \== [], nb_getval('$cpp_in_lib', no), catch(cpp_explicit_misfits(TPs, Explicit, _, _), _, fail) ), ( cpp_bind_explicit(TPs, Explicit, B0) -> true ; cpp_trace(sig_failed(F, explicit)), fail ),          % each step names itself when it FAILS (a refusal says why; a failure said nothing, and looked like no candidate at all)
     cpp_explicit_skip(Ps, As, TPs, B0, PsD),   % A PARAMETER WHOSE TEMPLATE PARAMETERS ARE ALL GIVEN EXPLICITLY TAKES NO PART IN DEDUCTION ([temp.deduct.call]/4; 0.115): its argument converts, as libc++ 18's `__vformat_to_n<format_context>(..., make_format_args(...))' hands an arg store to `basic_format_args<_Context>'
     cpp_open_packs(TPs, B0, Os0), cpp_args_agree(F, PsD, As, TPs, B0), ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> b_setval('$cpp_open_packs', Os0) ; b_setval('$cpp_open_packs', Os0), cpp_trace(sig_failed(F, deduce(B0))), fail ),
@@ -692,7 +695,8 @@ cpp_has_scoped(T) :- compound(T), ( T = typedef(scoped(_, _)) -> true ; T =.. [_
 cpp_deduce_args([param(pack(T), _)], As, TPs, B0, B0) :- As \== [], nb_getval('$cpp_in_lib', no), T = base(_, [typedef(_)]), cpp_tparam_names(TPs, Ns), member(P, Ns), cpp_term_mentions(T, P), memberchk(P-pack(L), B0), length(L, N), length(As, N), cpp_elem_nondeduced(T, TPs, Ns), !.   % one of a non-deduced context, whose pack another parameter gave (1.6.285; [temp.deduct.type]/5): `R f(R (*)(A...), std::type_identity_t<A>... a)'
 cpp_deduce_args([param(pack(T), _)], As, TPs, B0, B) :- !,                                       % a trailing pack: one element deduced per argument left
     findall(AT, ( member(A, As),
-                  (   T = rref(_, base(_, [typedef(_)])), cpp_string_literal(A, AT1) -> AT = ref([], AT1)   % a string literal, an lvalue of `const char[N]' (0.167): `const char (&)[N]', as `count("a", "bcd")' deduces it
+                  (   nonvar(A), A = init(Items9), Items9 = [_|_], cpp_il_param(T, EPT9), cpp_pack_param_in(T, TPs, P9), cpp_deduce_items(Items9, EPT9, [tparam(type, P9, none)], [], B9) -> cpp_subst(T, B9, AT)   % a braced list for a pack of initializer lists (1.6.290): `s({1, 2}, {3})' of `s(std::initializer_list<T>... l)'
+                  ;   T = rref(_, base(_, [typedef(_)])), cpp_string_literal(A, AT1) -> AT = ref([], AT1)   % a string literal, an lvalue of `const char[N]' (0.167): `const char (&)[N]', as `count("a", "bcd")' deduces it
                   ;   T = rref(_, base(_, [typedef(_)])), cpp_lvalue_deep(A), cpp_deduce_type(A, AT0) -> ccl_unref(AT0, AT1), AT = ref([], AT1)   % a forwarding pack, an lvalue: as a reference (judged on the desugared argument too, cpp_lvalue_deep)
                   ;   T = rref(_, base(Q, [typedef(_)])), nb_getval('$cpp_in_lib', no), \+ memberchk(const, Q), cpp_const_xvalue(A, X), cpp_deduce_type(X, AT0) -> ccl_unref(AT0, AT1), cpp_cv_top([const], AT1, AT)   % ... a const xvalue its const type (1.6.246), as cpp_deduce_one/5 has it
                   ;   cpp_deduce_type(A, AT0) -> ( T = ref(_, _) -> ccl_unref(AT0, AT) ; cpp_decayed(AT0, AT) )   % a REFERENCE pattern takes the argument undecayed ([temp.deduct.call]/2; 0.167)
@@ -1165,6 +1169,7 @@ cpp_subst(requires_expr(Ps, Rs), B, requires_expr(Ps1, Rs1)) :- !, cpp_param_pac
 cpp_subst(fn(R, Ps, X), B, fn(R1, Ps1, X1)) :- !, cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst(Ps, B1, Ps2), cpp_params_own(tmpl, Ps2, Ps1), cpp_subst(X, B1, X1).
 cpp_subst(memptr(C0, Q, T0), B, memptr(C, Q, T)) :- !,                                          % the CLASS of a pointer to member is a bare name in the term, so the binding is read by hand: `_Rp _Tp::*'
     ( atom(C0), memberchk(C0-A, B), ( cpp_class_of_type(A, C1) -> true ; cpp_rec_tag(A, C1), atom(C1) -> true ; nonvar(A), ( A = ptr(_, _) ; A = ref(_, _) ; A = rref(_, _) ; A = arr(_, _) ; A = fn(_, _, _) ; A = base(_, _), catch(ccl_resolve_type(A, AR), _, fail), ( ccl_is_arith(AR) ; AR = base(_, [void]) ) ), C1 = nonclass(A) ) -> C = C1 ; C = C0 ), cpp_subst(T0, B, T).   % (a plain struct's too, 1.6.283: `T g(const C &, T C::*)' over one was `no matching function')
+cpp_subst(template(L, TPs, friend(L1, [friend_class(P)])), _, template(L, TPs, friend(L1, [friend_class(P)]))) :- atom(P), !.   % ... a friend class TEMPLATE is the template, never the instance that the injected name is (1.6.290): `template <class U> friend class Holder;' in Holder befriended Holder<int> alone
 cpp_subst(template(L, TPs, M), B, template(L, TPs1, M1)) :- !, cpp_shadow(TPs, B, B10), cpp_later_params(M, TPs, B10, B1), cpp_subst_tparams(TPs, B1, TPs1), cpp_subst(M, B1, M1).   % a member template's own parameters shadow; its defaults and value types take the class's bindings (`class _Ap = _Alloc')
 %% A BASE CLAUSE NAMING A BOUND TYPE PARAMETER takes the class the parameter is bound to (0.93): libc++ 18 builds its
 %% containers on `__compressed_pair_elem<_Tp, _Idx, true> : private _Tp' (and its tuple on `__tuple_leaf<_Ip, _Hp, true> :
@@ -1582,7 +1587,7 @@ cpp_member_holding([TPs-method(L, Qs, Ret, M, Ps0, V, Body)|Cs], C, Explicit, As
     cpp_member_holding(Cs, C, Explicit, As0, Hs1).
 %% ... A LIBRARY CLASS'S TEMPLATE TAKES NO BRACED LIST THAT ITS PARAMETER'S CLASS DOES NOT (1.6.288; [over.ics.list]/7, [temp.deduct.call]/1): `m.insert(m.end(), {7, c})' of a map chose `template <class It> void
 %% insert(It, It)', the iterator bound by the first argument, and its second was `no matching constructor'
-cpp_lists_taken(C, Ps, As, B) :- \+ ( cpp_lib_class(C), nth0(I, As, A), nonvar(A), A = init(Is), is_list(Is), nth0(I, Ps, P), ( P = param(T0, _) ; P = param(T0, _, _) ), cpp_subst(T0, B, T1), ccl_unref(T1, T), catch(cpp_class_of_type(T, D), _, fail), atom(D), \+ cpp_list_class_takes(D, Is) ).
+cpp_lists_taken(C, Ps, As, B) :- \+ ( cpp_lib_class(C), nth0(I, As, A), nonvar(A), A = init(Is), is_list(Is), nth0(I, Ps, P), ( P = param(T0, _) ; P = param(T0, _, _) ), cpp_subst(T0, B, T1), ccl_unref(T1, T), ( Is = [_, _|_], catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ) -> true ; catch(cpp_class_of_type(T, D), _, fail), atom(D), \+ cpp_list_class_takes(D, Is) ) ).   % (several items for a scalar are no conversion, 1.6.290: `std::pmr::list<int> l({1, 2, 3}, &r)' chose the constructor over two iterators)
 cpp_list_class_takes(D, Is) :- ( Is == [] ; catch('$cpp_inst'(D, inst(initializer_list, _)), _, fail) ; \+ catch(cpp_has_ctors(D), _, fail) ; '$cpp_mt'(D, ctor, _, _) ), !.
 cpp_list_class_takes(D, [item(_, X)]) :- !, ( catch(cpp_class_of_type_of(X, E), _, fail) -> ( E == D ; cpp_derives(E, D) ; catch(cpp_converting_ctor(D, X), _, fail) ; catch(cpp_conv_result(E, base([], [typedef(D)]), _), _, fail) ) ; true ), !.
 cpp_list_class_takes(D, Is) :- length(Is, N), cpp_ctor_arity_fits(D, N).
@@ -1631,7 +1636,7 @@ cpp_ctor_holding([], _, _, []).
 cpp_ctor_holding([_-ctor(_, Qs, _, _, _)|Cs], C, As, Hs) :- nb_current('$cpp_copy_init', C), memberchk(explicit, Qs), !, cpp_ctor_holding(Cs, C, As, Hs).   % `explicit(E)' is asked under the deduced parameters (cpp_try_ctor/6): over the unbound ones `explicit(!is_convertible_v<U, T>)' held, and `W<long> w = 5;' had no constructor
 cpp_ctor_holding([TPs-ctor(L, Qs, Ps, Inits, Body)|Cs], C, As, Hs) :-
     length(Ps, NP), cpp_trace(ctor_candidate(C, NP, As)), cpp_conv_enter(Saved), ( cpp_ctor_va_q(Qs) -> V = true ; V = false ),   % (one with an ellipsis too, 1.6.272: `K(1L, 2)' over `template <class T> K(T &&, ...)' was `no matching constructor')
-    (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_own_mt_sig(C, C, cpp_signature_holds(C, TPs, Ps, V, [], As, B)), cpp_member_tmpl_req(C, Qs, Ps, B) ))), E, ( ( E = error(not_lowered(W), _) -> cpp_trace(member_refused(C, ctor, W)) ; cpp_trace(member_error(C, ctor, E)) ), fail ), B, ground(As))   % IN ITS OWN CLASS, as a member template's is (0.51)
+    (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_own_mt_sig(C, C, cpp_signature_holds(C, TPs, Ps, V, [], As, B)), cpp_lists_taken(C, Ps, As, B), cpp_member_tmpl_req(C, Qs, Ps, B) ))), E, ( ( E = error(not_lowered(W), _) -> cpp_trace(member_refused(C, ctor, W)) ; cpp_trace(member_error(C, ctor, E)) ), fail ), B, ground(As))   % IN ITS OWN CLASS, as a member template's is (0.51)
     ->  cpp_conversions(Conv), cpp_conv_leave(Saved), Hs = [h(0, TPs, ctor(L, Qs, Ps, Inits, Body), B, Conv)|Hs1]
     ;   cpp_conv_leave(Saved), cpp_trace(ctor_no(C, NP)), Hs = Hs1 ),
     cpp_ctor_holding(Cs, C, As, Hs1).

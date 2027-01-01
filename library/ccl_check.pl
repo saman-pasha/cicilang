@@ -2738,11 +2738,11 @@ ck_borrows_from(compound_lit(T, init(Items)), _, static(N)) :- ck_view_type(T), 
 ck_borrows_from(call(id(F), [A0|_]), _, P) :- ccl_lang(cpp), ck_pool_member(F, gives), !, ck_pool_of(A0, 6, R), ( R = at(P) -> true ; R == static -> P = static(F) ).   % a memory resource's block (1.6.214, ck_pool_of/3)
 ck_borrows_from(call(id(F), _), _, _) :- ccl_lang(cpp), ( ck_lib_allocate(F) ; ck_allocator(F) ), !, fail.   % ... BUT AN ALLOCATOR'S BLOCK, fresh memory (0.238, ck_lib_allocate/1), the C library's among them, which a library builtin declares as the library's (1.6.47: `__builtin_strdup(a)' was a borrow of a)
 ck_borrows_from(call(id(F), [addr(E)|_]), St, P) :- ccl_lang(cpp), atom(F), ck_temp_storage(F, E, R), !, ck_borrow_of(R, St, P).   % a pointer into a temporary's storage (1.6.214, ck_temp_storage/3)
-ck_borrows_from(call(id(F), [addr(E)|_]), St, P) :- ccl_lang(cpp), atom(F), cpp_library_function(F), ck_path_root(E, R), !, ck_borrow_of(R, St, P).
+ck_borrows_from(call(id(F), [addr(E)|_]), St, P) :- ccl_lang(cpp), atom(F), cpp_library_function(F), ck_path_root(E, R), !, ck_borrow_seen(F, R, St, P).
 %% ... OF THE OBJECT THAT A CHAIN OF ITS MEMBERS' CALLS STARTS AT, AND BY A VIRTUAL MEMBER OF A LIBRARY CLASS TOO (1.6.214): `&m.find(1)->second',
 %% `v.front().data()', `it->second.c_str()' and `e.what()', `e.category().name()', each a call through the class's table, were `plain
 %% pointer not consumed'. A smart pointer's release() gives its object away, new memory as before
-ck_borrows_from(call(C, [A|_]), St, P) :- ccl_lang(cpp), ck_lib_callee_of(C), \+ ( C = id(F), sub_atom(F, _, _, _, '.release.') ), ck_lib_chain_root(A, 8, R), !, ck_borrow_of(R, St, P).
+ck_borrows_from(call(C, [A|_]), St, P) :- ccl_lang(cpp), ck_lib_callee_of(C), \+ ( C = id(F), sub_atom(F, _, _, _, '.release.') ), ck_lib_chain_root(A, 8, R), !, ( C = id(F1), atom(F1) -> ck_borrow_seen(F1, R, St, P) ; ck_borrow_of(R, St, P) ).
 %% ... AND SO IS WHAT A LIBRARY STATIC FUNCTION ANSWERS OVER AN OBJECT IT TAKES BY REFERENCE (0.117): a static member takes a null
 %% `this' first, and the object is the first argument whose parameter is a reference -- `std::allocator_traits<A>::allocate(a, n)'
 %% hands back memory the allocator `a' manages, so the pointer is a borrow of `a' and not loose memory that nothing consumes
@@ -2909,6 +2909,10 @@ ck_lib_chain_root(call(C, [A|_]), K, R) :- !, K > 0, ck_lib_callee_of(C), K1 is 
 ck_lib_chain_root(E, K, R) :- ( E = member(X, _) ; E = arrow(X, _) ; E = index(X, _) ; E = deref(X) ), !, ck_lib_chain_root(X, K, R).
 ck_ref_object([A|_], [param(T, _)|_], A) :- catch(ccl_resolve_type(T, ref(_, _)), _, fail), !.
 ck_ref_object([_|As], [_|Ps], E) :- ck_ref_object(As, Ps, E).
+%% ... WHAT A VIEW THAT IS A PARAMETER BY VALUE SEES IS ITS CALLER'S (1.6.290): `std::string_view head(std::string_view s) { return s.substr(0, 2); }', a std::span's first() and an iterator's place were `a borrow
+%% leaves the function: 's'', where nothing of s but its copy ends. A member that answers the view itself, `s = t', answers the parameter's storage still
+ck_borrow_seen(F, R, St, P) :- ck_borrow_of(R, St, P0), ( P0 == R, atom(R), ck_is_param(R), ck_param_storage(R), catch(ccl_type_of(id(R), T), _, fail), T \== unknown, ck_value_like(T), \+ ck_closure_type(T), \+ ck_answers_object(F, T) -> P = static(R) ; P = P0 ).
+ck_answers_object(F, T) :- catch(ccl_declared(F, fn(FR0, _, _)), _, fail), ( FR0 = ref(_, FR) ; FR0 = rref(_, FR) ; FR0 = ptr(_, FR) ), catch(( ccl_resolve_type(FR, base(_, [struct(N, _)])), ccl_resolve_type(T, base(_, [struct(N, _)])) ), _, fail), !.
 ck_borrow_of(R, St, P) :- ck_state(St, R, S), !, ( ck_borrow_source(R, S, P) -> true ; P = R ).
 ck_borrow_of(R, _, R).
 %% A LIBRARY OBJECT BORROWS WHAT IT IS HANDED (0.216; the owner's decision of 0.190): a library member's call -- its
