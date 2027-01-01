@@ -204,7 +204,7 @@ cpp_lk_put(R0, '$lk'(I)) :- term_to_atom(R0, A), ( '$lk_r'(I0, r(A, _)) -> I = I
 %% itself ([namespace.udecl]/11), the set holds which functions the use does not see, by their lines: '$cpp_lk_late'(Set, Road, Key, Lines), the road own for what the name finds and adl for the
 %% arguments' namespaces, whose functions a template's dependent call finds at its instance ([temp.dep.candidate]), '$cpp_lk_dep'(Set)
 cpp_lk_close(r(_, R), I, V) :- cpp_lk_row(R, I, V).
-cpp_lk_row(v(_, N, D, Ds), _, '$lkf'(K, Ls1)) :- Ds \== all, cpp_lk_lates(N, [D], Ds, Ls), Ls \== [], !, cpp_lk_key(N, D, K), findall(L, member(_-L, Ds), Ls1).   % (the declarations that the place sees, cpp_lk_seen_fn/3)
+cpp_lk_row(v(Rd, N, D, Ds), I, '$lkf'(K, Ls1, V)) :- Ds \== all, cpp_lk_lates(N, [D], Ds, Ls), Ls \== [], !, cpp_lk_key(N, D, K), findall(L, member(_-L, Ds), Ls1), cpp_lk_row(v(Rd, N, D, all), I, V).   % (the declarations that the place sees, cpp_lk_seen_fn/3)
 cpp_lk_row(v(id, N, D, _), _, id(K)) :- cpp_lk_key(N, D, K).
 cpp_lk_row(v(path(_), N, D, _), _, V) :- ( ( cpp_lk_brought_to(N, D) ; cpp_lk_tagged(D) ) -> cpp_lk_key(N, D, K), V = id(K) ; cpp_lk_named(D, P), V = scoped(P, N) ).
 cpp_lk_row(s(N, Ps), I, id(K)) :- cpp_lk_set('$uj', N, Ps, [], []-[], I, K).
@@ -226,9 +226,9 @@ cpp_lk_named(D, P) :- cpp_ns_named_path(D, NP), ( NP == [] -> P = [global] ; P =
 %% ... a namespace whose name a class or a typedef has somewhere: its path would name that (`::p::f()' where a namespace has a `typedef S p;')
 cpp_lk_tagged(D) :- cpp_ns_named_path(D, NP), member(S, NP), '$lk_tag'(S, _), !.
 %% ... the names written, once the walk of the other names is done
-cpp_lk_finish(Us0, Us) :- ( '$lk_nm'(_) -> cpp_reset('$lk_it'/3), ( '$lk_v'(_, '$lkf'(_, _)) -> forall(( member(unit(Is), Us0), cpp_own_flat([], Is, Fl), member(in(_, I), Fl), cpp_lk_fn_type(I, K, L, T) ), cpp_lk_it_note(K, L, T)) ; true ), cpp_lk_done(Us0, Us) ; Us = Us0 ).
-%% A FUNCTION'S NAME AS A VALUE WHERE A LATER DECLARATION OVERLOADS IT ([over.over]): the one function that its place sees, by its type, `static_cast<int (&)(long)>(f)'; several are the key's set
-cpp_lk_seen_fn(K, Ls, V) :- findall(T, ( member(L, Ls), '$lk_it'(K, L, T) ), Ts0), sort(Ts0, Ts), ( Ts = [T1], T1 \== tmpl, length(Ls, N), length(Ts0, N) -> V = ccast(static, ref([], T1), id(K)) ; V = id(K) ).
+cpp_lk_finish(Us0, Us) :- ( '$lk_nm'(_) -> cpp_reset('$lk_it'/3), ( '$lk_v'(_, '$lkf'(_, _, _)) -> forall(( member(unit(Is), Us0), cpp_own_flat([], Is, Fl), member(in(_, I), Fl), cpp_lk_fn_type(I, K, L, T) ), cpp_lk_it_note(K, L, T)) ; true ), cpp_lk_done(Us0, Us) ; Us = Us0 ).
+%% A FUNCTION'S NAME AS A VALUE WHERE A LATER DECLARATION OVERLOADS IT ([over.over]): the one function that its place sees, by its type, `static_cast<int (&)(long)>(f)'; several are the key's set, by its path where a path names it (1.6.300): `int (*k)(int) = &n::k;' in a class read the class's own k
+cpp_lk_seen_fn(K, Ls, W, V) :- findall(T, ( member(L, Ls), '$lk_it'(K, L, T) ), Ts0), sort(Ts0, Ts), ( Ts = [T1], T1 \== tmpl, length(Ls, N), length(Ts0, N) -> V = ccast(static, ref([], T1), W) ; V = W ).
 %% ... each by its place on its line (cpp_lk_at/5)
 cpp_lk_it_note(K, L, T) :- ( T == tmpl -> Kd = tmpl ; Kd = plain ), findall(T1, ( '$lk_it'(K, A1, T1), cpp_lk_line(A1, L), ( T1 == tmpl -> Kd == tmpl ; Kd == plain ) ), Ts), ( Kd == plain, member(T2, Ts), T2 =@= T -> true ; length(Ts, J), cpp_lk_place(Kd, L, J, A), assertz('$lk_it'(K, A, T)) ).
 cpp_lk_fn_type(function(L, _, R, K, Ps, V, _), K, L, fn(R, Qs, V)) :- atom(K), cpp_lk_bare_params(Ps, Qs).
@@ -236,7 +236,7 @@ cpp_lk_fn_type(declaration(L, _, _, Vs), K, L, fn(R, Qs, V)) :- is_list(Vs), mem
 cpp_lk_fn_type(template(_, _, I), K, L, tmpl) :- cpp_lk_fn_type(I, K, L, _).
 cpp_lk_bare_params(Ps, Qs) :- findall(param(T, anon), ( member(P, Ps), cpp_param_type_of(P, T) ), Qs).
 cpp_lk_done(T, T) :- \+ compound(T), !.
-cpp_lk_done('$lk'(I), V) :- !, '$lk_v'(I, V0), ( V0 = '$lkf'(K, Ls) -> cpp_lk_seen_fn(K, Ls, V) ; V = V0 ).
+cpp_lk_done('$lk'(I), V) :- !, '$lk_v'(I, V0), ( V0 = '$lkf'(K, Ls, W) -> cpp_lk_seen_fn(K, Ls, W, V) ; V = V0 ).
 cpp_lk_done([X|Xs], [Y|Ys]) :- !, cpp_lk_done(X, Y), cpp_lk_done(Xs, Ys).
 cpp_lk_done(T, T1) :- T =.. [F|As], cpp_lk_done(As, Bs), T1 =.. [F|Bs].
 %% WHAT A SET SEES OF A KEY'S FUNCTIONS, asked where the call is resolved: a function whose every line stands after the use, on each road that leads to its key, is hidden

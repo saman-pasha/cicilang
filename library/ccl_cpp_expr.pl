@@ -4,6 +4,7 @@
 %% the C++ desugaring that ccl_cpp.pl loads (0.223): its rules as they stood there, in their order.
 
 cpp_expr(Ctx, '$lkno'(F, Sg), E) :- !, cpp_lk_none(Ctx, none, F, Sg, none, E).   % a value's name that its place does not find (1.6.299, cpp_lk_value/4)
+cpp_expr(Ctx, scoped(P, N), scoped(P, N)) :- atom(N), nb_current('$cpp_in_lib', no), ( cpp_local_object(N) -> true ; cpp_member_hides(N) -> true ; atom(Ctx), Ctx \== none, catch(cpp_has_member(Ctx, N), _, fail) ), \+ cpp_scope_class(P, _), ( cpp_fn_set_src(scoped(P, N)) -> true ; cpp_fn_template_ref(scoped(P, N), _) ), !.   % ... and a set's or a template's stays by its path, whose target chooses (1.6.300): `ap(n::t)' beside a local t was `no matching function'
 cpp_expr(Ctx, scoped(Path, '$lkno'(F, Sg)), E) :- !, cpp_lk_none(Ctx, Path, F, Sg, none, E).
 cpp_expr(Ctx, E, X) :- cpp_sub_in(E, O), !, ( cpp_expr(Ctx, E, X) -> b_setval('$cpp_xline', O) ; b_setval('$cpp_xline', O), fail ).   % a part of a statement of several lines (1.6.270, ccl_sub_note/3)
 cpp_expr(_, assign(_, '$cap_const'(W), _), _) :- !, cpp_refuse_prog(assign_to_capture(W)).   % (1.6.214, cpp_lambda_dep_writes/5)
@@ -3726,7 +3727,8 @@ cpp_top_unqual(ref(Q, T), ref(Q1, T)) :- !, exclude(compound, Q, Q1).   % its ti
 cpp_top_unqual(T, T).
 %% an overload set named as the source, bare, qualified or by its address ([over.over]): the target chooses among its members,
 %% and the type of its first declaration is none of the conversion's (nsvalues.cpp, overloadset.cpp, varoverload.cpp)
-cpp_fn_set_src(B) :- ( compound(B), B = addr(B1) -> true ; B1 = B ), compound(B1), ( B1 = id(F) ; B1 = scoped(P0, F0), atom(F0), \+ cpp_no_ns_scope(P0), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(P0, F0, F) -> true ; F = F0 ) ), atom(F), \+ cpp_local(F), \+ ( B1 = id(_), cpp_member_hides(F) ),
+cpp_fn_set_src(B) :- ( compound(B), B = addr(B1) -> true ; B1 = B ), compound(B1), ( B1 = id(F) ; B1 = scoped(P0, F0), atom(F0), \+ cpp_no_ns_scope(P0), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(P0, F0, F) -> true ; F = F0 ) ), atom(F), ( B1 = scoped(_, _), nb_getval('$cpp_in_lib', no) -> true ; \+ cpp_local(F) ), \+ ( B1 = id(_), cpp_member_hides(F) ),   % (a path finds no local, 1.6.300)
+   
     \+ ( B1 = id(_), cpp_using_object(F) ), ( cpp_fn_valset(F) -> true ; cpp_using_key(F, KF), cpp_fn_valset(KF) ), !.
 %% ... a name of an enumeration or of a class, `F::f1' of `enum class F { f1 };' beside two functions f1 of the file (1.6.280): it was `address of overloaded function 'f1' does not match'
 cpp_no_ns_scope(P) :- nb_getval('$cpp_in_lib', no), ( cpp_enum_scope(P) -> true ; catch(cpp_scope_class(P, _), _, fail) ), !.
@@ -4035,7 +4037,7 @@ cpp_deleted_hdr_fn(F) :- atom(F), \+ ccl_declared(F, fn(_, _, _)), catch(cpp_hdr
 %% A deleted function template is a candidate of its own since 0.258 (cpp_deleted_fn_item/2): 0.257's idiom, a template of its own type
 %% parameters ranked by its arity alone ('$cpp_tmpl_del'), is gone with it
 cpp_deleted_call(F, Ps, As) :- nb_getval('$cpp_in_lib', no), !,
-    ( cpp_params_key(Ps, K), '$cpp_fn_del'(F, K, Why) -> cpp_del_fn(F, Ps, As), cpp_refuse_stmt(deleted_call(function, F, Why)) ; true ).
+    ( cpp_params_key(Ps, K), '$cpp_fn_del'(F, K, Why) -> ( catch('$cpp_fn_at'(operator(Op), K, Ps9, _, _), _, fail), atom(Op), cpp_free_operator(Op, Ps9, F1), F1 == F -> cpp_del_op(Op, K, As), cpp_refuse_stmt(deleted_call(operator(Op), Op, Why)) ; true ), cpp_del_fn(F, Ps, As), cpp_refuse_stmt(deleted_call(function, F, Why)) ; true ).
 cpp_deleted_call(_, _, _).
 %% A DELETED CANDIDATE CHOSEN IS REFUSED, in clang's words and with its reason (0.258): a function template's, an explicit
 %% specialization's, a member template's (cpp_deleted_fn_item/2, cpp_norm_members_/3). Where a substitution asks the call, the
@@ -5262,7 +5264,7 @@ cpp_ics_op_made(none, Op, _, _, _, Plain, Plain) :- ( Plain == none ; memberchk(
 cpp_ics_op_made(none, Op, A, Args, _, Plain, _) :- Plain \== none, \+ memberchk(Op, ['!', '&&', '||', ',', '()']), \+ ( Op == '&', Args == [] ), cpp_ics_args([A|Args], Vs9), findall(U9, ( member(v(U8, _, _, _, _), Vs9), cpp_ics_decay(U8, U7), cpp_ics_bare(U7, U9) ), Us9), ( memberchk(b(_, class(_)), Us9) -> true ; Us9 = [X9, Y9], cpp_ics_odd_pair(X9, Y9) ), !,
     \+ ( cpp_assign_op(Op), \+ ( member(B9, [A|Args]), cpp_class_of_type_of(B9, _) ) ),   % (over enumerations and pointers alone a compound assignment has words of its own)
     cpp_scoped_op_check(Op, A, Args), ( cpp_src_words(cpp_builtin_op_words(Op, A, Args, W)) -> true ; Args = [B], cpp_ics_operand_text(A, TA), cpp_ics_operand_text(B, TB), W = binary_operands(TA, TB) ), cpp_self_cmp_warn(Op, A, Args), cpp_refuse_stmt(W).
-cpp_ics_op_made(amb(_), Op, A, Args, _, _, _) :- cpp_tied_texts([A|Args], Ss), cpp_refuse_prog(ambiguous_operator(Op, Ss)).
+cpp_ics_op_made(amb(Id), Op, A, Args, _, _, _) :- cpp_tied_texts([A|Args], Ss), ( Id = mem(_, C, Id1) -> cpp_as_callee(C, cpp_ics_amb_said(member(C, operator(Op), []), Id1, Args, ambiguous_operator(Op, Ss), W)) ; Id = free(Id1) -> cpp_ics_amb_said(fn([operator(Op)]), Id1, [A|Args], ambiguous_operator(Op, Ss), W) ; W = ambiguous_operator(Op, Ss) ), cpp_refuse_prog(W).
 %% ... over enumerations alone the built-in one, which the set does not ask where it takes none
 cpp_ics_op_made(none, Op, A, Args, _, Plain, Plain) :- Plain \== none, \+ memberchk(Op, ['!', '()']), \+ ( Op == '&', Args == [] ), \+ ( member(X, [A|Args]), cpp_class_of_type_of(X, _) ), cpp_scoped_op_check(Op, A, Args), !.
 %% ... an operand that no built-in operator has beside an enumeration: a null pointer, a pointer, one of a scoped enumeration

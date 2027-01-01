@@ -334,7 +334,7 @@ cpp_ics_row_join([C2|Cs], F, K, C0, C) :- ( cpp_ics_row_key(C2, K2), K2 == K -> 
 cpp_ics_go(best(p(Ps)), F, As, E) :- cpp_ics_listed(fn([F]), p(Ps), As), cpp_fn_defined(F, Ps, D), cpp_free_call(F, Ps, D, As, E).
 cpp_ics_go(best(t(H)), F, As, E) :- cpp_ics_listed(fn([F]), t(H), As), nb_setval('$cpp_ics_held', F-H), cpp_tmpl_call(F, As, E).   % (of the template that the sequences chose, cpp_instantiate_function__/4)
 cpp_ics_go(ellist, _, _, _) :- cpp_refuse_prog(fault(['cannot pass initializer list to variadic function'])).
-cpp_ics_go(amb(_), F, _, _) :- cpp_refuse_prog(ambiguous_call(F)).
+cpp_ics_go(amb(Id), F, As, _) :- cpp_ics_amb_said(fn([F]), Id, As, ambiguous_call(F), W), cpp_refuse_prog(W).
 cpp_ics_go(none, F, As, E) :- atom(F), \+ \+ catch('$cpp_tmpl'(F, _, _), _, fail), \+ cpp_ics_tmpl_seen(F, F, As), !, cpp_ics_adl_go(none([F]), F, As, E).   % (a template that is a class's hidden friend alone is no candidate, 1.6.299)
 cpp_ics_go(none, F, As, _) :- cpp_refuse_nofn(F, As).
 cpp_ics_go(tie(Ws), F, As, _) :- cpp_ics_tied(fn([F]), Ws, As).
@@ -384,8 +384,25 @@ cpp_ics_winner([], W, W).
 cpp_ics_winner([R|Rs], W0, W) :- ( cpp_ics_beats(R, W0) -> cpp_ics_winner(Rs, R, W) ; cpp_ics_winner(Rs, W0, W) ).
 cpp_ics_tied_set([], _, Ws, Ws).
 cpp_ics_tied_set([C|Cs], Rs, Ws0, Ws) :- findall(R, ( member(R, Rs), \+ ( member(X, Ws0), X == R ), \+ cpp_ics_beats(C, R) ), Ns), append(Ws0, Ns, Ws1), append(Cs, Ns, Cs1), cpp_ics_tied_set(Cs1, Rs, Ws1, Ws).
+%% ... OF THE BEST FUNCTION THE ARGUMENT WHOSE CONVERSION IS AMBIGUOUS IS SAID ([over.best.ics.general]/10; 1.6.300): `take(8)' over `void take(W)' and a W of a long and of an unsigned long is `conversion from 'int' to 'W'
+%% is ambiguous' with its constructors and the parameter, and was `call to 'take' is ambiguous' since 1.6.295
+cpp_ics_amb_said(Who0, Id0, As, _, W) :- ( Id0 = at(K, Id) -> Who = fn([K]) ; Id = Id0, Who = Who0 ), once(cpp_ics_id_params(Id, Ps)), nth1(I, As, A), nth1(I, Ps, P), cpp_param_type_of(P, T0), cpp_ics_arg(A, V), cpp_ics_type(T0, N), cpp_ics_of(N, T0, V, user, S), S == amb, !, ccl_unref(T0, T1), ( catch(cpp_type(T1, T), _, fail) -> true ; T = T1 ),
+    ( cpp_class_of_type(T, C) -> catch(( cpp_as_copy_init(C, cpp_ctor(C, [A], _)), fail ), error(not_lowered(W0), _), true) ; catch(( cpp_conv_to(implicit, A, T, _), fail ), error(not_lowered(W0), _), true) ), W0 = with_notes(ambiguous_conversion(AS, _), Ns0), ir_type_aka(T, TS),
+    arg(2, P, PN), cpp_param_note(PN, NW), ( T0 = ref(_, _) -> Ns = Ns0 ; ( Who = member(Cl, _, _), cpp_closure_place(Cl, _, LC, _) -> Pl = LC ; cpp_ics_note(Who, Id0, _, n(Pl, _)) ) -> append(Ns0, [n(Pl, NW)], Ns) ; Ns = Ns0 ), W = with_notes(ambiguous_conversion(AS, TS), Ns).
+cpp_ics_amb_said(_, _, _, W, W).
+cpp_ics_id_params(p(Ps), Ps).
+cpp_ics_id_params(m(_, Ps), Ps).
+cpp_ics_id_params(t(H), Ps) :- cpp_tie_fn(H, H1), H1 = h(_, _, Fn, B, _), cpp_ics_ps(Fn, B, Ps).
 %% ... whose notes stand by the kinds and the ranks of their sequences, then by their lines
-cpp_ics_tied(Who, Ws, As) :- findall((K-L)-N, ( member(w(Id, Ss, _), Ws), findall(C-R, ( member(S, Ss), cpp_ics_sig(S, C, R) ), K), cpp_ics_note(Who, Id, L, N) ), Ks0), keysort(Ks0, Ks), findall(N1, member(_-N1, Ks), Ns), cpp_tied_word(Who, As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).
+cpp_ics_tied(Who, Ws0, As) :- partition(cpp_ics_of_tmpl, Ws0, Ts, Ps), append(Ps, Ts, Ws), findall(e(K, L)-N, ( member(w(Id, Ss, _), Ws), findall(C-R, ( member(S, Ss), cpp_ics_sig(S, C, R) ), K0), ( cpp_ics_is_static(Id), \+ cpp_obj_expr_now(_) -> ( K0 = [_|K1] -> K = static([0-0|K1]) ; K = static([]) ) ; K = K0 ), cpp_ics_note(Who, Id, L, N) ), Ks0), cpp_ics_tie_sort(Ks0, [], Ks), findall(N1, member(_-N1, Ks), Ns), cpp_tied_word(Who, As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).
+%% ... in clang's own sort, an insertion sort over the functions and then the templates, whose comparison is no order where the second is a static member of a call by a path, each of whose conversions counts as an exact one (1.6.285, cpp_note_sorted/2; here since 1.6.300)
+cpp_ics_of_tmpl(w(Id, _, _)) :- ( Id = at(_, Id1) -> true ; Id1 = Id ), Id1 = t(_).
+cpp_ics_is_static(Id) :- ( Id = m(Qs, _) -> true ; Id = t(h(_, _, method(_, Qs, _, _, _, _, _), _, _)) ), is_list(Qs), memberchk(static, Qs).
+cpp_ics_tie_sort([], Done, Es) :- reverse(Done, Es).
+cpp_ics_tie_sort([E|Es], Done, Out) :- ( last(Done, F), cpp_ics_tie_less(E, F) -> append(Done, [E], Done1) ; cpp_ics_tie_put(Done, E, Done1) ), cpp_ics_tie_sort(Es, Done1, Out).
+cpp_ics_tie_put([D|Ds], E, [D|Ds1]) :- cpp_ics_tie_less(E, D), !, cpp_ics_tie_put(Ds, E, Ds1).
+cpp_ics_tie_put(Ds, E, [E|Ds]).
+cpp_ics_tie_less(e(K1, L1)-_, e(K2, L2)-_) :- ( K1 = static(V1) -> true ; V1 = K1 ), ( K2 = static(X2) -> findall(0-0, member(_, X2), V2) ; V2 = K2 ), ( V1 == V2 -> L1 @< L2 ; V1 @< V2 ).
 cpp_ics_sig(std(c(R, _), _, _), 0, R).
 cpp_ics_sig(user(_, std(c(R, _), _, _)), 1, R).
 cpp_ics_sig(amb, 1, 0).

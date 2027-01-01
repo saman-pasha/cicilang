@@ -69,14 +69,15 @@ cpp_method(C, M, Args, Name, Hops) :-
 cpp_ics_ctor_go(best(p(Ps)), C, As, Name) :- cpp_ics_listed(ctor(C, direct), p(Ps), As), cpp_not_abstract(C), nb_setval('$cpp_copy_init', none), cpp_class(C, cls(_, _, Ms, _, _, _)), cpp_ctor_acc_ok(C, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_list_ctor_narrow(C, Ps, As), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name).
 cpp_ics_ctor_go(best(t(H)), C, As, Name) :- cpp_not_abstract(C), ( nb_current('$cpp_copy_init', C) -> How = copy ; How = direct ), cpp_ctor_held(H, C, How, As, Name).
 cpp_ics_ctor_go(ellist, _, _, _) :- cpp_refuse_prog(fault(['cannot pass initializer list to variadic constructor'])).
-cpp_ics_ctor_go(amb(_), C, As, _) :- cpp_tied_word(ctor(C, direct), As, W), cpp_refuse_prog(W).
+cpp_ics_ctor_go(amb(Id), C, As, _) :- cpp_tied_word(ctor(C, direct), As, W0), cpp_as_callee(C, cpp_ics_amb_said(ctor(C, direct), Id, As, W0, W)), cpp_refuse_prog(W).
 cpp_ics_ctor_go(none, C, As, _) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), cpp_refuse_prog(W).
 cpp_ics_ctor_go(tie(Ws), C, As, _) :- ( nb_current('$cpp_copy_init', C) -> How = copy ; How = direct ), cpp_as_callee(C, cpp_ics_tied(ctor(C, How), Ws, As)).
 cpp_ics_method(best(m(Qs, Ps)), C, M, As, Name) :- cpp_as_callee(C, cpp_ics_listed(member(C, M, Qs), m(Qs, Ps), As)), cpp_mangle_q(C, M, Qs, Ps, Name), cpp_use_member(C, Name).
 cpp_ics_method(best(t(H)), C, M, As, Name) :- cpp_where(member(C, M), cpp_member_held(H, C, As, Name)).
 cpp_ics_method(ellist, C, M, _, _) :- ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, M, _, _, _), Ms), memberchk(static, Qs) -> K = function ; K = method ), cpp_refuse_prog(fault(['cannot pass initializer list to variadic ', K])).
-cpp_ics_method(amb(_), _, M, _, _) :- cpp_refuse_prog(ambiguous_call(M)).
+cpp_ics_method(amb(Id), C, M, As, _) :- cpp_as_callee(C, cpp_ics_amb_said(member(C, M, []), Id, As, ambiguous_call(M), W)), cpp_refuse_prog(W).
 cpp_ics_method(none, _, operator(_), _, _) :- !, fail.   % an operator's words are its site's (1.6.296): `no matching function for call to object of type 'V5''
+cpp_ics_method(none, C, M, _, _) :- atom(M), cpp_obj_const_now(const), findall(Qs, cpp_class_method(C, M, Qs, _, _, _), [Qs1]), \+ memberchk(const, Qs1), \+ memberchk(static, Qs1), \+ memberchk(explicit_this(_, _), Qs1), \+ catch('$cpp_mt'(C, M, _, _), _, fail), !, cpp_const_this_refuse(M, C).   % (one function of the name, whose object a lambda has, 1.6.300)
 cpp_ics_method(none, C, M, As, _) :- cpp_class(C, cls(_, _, Ms, _, _, _)), ( member(method(_, Qs, _, M, _, _, _), Ms), memberchk(static, Qs), \+ cpp_obj_expr_now(_) -> Obj = no ; Obj = yes ), ( cpp_obj_expr_now(O), cpp_obj_cat_now(Cat) -> nb_setval('$cpp_rc_obj', o(M, Cat, O)) ; true ), cpp_refuse_nomember(C, M, As, Obj).   % (its notes know the object's category)
 cpp_ics_method(tie(Ws), C, M, As, _) :- ( member(w(m(Qs, _), _, _), Ws) -> true ; member(w(t(H), _, _), Ws), H = h(_, _, method(_, Qs, _, _, _, _, _), _, _) ), cpp_as_callee(C, cpp_ics_tied(member(C, M, Qs), Ws, As)).
 %% ... AND A LIBRARY CLASS'S OPERATOR OVER A NUMBER'S VALUE (1.6.279): `std::cin >> 5' bound the 5 to a `bool &', the first of its count, with no word
@@ -1546,7 +1547,7 @@ cpp_refuse_prog(What) :- ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_prog_
 cpp_noted(W, [], W) :- !.
 cpp_noted(W, Ns, with_notes(W, Ns)).
 cpp_cand_notes(Mode, C, Cands, As, Ns) :- catch(cpp_cand_keyed(Cands, 1, Mode, C, As, KNs9), _, KNs9 = []), cpp_so_keyed(Cands, KNs9, KNs0),
-    (   member(cand(P9, _, Ps9, _, fn), Cands), cpp_cand_static(P9, Ps9) -> cpp_cand_statics(KNs0, Cands, KNs), cpp_note_sorted(KNs, S) ; msort(KNs0, S) ), findall(N, ( member(_-N, S), N \== none ), Ns).
+    (   \+ cpp_obj_expr_now(_), member(cand(P9, _, Ps9, _, fn), Cands), cpp_cand_static(P9, Ps9) -> cpp_cand_statics(KNs0, Cands, KNs), cpp_note_sorted(KNs, S) ; msort(KNs0, S) ), findall(N, ( member(_-N, S), N \== none ), Ns).
 %% ... a member that the object fits not, whose words are the object's before any argument's (1.6.285; clang's DiagnoseBadConversion of the first bad conversion): `c.k(1, 1)' over `int k(B, int)' of a const c
 cpp_cand_obj_bad(C, L, Ps, T) :- catch(cpp_obj_expr_now(O), _, fail), catch('$cpp_cls'(C, cls(_, _, Ms, _, _, _)), _, fail), is_list(Ms), member(method(L9, Qs, _, M9, Ps9, _, _), Ms), cpp_cand_named(M9), cpp_cand_shown(C, M9, L9, Ps9, L, Ps), !, \+ memberchk(static, Qs),
     (   cpp_this_misfit(Qs, K), K \== const -> atomic_list_concat(['expects an ', K, ' for object argument'], T)
@@ -1760,6 +1761,8 @@ cpp_class_own_name(C, S) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, _, _, '<'
 cpp_del_default(C) :- ( atom(C), '$cpp_del_line'(C, '$ctor', Ps, _), cpp_arity_fits(Ps, 0) -> cpp_del_mark(ctor, C, '$ctor', Ps) ; true ).
 cpp_del_special(C, Ref) :- ( '$cpp_del_line'(C, '$ctor', [P], _), cpp_sdecl_param(ctor, P, C, Ref) -> cpp_del_mark(ctor, C, '$ctor', [P]) ; true ).
 cpp_del_fn(F, Ps, As) :- ( nb_getval('$cpp_in_lib', no), cpp_params_key(Ps, K), findall(cand(fn(F, L), 'candidate function', Ps1, V, fn), cpp_fn_cand(F, L, Ps1, V), Cs), cpp_del_split(Cs, K, D, Rs0) -> findall(R, ( member(R0, Rs0), R0 = cand(_, _, Ps2, _, _), ( cpp_params_key(Ps2, K2), catch('$cpp_fn_del'(F, K2, _), _, fail) -> cpp_del_worded(none, As, R0, R) ; R = R0 ) ), Rs), cpp_del_cands(function, F, none, D, Rs, As) ; true ).
+%% ... a free operator's, among those of its name (1.6.300)
+cpp_del_op(Op, K, As) :- ( findall(cand(fn(operator(Op), L), 'candidate function', Ps1, V, fn), cpp_fn_cand(operator(Op), L, Ps1, V), Cs), cpp_del_split(Cs, K, D, Rs0) -> findall(R, ( member(R0, Rs0), R0 = cand(_, _, Ps2, _, _), ( cpp_params_key(Ps2, K2), catch('$cpp_fn_del'(operator(Op), K2, _), _, fail) -> cpp_del_worded(none, As, R0, R) ; R = R0 ) ), Rs), cpp_del_cands(operator(Op), Op, none, D, Rs, As) ; true ).
 cpp_del_member(K, C, M, Ps, As) :- ( nb_getval('$cpp_in_lib', no), atom(C), '$cpp_del_line'(C, M, Ps1, L), Ps1 =@= Ps, cpp_class(C, cls(_, _, Ms, _, _, _))
     ->  findall(cand(in(C, L2), 'candidate function', Ps2, V, fn), ( member(method(L2, _, _, M, Ps2, V0, _), Ms), integer(L2), L2 > 0, ( V0 == true -> V = true ; V = false ) ), Cs), findall(D, ( '$cpp_del_line'(C, M, Ps3, L3), \+ ( L3 == L, Ps3 =@= Ps ), cpp_del_worded(C, As, cand(in(C, L3), 'candidate function', Ps3, false, fn), D) ), Ds),
         append(Ds, Cs, Rs), cpp_del_cands(K, M, C, in(C, L), Rs, As)

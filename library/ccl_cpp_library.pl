@@ -464,8 +464,9 @@ cpp_register_([function(L, _, Ret0, operator(Op), Ps, V, Body)|Is]) :- !,
 %% was in no table, so `c - a' over two Q's converted both by `operator int()' and subtracted the ints, where clang++ calls the
 %% declared operator; its symbol is the Itanium one (cpp_note_op_ita/5). A deleted one is 0.257's (cpp_note_op_del/3)
 cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(operator(_), fn(_, _, _), _), Vs), !,
-    forall(( member(var(operator(Op), fn(Ret0, Ps, V), I), Vs), is_list(Ps), \+ ccl_deleted_body(I, _), \+ cpp_alloc_op(Op), Op \= conv(_), cpp_free_operator(Op, Ps, N) ),
-           ( cpp_fn_put(N, Ps, none, decl(Ret0, V)), cpp_fn_name(N, Ps, no, Name), cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret),
+    forall(( member(var(operator(Op), fn(Ret0, Ps, V), I), Vs), is_list(Ps), ( ccl_deleted_body(I, Why) -> nb_getval('$cpp_in_lib', no) ; Why = '$none' ), \+ cpp_alloc_op(Op), Op \= conv(_), cpp_free_operator(Op, Ps, N) ),
+           ( ( Why == '$none' -> true ; catch(cpp_params_key(Ps, DK), _, fail), member(DN, [N, operator(Op)]), \+ '$cpp_fn_del'(DN, DK, _), assertz('$cpp_fn_del'(DN, DK, Why)), fail ; true ),   % (a deleted one is a candidate as any other, [over.match.general]/2; 1.6.300)
+             cpp_fn_put(N, Ps, none, decl(Ret0, V)), cpp_fn_name(N, Ps, no, Name), cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret),
              ( catch(ccl_declared(Name, _), _, fail) -> true ; ccl_declare(Name, fn(Ret, Ps1, V)) ), cpp_note_defaults(Name, Ps) )),
     cpp_register_(Is).
 cpp_register_([function(L, _, Ret, N, Ps, V, Body)|Is]) :- atom(N), !,
