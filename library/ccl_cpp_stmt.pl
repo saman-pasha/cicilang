@@ -3053,6 +3053,7 @@ cpp_agg_base_inits([B|Bs], C, Es0, Data0, Defs, Obj, L, Data, Es, Inits) :- ( Es
     (   cpp_empty_class(B) -> Data1 = Data0, ( cpp_has_ctors(B), \+ cpp_lib_class(B) -> cpp_agg_empty_init(C, B, E, Obj, L, Is1) ; Is1 = [] )
     ;   Data0 = [D|Data1], ( E == '$no_item' -> Ds1 = [] ; Ds1 = [E] ), cpp_agg_inits([D], Ds1, Defs, Obj, L, Is1) ),
     cpp_agg_base_inits(Bs, C, Es1, Data1, Defs, Obj, L, Data, Es, Is2), append(Is1, Is2, Inits).
+cpp_agg_empty_init(_, B, E, _, _, []) :- ( E == '$no_item' ; E == init([]) ), cpp_trivial_default(B), !.   % `Z() = default;' beside another constructor has nothing to do (1.6.294): `C x{};' over `struct C : Z { };' was `no matching constructor for initialization of 'Z''
 cpp_agg_empty_init(C, B, E, Obj, L, [expr(L, call(id(Name), [P|As1]))]) :-
     ( ( E == '$no_item' ; E == init([]) ) -> As = [] ; E = init(Is) -> findall(V, member(item(_, V), Is), As) ; As = [E] ),
     ( cpp_base_ctor(B, As, Name) -> true ; length(As, N), cpp_refuse_noctor(B, As, N) ), cpp_fill_defaults(Name, As, As0), cpp_ref_args_of(Name, As0, As1), cpp_empty_base_place(C, B, addr(Obj), P).
@@ -3318,7 +3319,7 @@ cpp_member_from(MT, Place, init([item(_, X)]), L, [expr(L, assign('=', Place, X1
 cpp_member_from(MT, Place, init(Items0), L, [expr(L, assign('=', P1, compound_lit(MT, I1)))|Rest], Rest) :- ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ), !, cpp_list_sans_empty(keep, MT, init(Items0), I1), cpp_init_place(MT, Place, P1).   % A PLAIN STRUCT OR UNION MEMBER from a braced list (0.117) is a compound literal of its type, assigned: `__libcpp_mutex_t __m_ = PTHREAD_MUTEX_INITIALIZER' is `{ { 0, 0, 0, 0, PTHREAD_MUTEX_TIMED_NP, 0, 0, { 0, 0 } } }' over glibc's union, and `std::mutex' reached the lowering as a bare braced expression
 cpp_member_from(MT, Place, E, L, [S|Rest], Rest) :- nb_getval('$cpp_in_lib', no), E \= init(_), cpp_rec_tag(MT, MC), \+ cpp_has_ctors(MC), catch(( cpp_class_of_type_of(E, D), D \== MC, \+ cpp_derives(D, MC), cpp_conv_to(E, MT, E1) ), _, fail), E1 \== E, !,   % ... A CLASS WITH NO CONSTRUCTOR FROM A VALUE THAT ITS OWN CONVERSION FUNCTION CONVERTS (1.6.196; [over.match.copy]): `Q q = {c, 5};' over `Cv::operator R()' was `no viable overloaded '=''
     cpp_init_place(MT, Place, P1), ( cpp_arg_lvalue(E1) -> S = expr(L, assign('=', P1, E1)) ; cpp_temp_elide(E1, E2), S = expr(L, born(P1, E2)) ).
-cpp_member_from(MT, Place, E, L, [expr(L, assign('=', P1, E1))|Rest], Rest) :- cpp_init_place(MT, Place, P1), ( nb_getval('$cpp_in_lib', no), cpp_overload_marker(E) -> cpp_set_value(E, MT, E1) ; nb_getval('$cpp_in_lib', no), cpp_scalar_member_type(MT), cpp_class_of_type_of(E, _), catch(cpp_init_conv(MT, E, E1), error(not_lowered(_), _), fail) -> true ; E1 = E ).   % ... an overload set's name by the member's type (1.6.214), and a closure and a class's value by their conversion
+cpp_member_from(MT, Place, E, L, [S9|Rest], Rest) :- cpp_init_place(MT, Place, P1), ( cpp_raw_place(Place) -> cpp_init_set(MT, P1, E1, L, S9) ; S9 = expr(L, assign('=', P1, E1)) ), ( nb_getval('$cpp_in_lib', no), cpp_overload_marker(E) -> cpp_set_value(E, MT, E1) ; nb_getval('$cpp_in_lib', no), cpp_scalar_member_type(MT), cpp_class_of_type_of(E, _), catch(cpp_init_conv(MT, E, E1), error(not_lowered(_), _), fail) -> true ; E1 = E ).   % ... an overload set's name by the member's type (1.6.214), and a closure and a class's value by their conversion
 %% ... a member's array whose items GNU's designators place, a place that none names made from `{}' (1.6.214): `G g = {.a = {[2] = f()}};' over `struct G { T t; int a[3]; }', T
 %% a class, gave a[0] the value of a[2], with no word
 cpp_items_seated(Items0, Items) :- nb_getval('$cpp_in_lib', no), member(item([at(_)|_], _), Items0), !, cpp_items_placed(Items0, Items1), findall(item(D, V), ( member(item(D, V0), Items1), ( V0 == '$hole' -> V = init([]) ; V = V0 ) ), Items).
@@ -3341,6 +3342,9 @@ cpp_no_item_ctor(L, _, MC, _) :- cpp_refuse(L, member_not_constructed(MC, 1)).
 %% ir_place_drop/2), and a member that a constructor makes holds none
 cpp_init_place(MT, Place, '$init'(Place)) :- cpp_elem_drop(MT), !.
 cpp_init_place(_, Place, Place).
+%% AN OBJECT OF A CLASS THAT WRITES ITS ASSIGNMENT AND COPIES AS ITS BYTES IS COPIED WHERE IT IS INITIALIZED, NEVER ASSIGNED (1.6.294; [class.base.init]/9, [dcl.init.general]/16.6.2): `D(const C &c) : m(c) { }', `C m = C();' and an item of
+%% `new B[2]{{x}, {x}}' over `struct C { int k; C &operator=(const C &) { ... } };' ran the assignment, whose effects C++ has not there, with no word
+cpp_init_set(MT, P, E, L, S) :- ( nonvar(E), E \= init(_), cpp_class_of_type(MT, C), \+ cpp_dtor(C, _), ( cpp_written_copy_assign(C) -> true ; cpp_assigns_parts(C) ) -> S = expr(L, '$own_init'(P, E)) ; S = expr(L, assign('=', P, E)) ).
 %% a place in a constructor's prologue, which is walked after it is written: its base is the raw `this'
 cpp_raw_place(P) :- compound(P), ( P = arrow(this, _) -> true ; arg(1, P, P1), cpp_raw_place(P1) ).
 cpp_plain_aggregate(MT) :- \+ cpp_class_of_type(MT, _), ccl_resolve_type(MT, base(_, [S])), compound(S), ( S = struct(_, _) ; S = union(_, _) ), !.

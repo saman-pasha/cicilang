@@ -44,6 +44,10 @@ cpp_expr(Ctx, '$cpp_make'(P0, _, A), E) :- !, cpp_expr(Ctx, P0, P), cpp_expr(Ctx
 cpp_expr(Ctx, compound_lit(_, init('$il'(ET, Items))), E) :- !, cpp_init_list(Ctx, ET, Items, E).   % a list of objects that waited for the walk (1.6.214, cpp_init_list/3)
 cpp_expr(_, '$cpp_walked'(E), E) :- !.                                                  % walked already, by the `auto' deduction
 cpp_expr(Ctx, '$member_init'(E), E1) :- !, cpp_expr(Ctx, E, E1).
+cpp_expr(Ctx, '$own_init'(P0, E0), E) :- !, cpp_expr(Ctx, P0, P), cpp_expr(Ctx, E0, E1), ( E1 = move(X) -> true ; X = E1 ),   % (cpp_init_set/5)
+    (   cpp_class_of_type_of(P, C), cpp_class_of_type_of(X, D), ( D == C -> Y = X ; cpp_class_fits(D, C), cpp_base_sub(D, C, X, Y) )
+    ->  ( cpp_prvalue_in_place(E1, P, S) -> E = stmt_expr(block([S, expr(0, cast(base([], [void]), int(0)))])) ; cpp_temp_elide(Y, A2), E = born(P, A2) )
+    ;   cpp_expr(Ctx, assign('=', P0, E0), E) ).
 cpp_expr(Ctx, '$cpp_arr_same'(A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arg_type(A1, T0), ccl_unref(T0, T), ( catch(ccl_resolve_type(T, arr(Bd, _)), _, fail), catch(cpp_const_value(Bd, K), _, fail), integer(K) -> true ; cpp_refuse(0, comparison_of_arrays) ), K1 is K - 1,   % (1.6.214, cpp_cmp_pieces/4)
     findall(pc(index(A, int(I)), index(B, int(I)), none), between(0, K1, I), Ps), cpp_eq_conj(Ps, C), cpp_expr(Ctx, C, E).
 cpp_expr(Ctx, '$value_from'(K, T, E), E1) :- !, cpp_expr(Ctx, E, X), cpp_value_from(K, T, X, E1).   % (1.6.214, cpp_member_value/4)
@@ -2263,7 +2267,7 @@ cpp_new_fill(T, Place, [V0|Vs], Vs, [expr(0, call(id(memcpy), [Place, cast(ptr([
 cpp_new_fill(T, Place, Vs0, Vs, Sets) :- catch(ccl_resolve_type(T, arr(BE, ET)), _, fail), catch(ccl_const_eval(BE, B), _, fail), integer(B), !,
     (   Vs0 = [V|Vs], nonvar(V), V = init(Sub0) -> cpp_items_seated(Sub0, Sub), findall(X, ( member(X0, Sub), ( X0 = item(_, X) -> true ; X = X0 ) ), Xs), cpp_new_fill_elems(ET, Place, 0, B, Xs, _, Sets)
     ;   cpp_new_fill_elems(ET, Place, 0, B, Vs0, Vs, Sets) ).
-cpp_new_fill(T, Place, [V|Vs], Vs, [expr(0, assign('=', Place, V1))]) :- ( nonvar(V), V = init(_) -> cpp_list_sans_empty(drop, T, V, V2), V1 = compound_lit(T, V2) ; V1 = V ).
+cpp_new_fill(T, Place, [V|Vs], Vs, [S]) :- ( nonvar(V), V = init(_) -> cpp_list_sans_empty(drop, T, V, V2), V1 = compound_lit(T, V2) ; V1 = V ), cpp_init_set(T, Place, V1, 0, S).
 cpp_new_fill_elems(_, _, K, B, Vs, Vs, []) :- ( K >= B ; Vs == [] ), !.
 cpp_new_fill_elems(ET, Place, K, B, Vs0, Vs, Sets) :- cpp_new_fill(ET, index(Place, int(K)), Vs0, Vs1, S1), K1 is K + 1, cpp_new_fill_elems(ET, Place, K1, B, Vs1, Vs, S2), append(S1, S2, Sets).
 %% PLACEMENT `new T[n]' (0.117; refused by name before): n objects made in the storage the placement argument names,

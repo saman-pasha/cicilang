@@ -477,7 +477,8 @@ cpp_implicit_copy_ctor(C, Kind, Name) :- cpp_class_l(C, cls(Base, _, _, Defaults
 %% ('$cpp_implicit_assign') as a method written out would be, so the method road serves it; only a class with a
 %% destructor asks (a plain aggregate assigns as C's struct does), and never one holding owners of its own, whose
 %% plain copy the safe part refuses as ever. `vm[1] = Val{"alpha", 1}' on a map of the program's own struct.
-cpp_implicit_assign(C, B, Name) :- ( B \= move(_), cpp_lvalue(B) -> Kind = copy ; cpp_implicit_rvalue_kind(C, Kind) ), cpp_implicit_assign_(C, Kind, Name).   % A CLASS THAT DECLARES A DESTRUCTOR OR A COPY HAS NO
+cpp_implicit_assign(C, B, Name) :- ( B \= move(_), cpp_lvalue(B) -> Kind = copy ; catch(cpp_move_assign_kind(C, none), _, fail) -> Kind = copy ; Kind = move ), cpp_implicit_assign_(C, Kind, Name).   % (the assignment's own kind, 1.6.294: one of `operator=(T &&) = default' in a class with a written copy constructor copied)
+%   % A CLASS THAT DECLARES A DESTRUCTOR OR A COPY HAS NO
 %% IMPLICIT MOVE ASSIGNMENT (1.6.267; [class.copy.assign]/4): `a = I("one");' and `a = std::move(b);' over `struct I { std::string n; ~I(); };' moved the string out of the source, whose destructor read it empty, with no word
 %% ... which a class has wherever it writes no copy or move assignment of its own ([class.copy.assign]/1): an
 %% `operator=' over another type, or a template, is no such operator, and the implicit one is the exact match for a
@@ -1169,7 +1170,8 @@ cpp_deep_copied(C) :- atom(C), ( \+ cpp_lib_class(C) -> true ; cpp_aggregate_cla
 %% ... AND ONE WITH A TABLE ([class.copy.ctor]/11.1, /14; 1.6.214): its copy is an object of the class, whatever the class of the object that it is copied from, and the bits
 %% hold the derived class's table -- `int f(V v) { return v.a(); }' of a U, or of a `V &' to one, called U's a, with no word, and so did a returned, a cast and a thrown copy
 cpp_deep_copied_(C, _) :- \+ ( member(K, [copy_ctor, move_ctor]), catch(cpp_sdecl(C, K, B), _, fail), B \== default ), cpp_polymorphic(C), !.
-cpp_deep_copied_(C, Data) :- \+ catch(cpp_sdecl(C, copy_ctor, _), _, fail), \+ catch(cpp_sdecl(C, move_ctor, _), _, fail),
+cpp_deep_copied_(C, Data) :- \+ ( member(K, [copy_ctor, move_ctor]), catch(cpp_sdecl(C, K, B), _, fail), B \== default ),   % (a defaulted one is the memberwise one, 1.6.294: `T give(T x) { return x; }' over `C(const C &) = default;' copied the bytes)
+   
     ( cpp_direct_bases(C, Bs), member(MC, Bs), atom(MC) ; member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 2, _, '$v'), MT \= ref(_, _), MT \= rref(_, _), catch(cpp_elem_or_self_class(MT, MC), _, fail) ), MC \== C, cpp_ret_constructs(MC), !.
 %% ... AND ONE WITH A DESTRUCTOR OF ITS OWN THAT HOLDS NO POINTER (1.6.283; [class.copy.ctor]/6): `G h = g;' of `struct G { int a; ~G() { } };' and `k = 7;' over a converting constructor were refused, `copy_of_a_class_with_destructor'. One that holds a pointer
 %% is refused still: its two copies would each free what it points to

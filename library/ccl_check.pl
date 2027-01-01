@@ -1898,7 +1898,10 @@ ck_param_addr_val(V, P0, P) :- ( ( ck_param_addr(V, P1) -> true ; ck_array_part(
 %% ... a local record that is returned, by the values that it and its members are given; one whose address is taken is not told
 ck_local_recs([], _, _, []).
 ck_local_recs([E0|Es0], Vs, B, [E|Es]) :- ( E0 = id(R), atom(R), member(v(R, none, T), Vs), \+ ck_own_type(T), \+ ( ck_sub_term(A, B), compound(A), A = addr(id(R0)), R0 == R ),
-        findall(V, ( ck_sub_term(X, B), compound(X), ( X = var(R0, _, V), R0 == R, V \== none ; X = assign('=', L, V), ck_rec_part(L, R) ) ), Gs), Gs \== [] -> E = '$vals'(Gs) ; E = E0 ), ck_local_recs(Es0, Vs, B, Es).
+        findall(V, ( ck_sub_term(X, B), compound(X), ( X = var(R0, _, V), R0 == R, V \== none ; X = assign('=', L, V), ck_rec_part(L, R) ), \+ ck_self_step(V, R) ), Gs), Gs \== [] -> E = '$vals'(Gs) ; E = E0 ), ck_local_recs(Es0, Vs, B, Es).
+%% ... and a step from where the local is stays in the object (1.6.294): `auto *p = &r; while (*p && (*p)->k != k) p = &(*p)->l; return p;', the slot of a tree over std::unique_ptr or plain nodes, gave `plain pointer not consumed' to its caller
+ck_self_step(V, R) :- nonvar(V), ck_strip_casts(V, V1), V1 = addr(X), ck_self_root(X, R).
+ck_self_root(X, R) :- nonvar(X), ( X = id(R0) -> R0 == R ; ( X = arrow(Y, _) ; X = member(Y, _) ; X = deref(Y) ; X = index(Y, _) ; X = addr(Y) ; X = cast(_, Y) ; X = ccast(_, _, Y) ) -> ck_self_root(Y, R) ; X = call(id(F), [Y|_]), atom(F), ck_library_fn(F), ck_lib_look(F) -> ck_self_root(Y, R) ).
 ck_rec_part(X, R) :- nonvar(X), ( X = id(R0) -> R0 == R ; X = member(Y, _) -> ck_rec_part(Y, R) ).
 %% the arguments that such a call's result is a place in the object of
 ck_place_args(F, Args, As) :- atom(F), nb_current('$ck_param_places', L), L \== [], memberchk(F-Js, L), catch(ccl_declared(F, fn(_, Ps, _)), _, fail),
