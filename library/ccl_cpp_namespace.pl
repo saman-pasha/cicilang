@@ -34,7 +34,7 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_reset('$cpp_type_ns'/2), forall(( member(N-NP, Pairs), NP \== [], cpp_ns_final_name(N, NP, Qs, K) ), assertz('$cpp_type_ns'(K, NP))),   % ... and by the name it has once a collision is keyed (0.180), which the type information's names read (cpp_prog_scope/2)
     ( nb_current('$ccl_debug', file(_)) -> forall(( member(N-NP, Pairs), NP \== [], cpp_ns_final_name(N, NP, Qs, DK), \+ '$cpp_dbg_ns'(DK, _) ), assertz('$cpp_dbg_ns'(DK, NP))) ; true ),   % ... by the name that it has once a collision is keyed (1.6.196): the file's own `b' beside `n::b' was described in n
     (   Qs == []
-    ->  cpp_nd_units(Flat, Units0, Units)
+    ->  ( As == [] -> UnitsA = Units0 ; cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0, [], UnitsA), nb_setval('$cpp_nsrw_at', none) ), cpp_nd_units(Flat, UnitsA, Units)   % a namespace's alias is its path where no name collides too (1.6.288): `rv::reverse' of `namespace rv = std::views;' was std::reverse
     ;   ( nb_current('$cpp_trace', yes) -> cpp_trace(ns_collisions(Qs)) ; true ),   % before cpp_register_units has set the trace global
         forall(( member(q(Ns, N, _), Qs), Ns \== bare ), ( atomic_list_concat([Ns, '.', N], K), assertz('$cpp_ns_own'(K)) )),
         forall(( member(q(Ns, N, NP), Qs), Ns \== bare, member(in(TP, TI), Flat), ( cpp_ns_tag_item(TI, N), Kd = tag ; TI = typedef(_, TVs), member(var(N1, _, _), TVs), N1 == N, Kd = td ), cpp_ns_named_path(TP, NP) ), ( atomic_list_concat([Ns, '.', N], K), ( Kd == tag -> assertz('$cpp_ns_tag'(K)) ; assertz('$cpp_ns_td'(K)) ) )),   % the keys that a class or an enumeration has, which an elaborated name finds (cpp_rename_names/3)
@@ -60,17 +60,28 @@ cpp_ns_final_name(N, NP, Qs, K) :- ( memberchk(q(Ns, N, NP), Qs), Ns \== bare ->
 %% classes (cpp_call_adl/4), and a bare use in a namespace nested in the keyed one goes to the key (cpp_lib_outer_body/4)
 cpp_lib_quals(Units, Pairs, Qs0, Qs) :-
     cpp_reset('$cpp_ns_libkeyed'/1),
-    findall(N, ( member(N-[S|_], Pairs), S \== std ), Ns0), sort(Ns0, Ns1),
+    findall(N, ( member(N-P0, Pairs), P0 \= [std|_] ), Ns0), sort(Ns0, Ns1),
     (   Ns1 == [] -> Qs = Qs0
     ;   cpp_lib_names_load(Units),
-        findall(N, ( member(N, Ns1), cpp_lib_declares(N) ), Ns),
+        findall(N, ( member(N, Ns1), cpp_lib_declares(N), ( member(N-[_|_], Pairs) -> true ; cpp_lib_entity(N), cpp_glob_plain(Units, N) ) ), Ns),
         (   Ns == [] -> Qs = Qs0
         ;   findall(Q, ( member(Q, Qs0), Q = q(_, QN, _), \+ memberchk(QN, Ns) ), Qs1),
-            findall(Q, ( member(N, Ns), cpp_lib_name_quals(N, Pairs, Q) ), Qs2), append(Qs1, Qs2, Qs),
+            findall(Q, ( member(N, Ns), cpp_lib_name_quals(N, Pairs, Q0), ( Q0 = q('$own', _, _), \+ cpp_glob_plain(Units, N) -> Q = q(bare, N, []) ; Q = Q0 ) ), Qs2), append(Qs1, Qs2, Qs),
             forall(member(N, Ns), assertz('$cpp_ns_libkeyed'(N))) ) ).
 %% each of the program's paths of the name: keyed, or bare where it is global, the library's namespace, or no suffix of it is unique
 cpp_lib_name_quals(N, Pairs, Q) :- findall(P, member(N-P, Pairs), PPs), cpp_lib_paths(N, LPs), append(PPs, LPs, All0), sort(All0, All),
-    member(P, PPs), ( P = [S|_], S \== std, cpp_ns_unique_suffix(P, All, K) -> Q = q(K, N, P) ; Q = q(bare, N, P) ).
+    member(P, PPs), ( P = [S|_], S \== std, cpp_ns_unique_suffix(P, All, K) -> Q = q(K, N, P) ; P == [], cpp_lib_entity(N) -> Q = q('$own', N, []) ; Q = q(bare, N, P) ).
+%% ... AND A GLOBAL NAME OF THE PROGRAM WHERE THE LIBRARY'S BARE ONE IS AN OBJECT, A CLASS OR AN ALIAS OF A NAMESPACE (1.6.288; [basic.scope.namespace]/1): `int all(std::vector<int> v)'
+%% beside <vector> called libc++'s object `std::views::all', a wrong value with no word. Functions of one name join, by their arguments and their origin, as before
+%% ... a name that the file declares with no path: `template <> struct std::hash<K>' is the library's
+cpp_glob_plain(Units, N) :- member(unit(Is), Units), cpp_own_flat([], Is, F), member(in([], I), F), cpp_glob_named(I, N), !.
+cpp_glob_named(template(_, _, I), N) :- cpp_glob_named(I, N).
+cpp_glob_named(function(_, _, _, N0, _, _, _), N) :- N0 == N.
+cpp_glob_named(declaration(_, _, B, Vs), N) :- ( member(var(N0, _, _), Vs), N0 == N -> true ; cpp_glob_tag(B, N) ).
+cpp_glob_named(typedef(_, Vs), N) :- member(var(N0, _, _), Vs), N0 == N.
+cpp_glob_named(declare(_, B), N) :- cpp_glob_tag(B, N).
+cpp_glob_tag(base(_, [S]), N) :- compound(S), ( S = class(_, N0, _, _) -> true ; S =.. [K, N0|_], memberchk(K, [struct, union, enum, enum_class]) ), ( N0 == N -> true ; N0 = tmpl(N1, _), N1 == N ).
+cpp_lib_entity(N) :- catch('$cpp_hdr_ast_ns'(N, P), _, fail), P \== c, cpp_ns_named_path(P, [_|_]), catch('$cpp_hdr_ast'(N, I0), _, fail), ( I0 = template(_, _, I) -> true ; I = I0 ), ( I = declaration(_, _, _, [var(_, T, _)|_]), \+ T = fn(_, _, _) ; I = declare(_, _) ; I = typedef(_, _) ), !.
 cpp_lib_paths(N, LPs) :- findall(NP, ( catch('$cpp_hdr_ast_ns'(N, P), _, fail), ( P == c -> NP = [] ; cpp_ns_named_path(P, NP) ) ), L0),
     findall(NP, catch('$cpp_ns_libname'(N, NP), _, fail), L1), append(L0, L1, L2), sort(L2, LPs).
 cpp_lib_declares(N) :- ( catch('$cpp_hdr_ast_ns'(N, _), _, fail) ; catch('$cpp_ns_libname'(N, _), _, fail) ), !.
@@ -825,6 +836,7 @@ cpp_ns_lacks(P, N, Q) :- nb_current('$cpp_in_lib', no), atom(N), cpp_ns_only(P),
 %% ... and the global namespace, `::f(3)' where a namespace alone has the name, unkeyed: nothing else of the program or of a header has it
 cpp_ns_lacks([global], N, Q) :- nb_current('$cpp_in_lib', no), atom(N), catch('$cpp_ns_has'(_, N), _, fail), \+ '$cpp_ns_has'([], N), \+ '$cpp_ns_open'([]), findall(R, '$cpp_ns_has'(R, N), Rs), Rs = [Q], \+ catch(cpp_ns_key(Q, N, _), _, fail), !.
 %% a name QUALIFIED by a namespace whose items were indexed apart (above): `__function::__value_func<...>'
+cpp_ns_key([global], N, K) :- atom(N), nb_current('$cpp_in_lib', no), atom_concat('$own.', N, K), catch('$cpp_ns_own'(K), _, fail), !.   % the file's own name beside a library's object (1.6.288, cpp_lib_entity/1)
 cpp_ns_key(Path, N, K) :- Path \== c, findall(S, ( member(S, Path), atom(S), S \== global ), NP), length(NP, Len), between(0, Len, J), L1 is Len - J, L1 > 0, cpp_last_n(NP, L1, Sfx), atomic_list_concat(Sfx, '.', Ns),   % the path's SUFFIXES, longest first (0.112: a collided name's key may be longer than its innermost namespace)
     atomic_list_concat([Ns, '.', N], K), ( cpp_hdr_item(K, _) -> true ; catch('$cpp_ns_own'(K), _, fail) ), !.   % a header's key, or the program's own (cpp_ns_resolve)
 %% ... AND A NAME OF A NAMESPACE THAT STANDS IN AN UNNAMED ONE, OR THAT HOLDS ONE (1.6.172; [namespace.unnamed]/1: the unnamed

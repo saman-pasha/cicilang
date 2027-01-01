@@ -215,7 +215,7 @@ cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_plain_global(P, N), !, cpp_in_class
 cpp_expr(_, scoped(Path, N), id(GName)) :- atom(N), ( cpp_ns_key(Path, N, K) -> true ; K = N ), cpp_global_var(K, GName), !.   % ... a deeper namespace's colliding object by its key (0.100)   % `std::cout': a library header's extern GLOBAL, by the symbol the shipped binary exports (a scoped name is flattened in the lowering, so it must be taken here)
 cpp_expr(_, scoped(P, N), global_fn(N)) :- atom(N), cpp_hidden_function(P, N), !.   % `::k' NAMED AS A VALUE beside a local of its name, the file's function (1.6.34, cpp_global_callee/2): it was the local's value
 cpp_expr(_, scoped(Path, N), id(Name)) :- atom(N), nb_getval('$cpp_in_lib', no), ( Path = [std|_] ; Path = [global, std|_] ), cpp_fn_twin_value(N, Name), !.   % `std::uncaught_exceptions' as a value beside the program's own (1.6.218)
-cpp_expr(_, scoped(Path, N), id(Name)) :- atom(N), \+ cpp_scope_class(Path, _), cpp_lazy_fn_value(N, Name), !.   % `std::hex' named as a value: the header's function, emitted (the bare name's road below)
+cpp_expr(_, scoped(Path, N), E) :- atom(N), \+ cpp_scope_class(Path, _), cpp_qualified_name(N, cpp_lazy_fn_value(N, Name)), !, ( Name == N, cpp_local_object(N) -> E = global_fn(N) ; E = id(Name) ).   % `std::hex' named as a value: the header's function, emitted (the bare name's road below)
 cpp_expr(_, scoped(Path, tmpl(N, Args0)), E) :- atom(N), cpp_member_vt(Path, N, MN), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(MN, Args, E).   % a member variable template's (1.6.196)
 cpp_expr(_, scoped(Path, tmpl(N0, Args0)), E) :- atom(N0), \+ cpp_scope_class(Path, _), ( cpp_ns_key(Path, N0, K), cpp_variable_template(K) -> N = K ; cpp_variable_template(N0), N = N0 ), !,   % A NAMESPACE-QUALIFIED VARIABLE TEMPLATE IS ITS VALUE (0.104): `std::is_same_v<A, B>' in an expression had its value put back INSIDE the scoped path, `scoped([std], bool(false))', which the lowering met as a name
     cpp_targ_values(Args0, Args), cpp_instantiate_variable(N, Args, E).   % ... BY ITS NAMESPACE KEY FIRST (0.132): `views::empty<int>' is `views.empty', libc++'s variable template, and the bare `empty' is the function template std::empty, whose instance over `int' named `__c.empty()'
@@ -651,7 +651,7 @@ cpp_cond_arm_conv(E, Te, T, C, E1, Te1) :- ccl_global('$cpp_temps', R, none), is
     ( catch(cpp_cond_arm_conv_(E, T, C, E1), X, ( nb_setval('$cpp_temps', R), throw(X) )) -> nb_getval('$cpp_temps', Te1), nb_setval('$cpp_temps', R) ; nb_setval('$cpp_temps', R), fail ).
 cpp_cond_arm_conv(E, Te, T, C, E1, Te) :- cpp_cond_arm_conv_(E, T, C, E1).
 cpp_cond_arm_conv_(E, T, none, E1) :- !, cpp_conv_to(E, T, E1), E1 \== E.
-cpp_cond_arm_conv_(E, _, C, E1) :- cpp_implicit_temp(base([], [typedef(C)]), C, E, E1).   % as a functional cast makes it (cpp_call/4); its consumer elides it
+cpp_cond_arm_conv_(E, T, C, E1) :- ( T = base(Q, _), memberchk(const, Q) -> Q1 = [const] ; Q1 = [] ), cpp_implicit_temp(base(Q1, [typedef(C)]), C, E, E1).   % as a functional cast makes it (cpp_call/4); its consumer elides it. It has the class arm's const (1.6.288; [expr.cond]/4.3): `false ? p : cs' over a `const std::string &cs' was a std::string, `std::common_reference_t<const char *const &, const std::string &>' with it, and std::equality_comparable_with<std::string, const char *> false
 cpp_cond_arm_converts(_, D, C) :- catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), !.
 cpp_cond_arm_converts(E, _, C) :- catch(cpp_converting_ctor(C, E), _, fail), \+ cpp_copy_init_misfit(C, E), !.
 %% the call road: its arguments, their checks, the call by its kind, the copies and the result's
@@ -873,6 +873,10 @@ cpp_mutable_write(index(O, _)) :- cpp_mutable_write(O).
 %% keyed name, bit-field of an anonymous union or thread's object
 cpp_hidden_global(P, N, T) :- \+ nb_current('$cpp_in_lib', yes), cpp_local_object(N), cpp_ns_only(P), \+ cpp_ns_key(P, N, _),
     catch(ccl_gdeclared(N, T0), _, fail), ( T0 = base(Q, [class(_, C, _, _)]), atom(C), C \== anon -> T = base(Q, [typedef(C)]) ; T = T0 ), \+ catch('$cpp_anon_bit'(N, _, _), _, fail), \+ cpp_glob_through(T), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
+%% ... AND A LIBRARY'S OBJECT BESIDE A LOCAL OF ITS NAME (1.6.288): `std::nullopt' beside `int nullopt', `v | std::views::take(2)' beside a local take were the local's. One of a symbol of
+%% its own, `std::cout', is that symbol (cpp_global_var/2)
+cpp_hidden_global(P, N, T) :- nb_current('$cpp_in_lib', no), atom(N), cpp_local_object(N), is_list(P), P \== [], \+ ( member(S, P), S \== global, \+ cpp_library_namespace(S) ), \+ cpp_ns_key(P, N, _), \+ ( catch(cpp_global_var(N, GN), _, fail), GN \== N ),
+    catch(cpp_hdr_item(N, _), _, fail), \+ ( catch('$cpp_tmpl'(N, _, I0), _, fail), cpp_fn_item(I0, _) ), \+ catch('$cpp_fn'(N, _, _, _, _), _, fail), catch(ccl_gdeclared(N, T0), _, fail), T0 \== unknown, \+ cpp_glob_through(T0), \+ catch(ccl_resolve_type(T0, fn(_, _, _)), _, fail), catch(cpp_type(T0, T), _, fail), !.
 %% ... AND IN A CLASS THAT HAS THE NAME (1.6.214; [basic.lookup.qual.global]/1): `static int N = 3; struct C { static constexpr int N = 4; int g() { return ::N; } };' was the class's 4, with no word, and so was an
 %% enumerator of the class; a type of the name was the class's too, or refused. A base's member and an enclosing class's hide it as well; an instance's own name is its template's
 cpp_class_hides(N) :- nb_current('$cpp_in_lib', no), cpp_class_ctx(C), atom(C), cpp_encl_chain(C, Cs), member(X, Cs), \+ catch('$cpp_inst'(X, inst(N, _)), _, fail), ( catch(cpp_has_member(X, N), _, fail) ; catch(cpp_class_typedef(X, N, _), _, fail) ), !.
@@ -2253,6 +2257,15 @@ cpp_qualified_name(F, G) :- ( nb_current('$cpp_qname', Q0) -> true ; Q0 = none )
 %% it: `std::iter_swap(a, b)' in _IterOps's own iter_swap is walked with no class too
 cpp_friend_scope(M, C) :- cpp_class_ctx(C), atom(C), C \== none, \+ cpp_qualified_hides(M).
 cpp_qualified_hides(N) :- nb_current('$cpp_qname', q(N0, Sc)), N0 == N, nb_getval('$ccl_scope', Sc1), Sc1 == Sc.
+%% ... BUT THE CALL'S OWN ARGUMENTS NAME THE LOCAL (1.6.288; [basic.lookup.unqual]): `int max = 0; for (int x : a) max = std::max(max, x);', one of C++'s commonest lines, was `no matching
+%% function for call to 'max'' from 1.6.27 on, since the mark hid the local in the arguments too. The local stands in them as `*&max' while the call resolves
+cpp_args_apart(F, As, As1) :- ( atom(F), cpp_local_object(F), ck_sub_term(X, As), X == id(F) -> cpp_ids_put(As, id(F), deref(addr(id(F))), As1) ; As1 = As ).
+cpp_args_back(F, As, As1, E0, E) :- ( As1 == As -> E = E0 ; cpp_ids_put(E0, deref(addr(id(F))), id(F), E) ).
+cpp_ids_put(X, A, B, Y) :- X == A, !, Y = B.
+cpp_ids_put(X, _, _, X) :- ( \+ compound(X) ; X = str(_) ; X = lambda(_, _, _, _) ), !.
+cpp_ids_put(X, A, B, Y) :- X =.. [F|As], cpp_ids_put_all(As, A, B, Bs), Y =.. [F|Bs].
+cpp_ids_put_all([], _, _, []).
+cpp_ids_put_all([X|Xs], A, B, [Y|Ys]) :- cpp_ids_put(X, A, B, Y), cpp_ids_put_all(Xs, A, B, Ys).
 %% ... AND ITS CALL NAMES THE FILE'S FUNCTION WHERE A LOCAL OF ITS NAME STANDS (1.6.34; [basic.lookup.qual]): the
 %% desugared call `call(id(k), ...)' was the local's to the lowering, which takes a local that is a function or a pointer to
 %% one as the callee -- `::k(6)' and `n::k(6)' of a function emitted as `k' beside `int (*k)(int) = dbl;' called dbl, where
@@ -2469,7 +2482,7 @@ cpp_call(_, scoped(Path, F), _, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ 
 cpp_call(_, scoped(Path, F), As, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ catch(cpp_scope_class(Path, _), _, fail), \+ catch(cpp_class_l(F, _), _, fail),
     ( catch(cpp_ns_key(Path, F, K), _, fail) -> true ; K = F ), cpp_one_function(K, Ps, V), length(As, M), cpp_count_words(callee(K), Ps, V, M, W0), !, ( cpp_fn_cand(K, L, _, _) -> cpp_noted(W0, [n(fn(F, L), ['''', F, ''' declared here'])], W) ; W = W0 ), cpp_refuse_prog(W).
 cpp_call(Ctx, scoped(Path, F), As, E) :- atom(F), is_list(Path), ( Path = [global|P1] -> true ; P1 = Path ), catch('$cpp_using_had'(P1, F, Ks), _, fail), Ks = [_, _|_], !, cpp_uj_name(Ks, F, SN), cpp_call_adl(Ctx, id(SN), As, E).   % `c::f(1)' of two using-declarations of c (1.6.214)
-cpp_call(_, scoped(Path, tmpl(F, TArgs)), As, E) :- \+ cpp_scope_class(Path, _), !, ( atom(F), cpp_ns_key(Path, F, K) -> F1 = K ; F1 = F ), cpp_without_using(F1, cpp_qualified_name(F1, cpp_call(none, tmpl(F1, TArgs), As, E))).        % std::swap<int>(a, b): the namespace flattens -- to a deeper namespace's KEY where the name collided (0.112): `__elements::__fn<0>{}', views::keys, is no bare `__fn'
+cpp_call(_, scoped(Path, tmpl(F, TArgs)), As, E) :- \+ cpp_scope_class(Path, _), !, ( atom(F), cpp_ns_key(Path, F, K) -> F1 = K ; F1 = F ), cpp_args_apart(F1, As, As1), cpp_without_using(F1, cpp_qualified_name(F1, cpp_call(none, tmpl(F1, TArgs), As1, E0))), cpp_args_back(F1, As, As1, E0, E).        % std::swap<int>(a, b): the namespace flattens -- to a deeper namespace's KEY where the name collided (0.112): `__elements::__fn<0>{}', views::keys, is no bare `__fn'
 cpp_call(Ctx, scoped(Path, F), As, E) :- atom(F), Path \== [], cpp_ns_key(Path, F, K), \+ ( catch(cpp_scope_class(Path, SC), _, fail), cpp_has_member(SC, F) ), !,   % A NAMESPACE'S KEY BEFORE A CLASS OF THE SAME NAME (0.109): namespaces flatten here, and libc++ has both `ranges::views::__all', the namespace of `__all::__fn', and a class template `__all' -- taken as that class's member, `views::all' was built as the wrong `__fn'; the key the header indexed is the namespace's own, unless the class truly has such a member
     ( cpp_callable_global(K, Name, C) -> cpp_object_call(Name, C, As, E)
     ;   K \== F, cpp_bare_fn(F)                                                              % THE OUTER NAMESPACE'S OVERLOADS TOO (0.117): `std::abs(x)' with <complex> included is the key `std.abs', complex's template, and `using ::abs' brings the plain overloads into std
@@ -2479,7 +2492,7 @@ cpp_call(Ctx, scoped(Path, F), As, E) :- atom(F), Path \== [], cpp_ns_key(Path, 
 cpp_call(_, scoped(Path, F), As, E) :- atom(F), \+ cpp_scope_class(Path, _), ( cpp_ns_key(Path, F, K) -> true ; K = F ), \+ ( K == F, cpp_object_elsewhere(Path, F) ), cpp_callable_global(K, Name, C), !, cpp_object_call(Name, C, As, E).   % A NAMESPACE-SCOPE OBJECT CALLED goes to its class's operator() (0.100): `ranges::iter_move(x)' is libc++'s customization point object, `inline constexpr auto iter_move = __iter_move::__fn{}', where the bare name also names the hidden friends
 cpp_call(_, scoped(Path, F), As, E) :- atom(F), \+ cpp_scope_class(Path, _), cpp_ns_key(Path, F, K), !, cpp_call(none, id(K), As, E).   % a deeper namespace's colliding name, qualified: its key
 cpp_call(_, scoped(Path, F), As, E) :- atom(F), \+ cpp_scope_class(Path, _), cpp_cross_fn_key(Path, F, K), !, cpp_without_using(K, cpp_call(none, id(K), As, E)).   % ... and a name two reads define in two namespaces, qualified by one of them that is not std: that namespace's functions (0.227, cpp_cross_fn_key/3)
-cpp_call(_, scoped(Path, F), As, E) :- atom(F), \+ cpp_scope_class(Path, _), \+ ( cpp_class_l(F, _), cpp_class_takes(F, As), \+ cpp_fn_hides_class(F) ), !, cpp_lib_qualified(Path, F, cpp_without_using(F, cpp_qualified_name(F, cpp_call(none, id(F), As, E0)))), cpp_global_callee(E0, E).   % std::swap(a, b): as the bare name would, never a member (a qualified name finds no method); a class of that name which cannot take the arguments is another namespace's
+cpp_call(_, scoped(Path, F), As, E) :- atom(F), \+ cpp_scope_class(Path, _), \+ ( cpp_class_l(F, _), cpp_class_takes(F, As), \+ cpp_fn_hides_class(F) ), !, cpp_args_apart(F, As, As1), cpp_lib_qualified(Path, F, cpp_without_using(F, cpp_qualified_name(F, cpp_call(none, id(F), As1, E00)))), cpp_args_back(F, As, As1, E00, E0), cpp_global_callee(E0, E).   % std::swap(a, b): as the bare name would, never a member (a qualified name finds no method); a class of that name which cannot take the arguments is another namespace's
 %% THE ARGUMENT PASS ON A CALL THROUGH AN OBJECT'S operator() (0.221; cpp_ref_args_of), as the other member roads have it: a local
 %% object, a namespace-scope object, a callable data member and a qualified method call took their arguments as written, so a class
 %% value went to a by-value parameter of another class without its conversion function -- `h(s)' over `int operator()(V) const',
@@ -4204,6 +4217,8 @@ cpp_written_alloc(Op, _, As, E) :- length(As, N), length(Qs, N), cpp_free_operat
 %% nothing here is evaluated at compile time, so a run-time answer is the true one
 cpp_builtin_call('__builtin_source_location', [], E) :- !, cpp_srcloc(E).   % the place of the call whose default argument it is: std::source_location::current() (0.166, below)
 cpp_builtin_call(B, [], E) :- cpp_srcloc_builtin(B, K), !, cpp_srcloc_value(K, B, E).   % clang's `__builtin_FILE()', `__builtin_LINE()' and kin: the same place (0.201, below; glibc's `assert')
+cpp_builtin_call('__builtin_invoke', [F, O|As], E) :-     % ... AND THROUGH A std::reference_wrapper THE OBJECT THAT IT HOLDS ([func.require]/1.2, 1.5; 1.6.288): `std::invoke(&Btn::click, std::ref(b), 1)' called the member on the wrapper itself
+    cpp_class_of_type_of(O, WC), '$cpp_inst'(WC, inst(reference_wrapper, _)), cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, _)), C \== WC, cpp_call(none, member(O, get), [], O1), !, cpp_builtin_call('__builtin_invoke', [F, O1|As], E).
 cpp_builtin_call('__builtin_invoke', [F, O], E) :-        % A POINTER TO A DATA MEMBER applied to an object is `o.*pm', and `p->*pm' for a pointer to the object ([func.require]/1.4, 1.5; 0.126): libc++ 21 writes std::invoke and __invoke_result on __builtin_invoke, where libc++ 18 had overloads of __invoke that read `std::forward<_A0>(__a0).*__f' -- a detection of `int Pt::*' called with a `Pt &' met no_member_type(__invoke_result_impl..., type)
     cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, MT)), MT \= fn(_, _, _), !,
     (   cpp_invoke_object(O, C, P, Const-Cat), cpp_memptr_read(P, F, E0) -> cpp_invoke_result(Const, Cat, E0, E)
@@ -4615,8 +4630,12 @@ cpp_ctad_caller(G) :- ccl_global('$cpp_caller', Old, none),
 %% w{v};' is v's type), and a designated list goes to the items as before. The one item is asked in the caller's words too (1.6.214): a closure
 %% with a written result that captures a capture of the lambda around it, `return Gen{[f, g]() -> int { return f(g()); }};', was made once
 %% with no class, its body's `f' no name, and `the check or the lowering failed without saying why'
-cpp_ctad_init(TN, init(Items), As, Args) :- Items = [_|_], \+ cpp_designated_items(Items), \+ cpp_ctad_caller(cpp_ctad_copy_item(TN, As)), cpp_ctad_args(TN, [init(Items)], Args), \+ cpp_ctad_unknown(Args), !.   % a list deduces no other parameter ([temp.deduct.call]/1): `std::tuple t{1, 'c', 3.5};' is no tuple of one unknown
+cpp_ctad_init(TN, init(Items), As, Args) :- Items = [_|_], \+ cpp_designated_items(Items), \+ cpp_ctad_caller(cpp_ctad_copy_item(TN, As)), cpp_ctad_by_list(TN, cpp_ctad_args(TN, [init(Items)], Args)), \+ cpp_ctad_unknown(Args), !.   % a list deduces no other parameter ([temp.deduct.call]/1): `std::tuple t{1, 'c', 3.5};' is no tuple of one unknown
 cpp_ctad_init(TN, _, As, Args) :- cpp_ctad_args(TN, As, Args).
+%% ... and only a guide or a constructor whose first parameter is a std::initializer_list takes the list whole (1.6.288; [over.match.list]/1.1, [dcl.init.list]/2): `std::span s{v};' of a
+%% vector took `span(T (&)[N]) -> span<T, N>', a span of one vector, and a walk over it stopped the program
+cpp_ctad_by_list(TN, G) :- ( nb_current('$cpp_ctad_il', O) -> true ; O = none ), nb_setval('$cpp_ctad_il', TN), ( catch(G, X, ( nb_setval('$cpp_ctad_il', O), throw(X) )) -> nb_setval('$cpp_ctad_il', O) ; nb_setval('$cpp_ctad_il', O), fail ).
+cpp_ctad_list_fits(N, Ps, As) :- ( As = [A], nonvar(A), A = init(_), nb_current('$cpp_ctad_il', N0), N0 == N -> Ps = [P|_], cpp_param_type_of(P, PT), cpp_il_param(PT, _) ; true ).
 %% THE DECLARATORS OF ONE DEDUCED CLASS DEDUCE ONE TYPE ([dcl.type.class.deduct]/1, [dcl.spec.auto.general]/9; 1.6.214): `Box a(1), b(2.5);' was two types' objects, with no word
 cpp_ctad_one(L, N, TN, Args, Vs) :- (   nb_getval('$cpp_in_lib', no), member(var(N2, base(_, [typedef(TN0)]), I2), Vs), cpp_ctad_name(TN0, TN1), TN1 == TN, cpp_init_args(I2, As2), As2 \== [],
         catch(( cpp_ctad_init(TN, I2, As2, Args2), cpp_type(base([], [typedef(tmpl(TN, Args))]), T1), cpp_type(base([], [typedef(tmpl(TN, Args2))]), T2) ), _, fail), T1 \== T2
@@ -4657,7 +4676,7 @@ cpp_ctad_args_(N, As, Args) :- atom(N), atom_concat('$guide.', N, G),   % THE WR
     ;   member(TPs-Ps-RT, Gs), TPs \== [], cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args) ), cpp_trace(ctad_guide(N, Args)), !.   % ... else the first that deduces, as before
 cpp_ctad_args_(N, As, Args) :-
     catch(cpp_class_template(N, TPs, Item), _, fail), cpp_template_class_def(Item), Item = declare(_, base(_, [Spec])), ( Spec = class(_, _, Bs, Ms) ; Spec = struct(_, Ms), Bs = [] ), Ms \== none,   % a plain struct template reads as `struct(N, Ms)'
-    cpp_guide_params(Bs, Ms, TPs, As, Ps00), cpp_guide_member_types(Ms, Ps00, Ps0), cpp_ctad_self(N, TPs, Ps0, Ps), catch(cpp_signature_holds(N, TPs, Ps, [], As, B), error(not_lowered(_), _), fail),
+    cpp_guide_params(Bs, Ms, TPs, As, Ps00), cpp_guide_member_types(Ms, Ps00, Ps0), cpp_ctad_self(N, TPs, Ps0, Ps), cpp_ctad_list_fits(N, Ps, As), catch(cpp_signature_holds(N, TPs, Ps, [], As, B), error(not_lowered(_), _), fail),
     cpp_ctad_bind(TPs, B, Args), Args \== [], cpp_trace(ctad(N, Args)), !.
 %% ... and the guide that is no template and takes the arguments through a conversion after those that deduce them ([over.best.ics]; 1.6.219): `Box(const char *) -> Box<Str>' was taken for
 %% every argument, `Box c{4.5};' beside `template <class T> Box(T) -> Box<T>' refused, `no viable conversion from 'double' to 'Str'', a valid program
@@ -4678,7 +4697,7 @@ cpp_ctad_arg_type(braced_temp(call(id(T), _)), base([], [typedef(T)])) :- atom(T
 cpp_ctad_arg_type(A, T) :- catch(cpp_arg_type(A, T), _, fail), T \== unknown.
 cpp_guide_subst(0, _, Ps, Ps) :- !.
 cpp_guide_subst(K, Map, Ps0, Ps) :- cpp_subst(Ps0, Map, Ps1), ( Ps1 == Ps0 -> Ps = Ps0 ; K1 is K - 1, cpp_guide_subst(K1, Map, Ps1, Ps) ).
-cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args) :- \+ cpp_pack_takes_list(Ps, As), catch(cpp_signature_holds(N, TPs, Ps, [], As, B), error(not_lowered(_), _), fail),
+cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args) :- cpp_ctad_list_fits(N, Ps, As), \+ cpp_pack_takes_list(Ps, As), catch(cpp_signature_holds(N, TPs, Ps, [], As, B), error(not_lowered(_), _), fail),
     RT = base(_, [typedef(tmpl(_, RArgs))]), cpp_subst(RArgs, B, Args), Args \== [].
 %% ... A PACK'S PARAMETER DEDUCES NOTHING FROM A BRACED LIST ([temp.deduct.call]/1; 1.6.214): `template <class... J> P(J...) -> P<sizeof...(J)>;' with
 %% `P p{I{1, 5}, I{2}};' was a P<1>, the whole list the pack's one argument, an object of one element and a wrong count with no word

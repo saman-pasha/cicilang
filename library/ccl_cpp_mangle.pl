@@ -109,7 +109,9 @@ cpp_ita_enif_inst(_, Ret, Ps, Ret, Ps).
 %% unary's, a literal operator's `li' before its suffix: `template <class T> V operator+(V, T)' over int is `_ZplIiE1VS0_T_', which was
 %% `_Z9op.plus.2IiE...', and in a namespace no symbol at all, `_ZN2n12IiEE...'; no unit that clang++ built found it
 cpp_ita_fseg(F, Ps, '', Code) :- cpp_ita_fop(F, Ps, Code), !.
-cpp_ita_fseg(F, _, L, F) :- ccl_byte_length(F, L).
+cpp_ita_fseg(F0, _, L, F) :- cpp_own_short(F0, F), ccl_byte_length(F, L).
+%% the file's own name whose key stands beside a library's object (1.6.288, cpp_lib_entity/1)
+cpp_own_short(N0, N) :- ( atom(N0), atom_concat('$own.', N1, N0) -> N = N1 ; N = N0 ).
 cpp_ita_fop(F, Ps, Code) :- atom(F), atom_concat('op.', W0, F), ( sub_atom(W0, B, 1, _, '.') -> sub_atom(W0, 0, B, _, W) ; W = W0 ),
     ( atom_concat(literal_, S, W) -> ccl_byte_length(S, LS), atomic_list_concat([li, LS, S], Code) ; cpp_word_op(W, Op), ( Ps = [_], cpp_ita_unary(Op, C0) -> Code = C0 ; cpp_ita_op(Op, Code) ) ).
 %% ... AND A MEMBER TEMPLATE'S INSTANCE OF THE PROGRAM'S CLASS (1.6.171; <nested-name> ::= N [<CV-qualifiers>] [<ref-qualifier>]
@@ -657,7 +659,7 @@ cpp_ita_one(ps(Ps), ps(Qs)) :- \+ cpp_params_surely_differ(Ps, Qs).
 %% `B <source-name>' after the class's name, each tag once and sorted (the reader's marker abi_tag(Tags)), the name with its
 %% tags one level of the prefix: `1SB2v1', `N2ns1TB2t2E', libc++ 18's views `NSt3__16ranges11single_viewB10llvm18_nuaIiEE'.
 %% They were dropped, and the type information named a tagged class as an untagged one
-cpp_ita_src(N, Ts, Src) :- ccl_byte_length(N, L), findall(B, ( member(T, Ts), ccl_byte_length(T, TL), atomic_list_concat(['B', TL, T], B) ), Bs), atomic_list_concat([L, N|Bs], Src).
+cpp_ita_src(N0, Ts, Src) :- cpp_own_short(N0, N), ccl_byte_length(N, L), findall(B, ( member(T, Ts), ccl_byte_length(T, TL), atomic_list_concat(['B', TL, T], B) ), Bs), atomic_list_concat([L, N|Bs], Src).
 cpp_ita_plain(C, Last, Lv) :- ( cpp_abi_tags(C, Ts), Ts \== [] -> Lv = plain(Last, Ts) ; Lv = plain(Last) ).
 cpp_abi_tags(C, Ts) :- atom(C), catch('$cpp_abi_tag'(C, Ts0), _, fail), !, Ts = Ts0.
 cpp_abi_tags(C, Ts) :- atom(C), catch(ccl_tag(C, Ms), _, fail), is_list(Ms), memberchk(abi_tag(Ts0), Ms), !, Ts = Ts0.

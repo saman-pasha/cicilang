@@ -65,7 +65,7 @@ cpp_most_special_ctor(C, [H|Hs], B) :- Hs \== [], nb_getval('$cpp_in_lib', no), 
     findall(F, ( nth0(K, [H|Hs], h(_, TPs, ctor(L, Qs, Ps, _, Bd), Bn, Cv)), F = h(K, TPs, function(L, Qs, none, ctor, Ps, false, Bd), Bn, Cv) ), Fs), cpp_most_special_fn(Fs, Fs, h(K1, _, _, _, _)), !, nth0(K1, [H|Hs], B).
 cpp_most_special_ctor(_, [B|_], B).
 %% ... a member template's too, the program's own class's (1.6.196; [temp.func.order]): `s.k(&s)' of `template <class T> int k(T)' beside `k(T *)' took the first declared
-cpp_most_special_member(C, [H|Hs], B) :- ( Hs \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C) -> findall(K-F, ( nth0(K, [H|Hs], h(Z, TPs, method(L, Qs, R, M, Ps, V, Bd), Bn, Cv)), F = h(Z, TPs, function(L, Qs, R, M, Ps, V, Bd), Bn, Cv) ), KFs), findall(F, member(_-F, KFs), Fs),
+cpp_most_special_member(_, [H|Hs], B) :- ( Hs \== [] -> findall(K-F, ( nth0(K, [H|Hs], h(Z, TPs, method(L, Qs, R, M, Ps, V, Bd), Bn, Cv)), F = h(Z, TPs, function(L, Qs, R, M, Ps, V, Bd), Bn, Cv) ), KFs), findall(F, member(_-F, KFs), Fs),
         ( cpp_most_special_fn(Fs, Fs, F1) -> once(( member(K1-F2, KFs), F2 == F1 )), nth0(K1, [H|Hs], B) ; B = H ) ; B = H ).
 cpp_most_special_fn([H|_], All, H) :- \+ ( member(Y, All), Y \== H, cpp_fn_beats(Y, H) ), !.
 cpp_most_special_fn([_|Hs], All, H) :- cpp_most_special_fn(Hs, All, H).
@@ -140,7 +140,7 @@ cpp_has_pack_param(Ps) :- member(P, Ps), ( P = param(pack(_), _) ; P = param(pac
 cpp_opaque_types([], []).
 cpp_opaque_types([T0|Ts], [T|Us]) :- cpp_opaque_type(T0, T), cpp_opaque_types(Ts, Us).
 cpp_opaque_type(base(Q, [typedef(X)]), base(Q, [typedef(Name)])) :- cpp_template_id(X, N, Args), cpp_has_opaque(Args),
-    catch(( findall(K, ( member(A, Args), cpp_type_key(A, K) ), Ks), atomic_list_concat([N|Ks], '.', Name) ), _, fail), !,
+    catch(( findall(K, ( member(A, Args), cpp_type_key(A, K) ), Ks), atomic_list_concat([N|Ks], '.', Name0), atom_concat(Name0, '-', Name) ), _, fail), !,
     ( '$cpp_inst'(Name, _) -> true ; assertz('$cpp_inst'(Name, inst(N, Args))) ).
 %% ... one over no opaque name is its class (1.6.284): `f(const Ex<int, int> &, const Un<E> &)' beside `f(const Ex<U, int> &, const T &)' was `call to 'f' is ambiguous', and std::expected's `==' over a std::unexpected took the value's
 cpp_opaque_type(base(Q, [typedef(X)]), T) :- cpp_template_id(X, _, _), catch(cpp_type(base(Q, [typedef(X)]), T), error(not_lowered(_), _), fail), !.
@@ -1038,24 +1038,29 @@ cpp_targ_canon(A, A).
 %% was called, and the call named nothing. It contributes no key, in both places alike.
 cpp_instance_base(operator(Op), N) :- !, cpp_op_word(Op, W), atom_concat('op.', W, N).   % an OPERATOR member template: `__less<>::operator()' is a template of its own
 cpp_instance_base(N, N).
+%% ... A CLASS'S INSTANCE HAS ITS NAME CLOSED, `V.int-' (1.6.288)
+cpp_class_instance_name(N, TPs, B, Name) :- cpp_instance_name(N, TPs, B, Name0), atom_concat(Name0, '-', Name).
+%% A KEY NAMES ONE TYPE (1.6.288; [temp.type]/1): `V<int> *' and `V<int *>' were both `V.int_p', `tuple<X> &' and `tuple<X &>' both `tuple.X_r', `tuple<tuple<int>, long>' and
+%% `tuple<tuple<int, long>>' both `tuple.tuple.int_long', and a name with `_' in it could be any of them: the two were one instance and one overload, a wrong value or a crash with no word
+%% in every version. A class's instance closes its name by `-', a pack's and a function type's elements are `-' apart, and what stands over a type has a `$' before it, which no name has
 cpp_type_key(pack([]), e) :- !.
-cpp_type_key(pack(L), K) :- !, findall(K1, ( member(A, L), cpp_type_key(A, K1) ), Ks), atomic_list_concat(Ks, '_', K).
+cpp_type_key(pack(L), K) :- !, findall(K1, ( member(A, L), cpp_type_key(A, K1) ), Ks), atomic_list_concat(Ks, '-', K).
 cpp_type_key(vpack(L), K) :- !, cpp_type_key(pack(L), K).
 %% A TYPE'S QUALIFIERS ARE PART OF ITS KEY (0.95; 0.93's item 55): `is_const<const int>' and `is_const<int>' were ONE
 %% instance here, the first made answering for both, and libc++ 18's `__tuple_like_ext<const _Tp> : __tuple_like_ext<_Tp>'
 %% resolved its base to itself. `const' and `volatile' key -- `const_int', `int_pc' for `int *const' -- and nothing
 %% else in a qualifier list does (own, tie, fresh, the markers).
-cpp_type_key(base(Q, S0), K) :- !, ( cpp_int_spelling(S0, S) -> true ; S = S0 ), findall(W, ( member(X, S), cpp_spec_key(X, W) ), Ws), cpp_cv_key(Q, CV), append(CV, Ws, Ws1), atomic_list_concat(Ws1, '_', K).
-cpp_type_key(ptr(Q, T), K) :- !, cpp_type_key(T, K0), findall(C, ( member('-'(X, C), ['-'(const, c), '-'(volatile, v)]), cpp_q_in(X, Q) ), Cs), atomic_list_concat([K0, '_p'|Cs], K).   % the pairs in the functor's form: `volatile' is a prefix operator, and `volatile-v' was volatile(-(v)), so `X<int *volatile>' was `X<int *>' (1.6.196)
-cpp_type_key(ref(_, T), K) :- !, cpp_type_key(T, K0), atom_concat(K0, '_r', K).
-cpp_type_key(rref(_, T), K) :- !, cpp_type_key(T, K0), atom_concat(K0, '_rr', K).
-cpp_type_key(arr(B, T), K) :- !, cpp_type_key(T, K0), ( catch(once(ccl_const_eval(B, V)), _, fail), integer(V) -> atomic_list_concat([K0, '_a', V], K) ; atom_concat(K0, '_a', K) ).   % ITS BOUND IS PART OF IT (0.167): `T &' over an `int[3]' and an `int[5]' named one instance, and the second read the first's sizeof
-cpp_type_key(memptr(C, Q, T), K) :- !, cpp_type_key(T, TK), cpp_memptr_class_key(C, CK), findall(W, ( member('-'(X, W), ['-'(const, c), '-'(volatile, v)]), cpp_q_in(X, Q) ), Ws), ( Ws == [] -> MP = '_mp_' ; atomic_list_concat(['_mp'|Ws], M1), atom_concat(M1, '_', MP) ), atomic_list_concat([CK, MP, TK], K).   % (its own qualifiers, 1.6.285)
+cpp_type_key(base(Q, S0), K) :- !, ( cpp_int_spelling(S0, S) -> true ; S = S0 ), findall(W, ( member(X, S), cpp_spec_key(X, W) ), Ws), cpp_cv_key(Q, CV), atomic_list_concat(Ws, '_', K0), append(CV, [K0], Ws1), atomic_list_concat(Ws1, '$', K).
+cpp_type_key(ptr(Q, T), K) :- !, cpp_type_key(T, K0), findall(C, ( member('-'(X, C), ['-'(const, c), '-'(volatile, v)]), cpp_q_in(X, Q) ), Cs), atomic_list_concat([K0, '$p'|Cs], K).   % the pairs in the functor's form: `volatile' is a prefix operator, and `volatile-v' was volatile(-(v)), so `X<int *volatile>' was `X<int *>' (1.6.196)
+cpp_type_key(ref(_, T), K) :- !, cpp_type_key(T, K0), atom_concat(K0, '$r', K).
+cpp_type_key(rref(_, T), K) :- !, cpp_type_key(T, K0), atom_concat(K0, '$rr', K).
+cpp_type_key(arr(B, T), K) :- !, cpp_type_key(T, K0), ( catch(once(ccl_const_eval(B, V)), _, fail), integer(V) -> atomic_list_concat([K0, '$a', V], K) ; atom_concat(K0, '$a', K) ).   % ITS BOUND IS PART OF IT (0.167): `T &' over an `int[3]' and an `int[5]' named one instance, and the second read the first's sizeof
+cpp_type_key(memptr(C, Q, T), K) :- !, cpp_type_key(T, TK), cpp_memptr_class_key(C, CK), findall(W, ( member('-'(X, W), ['-'(const, c), '-'(volatile, v)]), cpp_q_in(X, Q) ), Ws), ( Ws == [] -> MP = '$mp$' ; atomic_list_concat(['$mp'|Ws], M1), atom_concat(M1, '$', MP) ), atomic_list_concat([CK, MP, TK], K).   % (its own qualifiers, 1.6.285)
 cpp_type_key(tname(mt(C, N)), K) :- !, atomic_list_concat([C, '.', N], K).   % a member alias template (0.109)
 cpp_type_key(tname(X), X) :- !.
 cpp_type_key(fn(R, Ps, V0), K) :- !, cpp_fn_q(V0, V, Qs), cpp_type_key(R, RK), findall(PK, ( member(P, Ps), cpp_param_type_of(P, PT0), cpp_param_fn_type(PT0, PT), cpp_type_key(PT, PK) ), PKs),   % its parameters adjusted (1.6.171; [dcl.fct]/5): `void (&)(const S, S[1])' is the type of `void vg(S, S *)'   % a FUNCTION TYPE keys by its result and its parameters' types, never their names: `(*pf)(basic_ostream &)' declared and `(*__pf)(basic_ostream &__os)' defined are one
     ( V == true -> Vs = [z] ; Vs = [] ), cpp_ita_cv(Qs, CV), cpp_ita_refq(Qs, RQ), ( memberchk(noexcept, Qs) -> NX = nx ; NX = '' ), ( ccl_fn_convs(R, CKs) -> atomic_list_concat(CKs, CK) ; CK = '' ), atomic_list_concat([CV, NX, CK, fn, RQ], FW),   % ... and another calling convention (1.6.214)
-    append([FW, RK|PKs], Vs, Ks), atomic_list_concat(Ks, '_', K).   % ... and a member function type's qualifiers (0.181): `Kfn_int_int', `fnO_int_int'; a noexcept one's `nxfn' (0.198)
+    append([FW, RK|PKs], Vs, Ks), atomic_list_concat(Ks, '-', K0), atom_concat(K0, '-', K).   % ... and a member function type's qualifiers (0.181): `Kfn_int_int', `fnO_int_int'; a noexcept one's `nxfn' (0.198)
 cpp_type_key(int(big(A)), A) :- !.                                                       % a literal past 2^60 (0.94)
 cpp_type_key(uint(big(A)), K) :- !, atom_concat(A, u, K).
 cpp_type_key(long(big(A)), K) :- !, atom_concat(A, l, K).
@@ -1091,7 +1096,7 @@ cpp_fn_q(V, V, []).
 cpp_spec_key(typedef(X), X) :- atom(X), !.
 cpp_spec_key(typedef(scoped(P, X)), K) :- atom(X), is_list(P), cpp_member_type_key(P, X, 6, K0), !, K = K0.   % a class's member type by its class (1.6.214)
 cpp_spec_key(typedef(scoped(_, X)), K) :- !, cpp_spec_key(typedef(X), K).                                  % a namespace path keys nothing (the names flatten)
-cpp_spec_key(typedef(tmpl(N, Args)), K) :- atom(N), !, findall(AK, ( member(A, Args), cpp_type_key(A, AK) ), AKs), atomic_list_concat([N|AKs], '.', K).   % `initializer_list<std::string>' is `initializer_list.string', where the term spelled letter by letter was `typedefscopedstdtmpl...'
+cpp_spec_key(typedef(tmpl(N, Args)), K) :- atom(N), !, findall(AK, ( member(A, Args), cpp_type_key(A, AK) ), AKs), atomic_list_concat([N|AKs], '.', K0), atom_concat(K0, '-', K).   % `initializer_list<std::string>' is `initializer_list.string', where the term spelled letter by letter was `typedefscopedstdtmpl...'
 cpp_spec_key(struct(T, _), K) :- !, ( atom(T) -> K = T ; cpp_spec_key(typedef(T), K) ).   % an elaborated name with a scope, `struct n::S', keys as `n::S' does (1.6.89): a parameter's threw a type error
 cpp_spec_key(union(T, _), K) :- !, ( atom(T) -> K = T ; cpp_spec_key(typedef(T), K) ).              % a nested union names its instance by its tag, as a struct does
 cpp_spec_key(class(_, T, _, _), T) :- !.

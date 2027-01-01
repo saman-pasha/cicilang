@@ -10748,6 +10748,24 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   before any desugaring has run, and 1.6.282 asked a table that nothing had declared there, so no C++ header's read
   was kept and each build read libc++ again (23 s for `<algorithm>`, where the kept read takes 1 s). `cpp_ns_tables/0`
   declares each. (1.6.283; the C++ gate's count of summaries)
+- A GLOBAL NAME OF THE PROGRAM IS NO LIBRARY'S OBJECT, CLASS OR ALIAS OF THE NAME: a name that the file declares at
+  namespace scope with no path (`cpp_glob_plain/2`), where a library header that the unit reads has an object, a class
+  or an alias of the bare name in one of its namespaces (`cpp_lib_entity/1`), is keyed `$own.NAME` through the unit
+  (`cpp_lib_quals/4`, `cpp_lib_name_quals/3`), and its symbol, its words and its `__PRETTY_FUNCTION__` are written
+  with no key (`cpp_own_short/2`). `int all(std::vector<int> v)` beside `<vector>` called `std::views::all`, a wrong
+  value with no word. A specialization of the library's template by its qualified name, `template <> struct
+  std::hash<K>`, is none. `ky_r2.cpp`, `ky_r3.cpp`, `ky_w2.cpp`. (1.6.288)
+- A LIBRARY'S NAME WRITTEN WITH ITS PATH IS THE LIBRARY'S BESIDE A LOCAL OF THE NAME: the library's names stand with
+  no path in the tables, and a block's object, a parameter or a lambda's capture of the name hid them. An object's
+  value and a function's name are marked global (`cpp_hidden_global/3`, `global_fn(N)`), and a call's arguments that
+  name the local are held apart while the library's function is chosen (`cpp_args_apart/3`, `cpp_args_back/5`). `int
+  max = 0; for (int x : a) max = std::max(max, x);` was `no matching function for call to 'max'` from 1.6.27 on, and
+  `std::nullopt`, `std::hex` and `v | std::views::take(2)` beside locals of these names were the locals. `ky_r4.cpp`,
+  `ky_r5.cpp`, `ky_r10.cpp`. (1.6.288)
+- A NAMESPACE'S ALIAS IS ITS PATH WHETHER A NAME OF THE UNIT COLLIDES OR NOT: the units are rewritten for the file's
+  and the blocks' aliases alone where no name is in two namespaces (`cpp_ns_rewrite_units/3`, `cpp_ns_alias_subst/4`).
+  `namespace rv = std::views;` and `v | rv::reverse` was `std::reverse`, and `namespace r = std::ranges; r::sort(v)`
+  was `std::sort`, `no matching function`. `ky_r8.cpp`. (1.6.288)
 
 ## Classes
 
@@ -14957,6 +14975,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   frame, `ccl_lib_base_has/3' asks the header's items; [class.member.lookup]): `[self = shared_from_this()]' in a
   member of a class over `std::enable_shared_from_this' was `use of undeclared identifier 'shared_from_this''. Gate:
   `ct_r7.cpp'. (1.6.287)
+- A static_cast DOWN TO A DERIVED CLASS CONVERTS NOTHING ([expr.static.cast]/2; `cpp_cast_to/3`): the place is the
+  derived object's, and no conversion function of the base is asked. `static_cast<D &>(*this)` in a CRTP base with an
+  `operator bool` was a cast of the bool, so that each member of `std::ranges::view_interface` -- `front`, `back`,
+  `operator[]`, `size` -- crashed. `ky_r6.cpp`. (1.6.288)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -16797,6 +16819,42 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - THE UNIT'S INSTANCES STAY WITH THE EVALUATOR WHILE THE TEMPLATES' OWN TEXTS ARE CHECKED (`cpp_outs_keep/1',
   `'$cpp_kept'/2', `'$cpp_tdef_any''): `std::optional<int> o(5)' in a function template was refused, since the check
   of the definition asked a constant of an instance that the evaluator had lost. Gate: `ct_r8.cpp'. (1.6.287)
+- A TYPE'S KEY NAMES ONE TYPE: the internal name of a template's instance is built of its arguments' keys
+  (`cpp_type_key/2`, `cpp_class_instance_name/4`, `cpp_spec_key/2`), and each key ends where its type ends. A class
+  instance's name ends with `-` (`V.int-`), a pack's and a function type's elements stand `-` apart, and a pointer, a
+  reference, an rvalue reference, an array and a pointer to member add `$p`, `$r`, `$rr`, `$aN` and `$mp$` after the
+  key of what they are over. Until then `V<int> *` and `V<int *>`, `tuple<X> &` and `tuple<X &>`, and
+  `tuple<tuple<int>, long>` and `tuple<tuple<int, long>>` were one instance, the first one made: a wrong value or a
+  crash with no word, in every version. `test/c/group207/R/ky_r1.cpp`. (1.6.288)
+- A CANDIDATE WHOSE RESULT NO DECLARATION MAY FORM IS NO CANDIDATE ([temp.deduct]/11): `cpp_result_holds/4` refuses a
+  result that is a reference to void or a pointer to a reference (`cpp_ill_result/1`) before the candidates are
+  ranked. `template <class T> T &&declval_(int)` beside `T declval_(long)` over void was the first's, and since
+  1.6.285, which refuses a formed reference to void, every `std::declval<void>()` was refused,
+  `std::convertible_to<void, void>` was false, and `std::print` and `std::ranges::for_each` over a lambda of no result
+  were refused. `ky_r8.cpp`, `ky_r9.cpp`, `test/cpp/run/stdprint.cpp`. (1.6.288)
+- A SPECIALIZATION'S MEMBERS ARE ITS OWN ([temp.expl.spec]/5, [temp.spec.partial.member]/1): an instance that an
+  explicit or a partial specialization makes is noted (`'$cpp_of_spec'/2`, `cpp_of_spec_note/2`), and a member that it
+  only declares takes no definition of the primary template's (`cpp_mdef_of/3`): an explicit one takes the definitions
+  of no parameter, a partial one those and the definitions over a pattern. `template <> class promise<void> {
+  promise(); };`, whose constructor the shipped library defines, took `promise<_Rp>`'s, an `__assoc_state<void>`:
+  refused, or a load of a void. A definition of no parameter comes before one over a pattern (`cpp_mdef_lookup/6`):
+  `template <> int Q<long *>::g()` gave the partial specialization's own. `ky_r7.cpp`, `ky_r8.cpp`,
+  `test/cpp/run/stdfuture.cpp`; the errors `ky_w1.cpp`. (1.6.288)
+- A MEMBER TEMPLATE OF AN EXPLICIT SPECIALIZATION IS DEFINED OUT OF IT WITH ITS OWN HEAD ([temp.expl.spec]/5):
+  `template <> struct Q<char> { template <class U> int h(U); };` and `template <class U> int Q<char>::h(U) { ... }`. A
+  head whose parameters the class's arguments do not name is the member's (`cpp_mdef_full/3`), and the definition is
+  kept as a member template of no class parameter. It was `unknown type name 'U'`. `ky_r7.cpp`. (1.6.288)
+- THE BODY OF A SPECIALIZATION'S MEMBER IS CHECKED OVER THE SPECIALIZATIONS' MEMBERS: the check of a template's
+  definition (`cpp_tdef_class_at/4`) adds the members of the template's specializations where the definition's pattern
+  is no primary one; a specialization with a base is not asked. `template <class T> int Q<T *>::f() { return v; }`,
+  whose v the primary has not, was `use of undeclared identifier 'v'`. `ky_r7.cpp`, `ky_w1.cpp`. (1.6.288)
+- A STATIC MEMBER'S INITIALIZER NAMES THE MEMBERS OF ITS OWN CLASS IN sizeof ([expr.prim.id.general]/4): the reader
+  keeps a specialization's names and types by the class's key and its pattern, whose parameters are numbered as they
+  come (`ccl_cls_spec_key/3`), and the template's own key has the names of all; `sizeof(A::v)` and `sizeof(A<T>::v)`
+  in A are `sizeof(v)` (`ccl_cls_self/1`); and the instance sizes what the reader left by its own members
+  (`cpp_own_sizeofs/4`). `template <class T> int Q<T *>::z = sizeof(v);` after another specialization of Q, and
+  `static const int z = sizeof(A::v);` of a class template, were `use of undeclared identifier 'this'` and `no member
+  named 'v'`. `ky_r7.cpp`. (1.6.288)
 
 ## Concepts and constraints
 
@@ -19443,6 +19501,18 @@ is in `test/cpp/run/`.
   (`cpp_copies_`). `tm_r6.cpp`. (1.6.285)
 - A CLASS OPERAND BESIDE A POINTER HAS NO TYPE FOR THE READER (`ccl_type_of/2' of `bin'): `B("app: " + m)' over a
   std::string m took the constructor of `const char *', a wrong value with no word. Gate: `ct_r8.cpp'. (1.6.287)
+- A LIBRARY CLASS'S MEMBER TEMPLATES ARE ORDERED BY SPECIALIZATION AS THE PROGRAM'S ARE (`cpp_most_special_member/3`,
+  [temp.func.order]): libc++'s `__insert_with_sentinel` of a deque of two templates of four parameters called itself
+  without end, so that `d.insert(d.end(), {9, 8})` of a `std::deque` stopped with no stack. `ky_r6.cpp`, `ky_r11.cpp`. (1.6.288)
+- ONLY AN INITIALIZER LIST'S PARAMETER TAKES A BRACED LIST WHOLE WHERE A CLASS TEMPLATE'S ARGUMENTS ARE DEDUCED
+  ([over.match.list]/1, [temp.deduct.call]/1): `cpp_ctad_by_list/2` asks the constructors whose first parameter is a
+  `std::initializer_list` (`cpp_ctad_list_fits/3`), and every other constructor and guide is given the list's items.
+  `std::span s{v};` over a vector deduced an array of one vector. `ky_r11.cpp`. (1.6.288)
+- A CONDITIONAL'S ARM THAT IS CONVERTED TO THE OTHER ARM'S CLASS HAS THAT CLASS'S const ([expr.cond]/4.3;
+  `cpp_cond_arm_conv_/4`): `c ? p : cs` over a `const S &cs` is a prvalue of `const S` in either order. With the
+  converted arm first it was an S, `std::common_reference_t<const char *const &, const std::string &>` a
+  `std::string`, and `std::equality_comparable_with<std::string, const char *>` false. `ky_r7.cpp`, `ky_r8.cpp`.
+  (1.6.288)
 
 ## Lambdas
 
@@ -24233,6 +24303,9 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   (`cpp_defaulted_ordering`). The pieces are `pc(A, B, T)` (`cpp_cmp_pieces`), the base first, an array element by
   element; a floating piece makes it partial and compares unordered on NaN ([class.spaceship]/2; `cpp_cmp_sign`).
   `std::compare_three_way` and `common_comparison_category_t` follow (`stdcompare2.cpp`). (0.101, 0.103, 0.104)
+- `__builtin_invoke` THROUGH A `std::reference_wrapper` TAKES THE OBJECT THAT IT HOLDS ([func.require]/1.2, /1.5;
+  `cpp_builtin_call/4`): `std::invoke(&Btn::click, std::ref(b), 1)` took the wrapper for the object, and the count was
+  written over the wrapper's pointer, with no word. `ky_r11.cpp`. (1.6.288)
 
 ## ccllib: the library of cicilang's C
 
