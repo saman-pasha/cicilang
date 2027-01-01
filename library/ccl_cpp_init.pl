@@ -97,6 +97,7 @@ cpp_fold_quietly(T, C, I, IV) :- ccl_global('$cpp_temps', B, none),
     ( catch(cpp_ce_object(C, cpp_fold_ctor_value(T, C, I, IV0)), _, fail) -> nb_setval('$cpp_temps', B), IV = IV0 ; nb_setval('$cpp_temps', B), fail ).
 cpp_fold_ctor_value(T, C, '$walked'(I), I1) :- !,   % A DIRECT INITIALIZATION'S ARGUMENTS ARE WALKED ONCE (1.6.214): `H h(I(2));' at file scope over a class I with no default constructor walked I(2)'s temporary again, a declaration with no initializer, `no matching constructor for initialization of 'I''; and so did a value that holds one, `Pt far = org + Pt(3, 4);'
     cpp_walked_temps(I, I9), cpp_fold_ctor_value(T, C, I9, I1).
+cpp_fold_ctor_value(T, C, ctor([init(Is)]), I1) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_il_braced(C, Is, _), !, cpp_fold_ctor_value(T, C, init(Is), I1).   % `constexpr V a({1, 2});' over `V(std::initializer_list<int>)' (1.6.294)
 cpp_fold_ctor_value(T, C, I, I1) :- \+ ( I = init(_), nb_getval('$cpp_in_lib', no), cpp_dtor(C, _), cpp_holds_table(C) ),
     (   I = init(_), cpp_agg_constant(C, I, I0), \+ ( nb_getval('$cpp_in_lib', no), cpp_runtime_init(I0) ) -> I1 = I0   % an aggregate: its braced list completed by the class's defaults (below); where the run time makes an item, the whole object is made before main (1.6.214): `A g{x};' over `struct A { int a; int b = 4; int s(); };' had 0 in g.b, with no word
     ;   I = init(_), cpp_class_with_members(C) -> cpp_unwalk(I, Iu), catch(cpp_const_obj(T, Iu, AV), _, fail), nb_setval('$cpp_ctor_av', av(AV)), cpp_eval_init_term(AV, I1)   % ... whose members construct (1.6.196, below)
@@ -113,11 +114,12 @@ cpp_fold_ctor_args(T, C, I, Args, I1) :- cpp_ambig_to(T, cpp_init_ctor(I, C, Arg
 %% position: a class with constructors constructed of its item, C's data and an array by their own lists, an item left out by the member's
 %% default or its default construction. A list of any other shape -- braces elided, a designator -- and a class that a destructor ends keep
 %% the run time's road
-cpp_const_obj(T, I, V) :- ccl_resolve_type(T, arr(B, ET)), !, I = init(Is), cpp_const_items(Is, ET, Vs0), length(Vs0, N0), ( B == none -> K = N0 ; ccl_const_eval(B, K) ), K >= N0,
+cpp_const_obj(T, I, V) :- ccl_resolve_type(T, arr(B, ET)), !, I = init(Is), ( cpp_const_items(Is, ET, Vs0) -> true ; B \== none, ccl_const_eval(B, KE), ccl_elide_elems(KE, ET, Is, IsE, []), IsE \== Is, cpp_const_items(IsE, ET, Vs0) ), length(Vs0, N0),   % (... its elements' braces elided, 1.6.294)
+    ( B == none -> K = N0 ; ccl_const_eval(B, K) ), K >= N0,
     M is K - N0, length(Rs, M), ( M =:= 0 -> true ; cpp_const_none(ET, D), cpp_eval_all(Rs, D) ), append(Vs0, Rs, Vs), V = arr(Vs).
 cpp_const_obj(T, I, V) :- cpp_class_of_type(T, C), ( cpp_dtor(C, _) -> nb_getval('$cpp_in_lib', no) ; true ), !,   % one with a destructor too (1.6.214): `const B b{{3}};' over a member of such a class had the 3 for its data, no constructor run, with no word
     (   I \= init(_), I \= ctor(_), catch(cpp_class_of_type_of(I, C1), _, fail), C1 == C -> cpp_eval_effect(I, [], _, V), V = obj(_)   % a value of the class itself, `S(5)'
-    ;   I = init(Is), cpp_class_with_members(C) -> cpp_class_l(C, cls(none, Data0, _, Defs, _)), ccl_initialized_members(Data0, Data), cpp_const_members(Data, Is, C, Defs, Ps), V = obj(Ps)
+    ;   I = init(Is), cpp_class_with_members(C) -> cpp_class_l(C, cls(none, Data0, _, Defs, _)), ccl_initialized_members(Data0, Data), ( cpp_const_members(Data, Is, C, Defs, Ps) -> true ; ccl_elide_members(Data, Is, IsE, []), IsE \== Is, cpp_const_members(Data, IsE, C, Defs, Ps) ), V = obj(Ps)   % ... and a member's (1.6.294): `constexpr std::array<std::pair<char, int>, 2> e{std::pair{'a', 1}, std::pair{'b', 2}};' had no value, `static_assert(e[1].second == 2)' no constant
     ;   cpp_has_ctors(C) -> cpp_ctor_args(none, I, C, As0), cpp_ctor(C, As0, CName), cpp_fill_defaults(CName, As0, As1), cpp_ref_args_of(CName, As1, As), cpp_eval_construct(T, CName, As, V)
     ;   cpp_eval_init(T, I, [], _, V) ).
 cpp_const_obj(T, I, V) :- cpp_eval_init(T, I, [], _, V).

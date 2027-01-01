@@ -2737,7 +2737,7 @@ dr_as_failed_as(_, X, X).
 dr_as_failed(paren(E), F) :- !, dr_as_failed(E, F).
 dr_as_failed(bin('&&', A, B), F) :- !, ( dr_as_first(A) -> dr_as_failed(A, F) ; dr_as_failed(B, F) ).
 dr_as_failed(E, E).
-dr_as_first(A) :- ( once(ccl_const_eval(A, V)) -> V =:= 0 ; ccl_lang(cpp), \+ cpp_unsat_holds(A) ).   % the `&&''s first operand is the one that fails
+dr_as_first(A) :- ( once(ccl_const_eval(A, V)) -> V =:= 0 ; ccl_lang(cpp), ( cpp_quiet_value(none, A, V1) -> V1 =:= 0 ; \+ cpp_unsat_holds(A) ) ).   % the `&&''s first operand is the one that fails (an int's by its value, 1.6.294: a constraint's is a bool)
 dr_as_value(paren(E), Nt) :- !, dr_as_value(E, Nt).
 dr_as_value(bin(Op, A, B), Nt) :- Op \== '||', Op \== ',', \+ dr_as_plain_bool(A, B), ( dr_as_useful(A) -> true ; dr_as_useful(B) ), dr_as_shown(A, X), dr_as_shown(B, Y), atomic_list_concat([X, ' ', Op, ' ', Y], Nt).
 %% ... EACH SIDE BY ITS TYPE (1.6.219; clang's ConvertAPValueToString): a boolean `true', a character `'a' (0x61, 97)' with its prefix, a floating value by its

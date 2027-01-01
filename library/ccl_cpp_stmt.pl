@@ -685,7 +685,7 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 %% libc++'s constexpr std::sort takes its constant road, `__partial_sort', where `__libcpp_is_constant_evaluated()' is true, and
 %% the run-time one ends in the library's compiled `std::__sort', which no evaluator folds (ftmconstexpr20.cpp, 0.257)
 cpp_static_assert(Ctx, L, E, M) :- cpp_ice_said(L, E), ( nb_getval('$cpp_in_lib', no), ck_sub_term(Y0, E), nonvar(Y0), Y0 = requires_expr(RPs, RRs) -> cpp_req_hard(Ctx, RPs, RRs) ; true ), ( nb_getval('$cpp_in_lib', no) -> ( integer(L), L > 0 -> nb_setval('$cpp_line', L) ; true ) ; \+ nb_current('$cpp_uneval', yes) ),
-    ( memberchk(E, [nullptr, not(nullptr)]) -> cpp_at_line(L, cpp_warn(null_conv(nullptr, bool))) ; true ),   % (1.6.219)
+    ( memberchk(E, [nullptr, not(nullptr)]) -> cpp_at_line(L, cpp_warn(null_conv(nullptr, bool))) ; true ), ( nb_getval('$cpp_in_lib', no), \+ ( nb_current('$cpp_making', Mk), Mk \== [] ) -> cpp_at_line(L, cpp_logic_words(Ctx, E)) ; true ),   % (1.6.219)
     nb_setval('$cpp_atom_err', none), cpp_eval_watch, cpp_ub_during(L, catch(( cpp_expr(Ctx, E, E1), ( nb_getval('$cpp_in_lib', no), E = bin(CO, _, _), memberchk(CO, ['==', '!=']), cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; nb_getval('$cpp_in_lib', no), ( cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_eval_truth(E1, V0) -> true ; cpp_assert_object(E1, E2), cpp_const_bool(E2, V0) ) ) ), _, fail), R, U), ( nb_current('$cpp_atom_err', e(AL, AE)), nb_getval('$cpp_in_lib', no) -> nb_setval('$cpp_atom_err', none), cpp_refuse(AL, AE) ; true ),   % an atomic constraint of another type than bool (1.6.291)
     ( nb_getval('$cpp_eval_why', none), cpp_ub_refused(U, L, ['static assertion expression is not an integral constant expression']) -> V = unfolded ; R == yes, \+ U = ub(_, _) -> V = V0 ; V = unfolded ),   % ... a floating condition by its conversion to a bool, `static_assert(d);' ([conv.bool]; 1.6.196): it was refused
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), \+ ( V == unfolded, nb_current('$cpp_cxfn_hit', yes) ), !,   % (none of a constexpr function with a fault of its own, 1.6.214)
@@ -694,6 +694,11 @@ cpp_static_assert(Ctx, L, E, M) :- cpp_ice_said(L, E), ( nb_getval('$cpp_in_lib'
     ( nb_getval('$cpp_in_lib', no) -> L1 = L, ( '$cpp_assert_failed'(_, _) -> true ; assertz('$cpp_assert_failed'(Err, L1)) ) ; L1 = 0 ),
     throw(error(Err, here(none, L1))).
 cpp_static_assert(_, _, _, _).
+%% ... A CONSTANT INTEGER FOR A LOGICAL OPERATOR'S RIGHT OPERAND THAT THE READ DOES NOT KNOW (1.6.294; clang's -Wconstant-logical-operand): `static_assert(q<1>::v && q<2>::v)' over `static constexpr int v'
+cpp_logic_words(Ctx, E) :- ( E = paren(E1) -> cpp_logic_words(Ctx, E1) ; E = not(E1) -> cpp_logic_words(Ctx, E1)
+    ; E = bin(Op, A, B), memberchk(Op, ['&&', '||']) -> cpp_logic_words(Ctx, A), cpp_logic_words(Ctx, B), ( \+ ir_logic_const(A, B), cpp_logic_int(Ctx, A), cpp_logic_int(Ctx, B), cpp_quiet_value(Ctx, B, _) -> cpp_warn(logic_const(Op)) ; true ) ; true ).
+cpp_quiet_value(Ctx, X, V) :- catch(cpp_unevaluated(( cpp_expr(Ctx, X, X1), cpp_const_value(X1, V0) )), _, fail), ( integer(V0) -> V = V0 ; V0 == bool(true) -> V = 1 ; V0 == bool(false) -> V = 0 ), !.
+cpp_logic_int(Ctx, X) :- catch(( cpp_quiet_type(Ctx, X, _, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, R), ccl_is_integer(R), \+ ir_bool_type(R), \+ cpp_enum_type(R, _) ), _, fail), !.
 %% ... a concept-id's, or the first operand of `&&' that fails where it is one (1.6.214; clang's findFailedBooleanCondition): the message alone, and why its constraint does not hold
 cpp_assert_unsat(E, L) :- cpp_assert_term(E, E1), cpp_unsat_id(E1, _, _), cpp_unsat(E1, E1, at(line(L), []), 0, because, Ns), nb_setval('$ir_fail_note', gnotes(Ns)).
 cpp_assert_term(paren(E), E1) :- !, cpp_assert_term(E, E1).
