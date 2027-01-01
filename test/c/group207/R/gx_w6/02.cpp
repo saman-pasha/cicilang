@@ -1,0 +1,2 @@
+struct P { int a, b; constexpr int sum() const { return a + b; } }; struct Q { static constexpr P p{1, 2}; static constexpr int s = p.sum(); static constexpr int t = p.a * 10 + p.b; static constexpr P ps[2] = {{1, 2}, {3, 4}}; static constexpr int u = ps[1].sum(); static constexpr const P *pp = &p; static constexpr int w = pp->b; };
+static_assert(Q::s == 3 && Q::t == 12 && Q::u == 7 && Q::w == 2); int main() { return 0; }

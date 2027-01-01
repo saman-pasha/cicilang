@@ -1152,8 +1152,21 @@ mended|r|gx_r11.c|-std=c17
 mended|r|gx_r12.c|-std=c17
 mended|r|gx_r13.cpp|-std=c++20
 mended|r|gx_r14.cpp|-std=c++17
-mended|r|gx_r16.c|-std=gnu17
-mended|r|gx_r17.c|-std=gnu23
-mended|r|gx_r18.c|-std=gnu23
+mended|r|gx_r16.c|-std=gnu17 -w
+mended|r|gx_r17.c|-std=gnu23 -w
+mended|r|gx_r18.c|-std=gnu23 -w
 mended|r|gx_r15.cpp|-std=c++17
 mended|w|gx_c4/00.c|-std=gnu17 -ferror-limit=0 gx_c4/01.c gx_c4/02.c gx_c4/03.c gx_c4/04.c gx_c4/05.c gx_c4/06.c gx_c4/07.c gx_c4/08.c gx_c4/09.c gx_c4/10.c gx_c4/11.c gx_c4/12.c gx_c4/13.c gx_c4/14.c gx_c4/15.c gx_c4/16.c gx_c4/17.c gx_c4/18.c gx_c4/19.c gx_c4/20.c
+mended|r|gx_r21.c|-std=gnu17 -w
+mended|r|gx_r22.cpp|-std=c++20 -w
+mended|r|gx_r23.c|-std=gnu17 -w
+mended|r|gx_r24.c|-std=gnu17 -w
+mended|w|gx_c5/00.c|-std=gnu17 -ferror-limit=0 gx_c5/01.c gx_c5/02.c gx_c5/03.c gx_c5/04.c gx_c5/05.c
+mended|w|gx_w4/00.cpp|-std=c++20 -ferror-limit=0 gx_w4/01.cpp gx_w4/02.cpp gx_w4/03.cpp gx_w4/04.cpp gx_w4/05.cpp gx_w4/06.cpp gx_w4/07.cpp gx_w4/08.cpp gx_w4/09.cpp
+mended|w|gx_w5/00.cpp|-std=c++20 -ferror-limit=0 gx_w5/01.cpp gx_w5/02.cpp gx_w5/03.cpp gx_w5/04.cpp gx_w5/05.cpp gx_w5/06.cpp gx_w5/07.cpp gx_w5/08.cpp gx_w5/09.cpp gx_w5/10.cpp gx_w5/11.cpp gx_w5/12.cpp gx_w5/13.cpp gx_w5/14.cpp gx_w5/15.cpp gx_w5/16.cpp gx_w5/17.cpp gx_w5/18.cpp gx_w5/19.cpp gx_w5/20.cpp gx_w5/21.cpp gx_w5/22.cpp gx_w5/23.cpp gx_w5/24.cpp gx_w5/25.cpp gx_w5/26.cpp gx_w5/27.cpp gx_w5/28.cpp gx_w5/29.cpp gx_w5/30.cpp gx_w5/31.cpp gx_w5/32.cpp gx_w5/33.cpp gx_w5/34.cpp gx_w5/35.cpp gx_w5/36.cpp gx_w5/37.cpp gx_w5/38.cpp gx_w5/39.cpp gx_w5/40.cpp gx_w5/41.cpp gx_w5/42.cpp gx_w5/43.cpp gx_w5/44.cpp gx_w5/45.cpp gx_w5/46.cpp
+mended|w|gx_w6/00.cpp|-std=c++20 -ferror-limit=0 gx_w6/01.cpp gx_w6/02.cpp gx_w6/03.cpp gx_w6/04.cpp gx_w6/05.cpp gx_w6/06.cpp gx_w6/07.cpp gx_w6/08.cpp gx_w6/09.cpp gx_w6/10.cpp gx_w6/11.cpp gx_w6/12.cpp gx_w6/13.cpp gx_w6/14.cpp gx_w6/15.cpp gx_w6/16.cpp gx_w6/17.cpp gx_w6/18.cpp gx_w6/19.cpp gx_w6/20.cpp gx_w6/21.cpp gx_w6/22.cpp gx_w6/23.cpp
+mended|w|gx_c6/00.c|-std=gnu17 -ferror-limit=0 gx_c6/01.c gx_c6/02.c gx_c6/03.c
+mended|w|gx_c7.c|-std=gnu23 -ferror-limit=0
+mended|r|gx_r25.cpp|-std=c++20
+mended|r|gx_r26.cpp|-std=c++17
+mended|w|gx_w7/00.cpp|-std=c++20 -ferror-limit=0 gx_w7/01.cpp gx_w7/02.cpp gx_w7/03.cpp gx_w7/04.cpp gx_w7/05.cpp gx_w7/06.cpp gx_w7/07.cpp gx_w7/08.cpp gx_w7/09.cpp gx_w7/10.cpp gx_w7/11.cpp gx_w7/12.cpp

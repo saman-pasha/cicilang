@@ -1,0 +1,2 @@
+constexpr int sq(int x) { return x * x; } template <class T> struct T1 { static constexpr int n = sizeof(T); static constexpr int k = sq(n); static constexpr T v = T(3); using type = T; }; struct U { static constexpr int k = T1<long>::k; static constexpr long l = T1<long>::v + sq(2); static constexpr bool b = sq(3) == 9; static constexpr int (*pf)(int) = sq; static constexpr int r = sq(k) + pf(2); };
+static_assert(U::k == 64 && U::l == 7 && U::b && U::r == 4100); int main() { return 0; }

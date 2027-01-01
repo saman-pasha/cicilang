@@ -3515,7 +3515,7 @@ dr_diag(F, cocolog_error(Msg), _) :- !, dr_error(F, 0, ['LLVM: ', Msg]).        
 dr_diag(F, link_failed(Msg), _) :- !, dr_link_lines(Msg, Ls), ( Ls = [L1|Rest] -> true ; L1 = Msg, Rest = [] ), dr_error(F, 0, ['link: ', L1]), dr_link_notes(F, Rest).
 dr_diag(F, E, W) :- dr_error(F, 0, [E, ' ', W]).
 %% the hidden object of a constexpr structured binding by clang++'s name of it, `[x, y]' (1.6.287)
-dr_bound_name(N, S) :- ( nb_current('$ccl_bind_txt', Bs), memberchk(N-S0, Bs) -> S = S0 ; S = N ).
+dr_bound_name(N, S) :- ( nb_current('$ccl_bind_txt', Bs), memberchk(N-S0, Bs) -> S = S0 ; atom(N), catch('$cpp_vt_inst'(N, V, TPs, B), _, fail), catch(( ir_inst_args(TPs, B, As), ir_inst_vname(V, Vn) ), _, fail) -> atomic_list_concat([Vn, '<', As, '>'], S) ; S = N ).
 %% the #include lines down to an own header that the preprocessor's run stopped in (1.6.170, pp_own_stop/1): clang's `In file
 %% included from a.c:1:' before the header's error, where the driver has no unit to read the chains of (dr_note_includes/2)
 dr_own_chain(H) :- ( nb_current('$pp_err_chain', c(H0, Ch)), H0 == H, Ch \== [], \+ ( nb_current('$dr_inc_chains', Cs), memberchk(H-_, Cs) ) -> nb_setval('$dr_inc_chains', [H-Ch]) ; true ).

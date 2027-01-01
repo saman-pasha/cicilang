@@ -240,7 +240,7 @@ ccl_const_eval(member(O, F), V) :- atom(F), ccl_agg_member(O, F, MT, E), !, ( E 
 ccl_const_eval(alignof_type(T), V) :- !, once(( ccl_resolve_type(T, T1), ccl_size_align(T1, _, V) )).   % `alignof(T)' ([expr.alignof]): the alignment the layout already computes
 ccl_const_eval(alignof_expr(E), V) :- !, once(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, T1), ccl_size_align(T1, _, V) )).   % GNU's `__alignof__(e)' (0.205): the alignment of the object it names, its declared `_Alignas' with it, else its type's
 ccl_const_eval(sizeof(E), V) :- !, ( ccl_literal_bytes(E, V) -> true ; once(ccl_type_of(E, T)), \+ ccl_open_bound(T), \+ ccl_size_varies(T), ccl_sizeof_value(T, V) ).   % a string literal's bytes (0.103); a variable length array's size is no constant (1.6.214): it was 0, and `sizeof v / sizeof v[0]' had the word of a division by zero
-ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_truth(C, CV), ( CV \== 0 -> ccl_const_eval(A, V) ; ccl_const_eval(B, V) ).
+ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_truth(C, CV), ( CV \== 0 -> ccl_const_eval(A, V0) ; ccl_const_eval(B, V0) ), ccl_cond_typed(cond(C, A, B), V0, V).
 %% A LEFT SHIFT WRAPS IN THE PROMOTED TYPE OF ITS LEFT OPERAND ([expr.shift]/1, [expr.const]; 0.117): `intmax_t(1) << 63' is -2^63, which clang folds so,
 %% and libc++'s `-((intmax_t(1) << (sizeof(intmax_t) * CHAR_BIT - 1)) + 1)' is INTMAX_MAX -- it was +2^63 here, the sum 2^63 + 1, the negation
 %% -2^63 - 1, and every `__no_overflow<...>::value' of <chrono> false, so no duration converted to another. An operand with no type
@@ -253,19 +253,29 @@ ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_ev
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_truth(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
     ( X1 == Z -> V = Z ; ccl_const_truth(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op, ['+', '-']), ( ccl_ptr_shaped(A) -> true ; ccl_ptr_shaped(B) ), !, ccl_null_arith(Op, A, B, V).
-ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V), !.   % one value: the floating comparison below gave `U1 > -1' of an unsigned enumerator a second one, and neither branch of its if was built (1.6.218)
+ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ( ( float(X) -> true ; float(Y) ), memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']) -> ccl_const_fcmp(Op, A, B, X, Y, V) ; ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V) ), !.   % one value: the floating comparison below gave `U1 > -1' of an unsigned enumerator a second one, and neither branch of its if was built (1.6.218)
 %% ... `0 && 1 / 0' and `1 || 1 / 0' are the constants 0 and 1, the division by zero never evaluated (1.6.214; C17 6.5.13/4, 6.5.14/4, 6.6/3): an
 %% enumerator, a bound, a case and a static assertion over one were refused, `expression is not an integer constant expression'. An operand that
 %% is no constant but for such a division alone is meant; a call's, `0 && f()', is no integer constant expression as before
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ), X1 =:= Z, ccl_cv_undivided(B, B1), B1 \== B, catch(ccl_const_eval(B1, _), _, fail), !, V = Z.
 %% ... AND C'S COMPARISON OF FLOATING CONSTANTS AND THEIR TRUTH VALUE (1.6.214; clang's constant evaluator): `_Static_assert(FLT_EPSILON < 1e-5, "m")', `enum { A = 1.5 > 1 };' and `case
 %% 2.0 < 3:' were refused, an operand that folds to no integer; a value past a double's own form is left alone (ir_fp_value/2)
-ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ccl_const_fp(A, X), ccl_const_fp(B, Y), ( ccl_fp_holds(Op, X, Y) -> V = 1 ; V = 0 ).
-ccl_const_truth(E, V) :- ccl_const_eval(E, V0), !, V = V0.
+ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ccl_const_fv(A, X0), ccl_const_fv(B, Y0), ccl_fcmp_common(A, B, X0, Y0, X, Y), catch(ir_gfp_cmp(X, Y, C), _, fail), ( ir_gcmp(Op, C) -> V = 1 ; V = 0 ).
+ccl_const_truth(E, V) :- ccl_const_eval(E, V0), !, ( float(V0) -> ( V0 =:= 0.0 -> V = 0 ; V = 1 ) ; V = V0 ).   % (`(double)0 && 1' was 1, 1.6.300)
 ccl_const_truth(E, V) :- ccl_ptr_shaped(E), ccl_null_ptr(E, V0), !, ( V0 =:= 0 -> V = 0 ; V = 1 ).
-ccl_const_truth(E, V) :- E \= not(_), \+ ( E = bin(Op, _, _), memberchk(Op, ['&&', '||']) ), ccl_const_fp(E, F),   % (a logical operator has asked its operands so: a chain of n was 2^n, 1.6.218)
-    !, ( F =:= 0.0 -> V = 0 ; V = 1 ).
+ccl_const_truth(E, V) :- E \= not(_), \+ ( E = bin(Op, _, _), memberchk(Op, ['&&', '||']) ), ccl_const_fv(E, F), catch(ir_gfp_cmp(F, 0.0, C), _, fail),   % (a logical operator has asked its operands so: a chain of n was 2^n, 1.6.218)
+    !, ( C == (=) -> V = 0 ; V = 1 ).
 ccl_const_truth(E, V) :- ccl_lang(c), ccl_c_at_least(23), ccl_c_nulls(E, E1), E1 \== E, ccl_const_eval(E1, V0), !, V = V0.
+%% AN INTEGER CONSTANT CAST TO A FLOATING TYPE IS A FLOATING VALUE, COMPARED IN THE TWO OPERANDS' COMMON TYPE (1.6.300; C17 6.3.1.8/1, [expr.rel], [expr.eq]): `(double)3 == 3' was 0 and `(double)3 < 4' too, `(double)3 != 3' 1, in an
+%% enumerator, a case, a bound, a static assertion and a global, WITH NO WORD, in every version: the operator of the integers compared the two terms
+ccl_const_fcmp(Op, A, B, X, Y, V) :- ( ccl_fcmp_single(A, B) -> T = float ; T = double ), ccl_fcmp_as(T, X, F), ccl_fcmp_as(T, Y, G), ( ccl_fp_holds(Op, F, G) -> V = 1 ; V = 0 ).
+ccl_fcmp_common(A, B, X0, Y0, X, Y) :- ( ccl_fcmp_held(X0), ccl_fcmp_held(Y0), ccl_fcmp_single(A, B) -> ccl_fcmp_as(float, X0, X), ccl_fcmp_as(float, Y0, Y) ; X = X0, Y = Y0 ).   % `(float)16777217 == 16777217' is a comparison of two floats
+ccl_fcmp_held(X) :- ( number(X) -> true ; nonvar(X), X = big(_) ).
+ccl_fcmp_single(A, B) :- ccl_fcmp_kind(A, J), ccl_fcmp_kind(B, K), \+ ( J == wide ; K == wide ).
+ccl_fcmp_kind(E, K) :- catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T) ), _, fail), ( ccl_is_integer(T) -> K = int ; T = base(_, S), memberchk(float, S), \+ memberchk('_Complex', S) -> K = float ; K = wide ), !.
+ccl_fcmp_as(T, X, F) :- ( X = big(_) -> ccl_w_float(X, F0) ; F0 is X * 1.0 ), ( T == float, catch(ir_fp_cast(base([], [float]), F0, F1), _, fail), number(F1) -> F = F1 ; F = F0 ).
+%% ... a conditional's arm is of the two arms' common type (1.6.300; C17 6.5.15/5): `(0.3 ? -17 : 100ul)' in a floating sum was -17
+ccl_cond_typed(E, V0, V) :- ( \+ ( integer(V0), V0 >= 0 ), \+ float(V0), catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_resolve_type(T0, T), ccl_is_integer(T) ), _, fail) -> ccl_w_cast(T, V0, V) ; V = V0 ).
 %% C23'S NULL POINTERS IN A CONSTANT (1.6.219; 6.7.1/5, a constexpr pointer is null): `p == nullptr', `!p', `p ? 0 : 1' and `nullptr == nullptr' over
 %% `constexpr int *p = nullptr;' were `static assertion expression is not an integral constant expression', valid programs
 ccl_c_nulls(E, int(0)) :- ccl_c_null(E), !.
@@ -276,6 +286,8 @@ ccl_c_null(nullptr).
 ccl_c_null(cast(T, X)) :- X == int(0), catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
 ccl_c_null(member(O, F)) :- atom(F), ccl_agg_member(O, F, MT, E), catch(ccl_resolve_type(MT, ptr(_, _)), _, fail), ( E == none -> true ; E == int(0) -> true ; ccl_c_null(E) ).
 ccl_c_null(id(N)) :- atom(N), nb_getval('$ccl_scope', Fs), ( ccl_frame_with(Fs, N, F) -> ccl_fr_in(F, '$cv'(N), V) ; ccl_consts_get(N, V) ), V == agg(null, []).
+%% ... a value by its exact form, a long double's among them (1.6.300): `enum { A = 1.25L + 1u > 0.0 };' was `expression is not an integer constant expression'
+ccl_const_fv(E, V) :- \+ E = str(_), catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R), ( ccl_is_float(R) -> true ; ccl_is_integer(R) ), \+ ccl_decimal_kind(R, _), ir_fp_value(E, V) ), _, fail), !.
 ccl_const_fp(neg(E), F) :- !, ccl_const_fp(E, F0), F is -F0.
 ccl_const_fp(cast(T, X), F) :- X = ldbl(_), T = base(_, S), memberchk(long, S), memberchk(double, S), !, ccl_const_fp(X, F).
 ccl_const_fp(ldbl(A), F) :- ccl_lang(c), atom(A), ( catch(atom_number(A, F0), _, fail), number(F0) -> F is float(F0) ; F is inf ), !.   % a long double by its double, one past it an infinity

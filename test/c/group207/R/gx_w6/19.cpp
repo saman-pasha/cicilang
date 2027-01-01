@@ -1,0 +1,2 @@
+#include <string_view>
+enum class Color { red, green, blue }; struct Names { static constexpr std::string_view tab[] = {"red", "green", "blue"}; static constexpr std::string_view of(Color c) { return tab[static_cast<int>(c)]; } static constexpr int count = sizeof(tab) / sizeof(tab[0]); }; static_assert(Names::of(Color::green) == "green" && Names::count == 3); int main() { return Names::of(Color::blue).size() == 4 ? 0 : 1; }

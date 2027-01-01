@@ -939,8 +939,13 @@ cpp_nested_walk_later :- forall(( '$cpp_nested_later'(C, L, K, Name, Bases, NMs)
 %% which class holds a nested one: its typedefs are in scope inside, INCLUDING the ones it inherits, so the lookup
 %% goes to the enclosing class itself (which walks its own bases) rather than a copy of its direct entries
 cpp_encloses(Nested, C) :- ( '$cpp_encl'(Nested, _) -> true ; asserta('$cpp_encl'(Nested, C)) ).
+%% A STATIC MEMBER WHOSE TYPE IS A TEMPLATE'S NAME HAS ITS ARGUMENTS FROM ITS INITIALIZER, as a declaration's object ([dcl.type.class.deduct]/1, [class.static.data]/4; 1.6.300): `static constexpr std::array a{3, 1, 2};' was no constant and then an array of no class, in every version
+cpp_statics_guided(C, Ms0, Ms) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), member(M, Ms0), cpp_static_guided(Ms0, M, _), !, findall(M2, ( member(M1, Ms0), ( cpp_static_guided(Ms0, M1, M2) -> true ; M2 = M1 ) ), Ms).
+cpp_statics_guided(_, Ms, Ms).
+cpp_static_guided(Ms, member(base(Q, [typedef(TN0)]), N, B), member(base(Q, [typedef(tmpl(TN, Args))]), N, B)) :- atom(N), is_list(Q), memberchk(static, Q), memberchk(default_init(N, I), Ms), nonvar(I), cpp_ctad_name(TN0, TN), atom(TN), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _), catch(cpp_class_template(TN, _, _), _, fail),
+    cpp_init_args(I, As), ( As \== [] ; I == init([]) ), catch(cpp_ctad_init(TN, I, As, Args), error(not_lowered(_), _), fail), !.
 cpp_register_class_(K, L, C, Bases0, Ms0) :-
-    cpp_mark_va_twins(Ms0, Ms),   % a member with an ellipsis beside its plain twin is marked (1.6.38, below)
+    cpp_statics_guided(C, Ms0, Ms1), cpp_mark_va_twins(Ms1, Ms),   % a member with an ellipsis beside its plain twin is marked (1.6.38, below)
     forall(( member(method(_, Qs, _, N, _, _, _), Ms), memberchk(static, Qs), atom(N), \+ '$cpp_sfn_pre'(C, N) ), assertz('$cpp_sfn_pre'(C, N))),   % its static functions' names before its record: a member's type may call one (cpp_type_names_call/2, 0.201)
     cpp_primary_first(C, Bases0, Bases),
     ( Bases = [base(virtual(_), _)|_] -> ( '$cpp_vbase'(C) -> true ; assertz('$cpp_vbase'(C)) ) ; true ),

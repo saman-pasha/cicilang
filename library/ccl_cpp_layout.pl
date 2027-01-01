@@ -193,12 +193,17 @@ cpp_class_typedef(C, N, base([], [typedef(C)]), C) :- nb_current('$cpp_in_lib', 
 cpp_class_typedef(C, N, T, Def) :- atom(N), cpp_dominating(C, N, D), !, cpp_class_typedef(D, N, T, Def).   % the one that hides a virtual base's (1.6.214, cpp_dominating/3)
 cpp_class_typedef(C, N, T, Def) :- cpp_base_scope(C, B), cpp_class_typedef(B, N, T, Def).
 cpp_class_typedef(C, N, T, Def) :- cpp_enclosing(C, Enc), cpp_class_typedef(Enc, N, T, Def).   % a nested class sees the enclosing one's types, its inherited ones with them
-cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(( cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1) )), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
+cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), \+ cpp_static_object(C, N, E), \+ cpp_static_undefined(C, N, E), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(( cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1) )), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
 cpp_static_const(C, N, _) :- atom(N), nb_getval('$cpp_in_lib', no), catch('$cpp_clsl'(C, cls(_, Data, Ss, _, _)), _, fail), ( memberchk(member(_, N, _), Data) -> true ; memberchk(N-_, Ss) ), !, fail.   % its own member of the name hides a base's constant ([class.member.lookup]/3, 1.6.214)
 cpp_static_const(C, N, V) :- atom(N), cpp_dominating(C, N, D), !, cpp_static_const(D, N, V).   % (1.6.214)
 cpp_static_const(C, N, V) :- cpp_base_scope(C, B), cpp_static_const(B, N, V).       % inherited: is_move_constructible<T>::value is integral_constant's
 cpp_static_const(C, N, V) :- cpp_enclosing(C, Enc), cpp_static_const(Enc, N, V).   % a NESTED class sees the enclosing one's statics, as it sees its types: libc++'s `basic_string::__long' divides by its holder's `__endian_factor'
 cpp_temps_kept(G) :- ccl_global('$cpp_temps', Ts, none), ( catch(G, E, ( nb_setval('$cpp_temps', Ts), throw(E) )) -> nb_setval('$cpp_temps', Ts) ; nb_setval('$cpp_temps', Ts), fail ).
+%% ... an object of a class is no scalar's value (1.6.300): `static constexpr std::optional<int> o = 5;' of a class was the 5 in the class's other initializers, `member reference base type 'int' is not a structure or union', in every version
+cpp_static_object(C, N, E) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), nonvar(E), functor(E, F, _), memberchk(F, [int, uint, long, ulong, chr, bool, neg, bin, float, cast, not, bitnot, pos]), catch('$cpp_clsl'(C, cls(_, _, Ss, _, _)), _, fail), memberchk(N-T, Ss), T = base(_, [X]), compound(X), catch(cpp_in_class(C, ( cpp_type(T, T1), cpp_class_of_type(T1, _) )), _, fail), !.
+%% ... an instance's whose value has an undefined step is no constant (1.6.300): `static constexpr int k = 1 << N;' of a Q<40> was 0 with no word; its use names the member, whose definition says it
+cpp_static_undefined(C, N, E) :- nb_getval('$cpp_in_lib', no), compound(E), functor(E, F, _), memberchk(F, [bin, neg, cond, cast]), \+ cpp_lib_class(C), cpp_class_is_inst(C),
+    ( catch('$cpp_sfub'(C, N, R), _, fail) -> true ; ( catch(( cpp_in_class(C, cpp_unevaluated(cpp_expr(C, E, E1))), ccl_const_ub(E1, _) ), _, fail) -> R = yes ; R = no ), assertz('$cpp_sfub'(C, N, R)) ), R == yes.
 %% ... and the temporaries of the fold are no temporaries of the statement that asks it (1.6.214): `static inline const D d[2] = {two(), D(5)};' read in main had
 %% D(5)'s temporary, which nothing made, destroyed there
 %% A STATIC DATA MEMBER THAT IS NEITHER CONST NOR CONSTEXPR IS NO CONSTANT (1.6.148; [expr.const]/4): `static inline int count = 5;' and a
@@ -227,6 +232,7 @@ cpp_typed_const(C, N, int(K), E) :- cpp_static_decl_type(C, N, T), !, E = cast(T
 %% ... and a static member of an enumeration's type keeps it (1.6.214): `f(S::k)' over `static constexpr E k = E::a;' called f(int)
 cpp_typed_const(C, N, int(K), cast(T, int(K))) :- nb_current('$cpp_in_lib', no), cpp_static_enum_type(C, N, T), !.
 cpp_typed_const(C, N, int(K), E) :- nb_current('$cpp_in_lib', no), cpp_bare_enum_tag(C, N, Tag), !, E = cast(base([], [typedef(Tag)]), int(K)).   % a class's enumerator named bare, of its enumeration (1.6.122)
+cpp_typed_const(C, N, float(K), cast(T, float(K))) :- cpp_static_decl_type(C, N, T), !.
 cpp_typed_const(_, _, V, V).
 cpp_static_enum_type(C, N, base([], Sp)) :- catch(( cpp_static_member(C, N, SN), ccl_declared(SN, T0), T0 = base(_, Sp0), cpp_enum_type(T0), findall(X, ( member(X, Sp0), X \== static ), Sp) ), _, fail).
 %% ... A CLASS'S ENUMERATOR NAMED BARE IN THE CLASS IS OF ITS ENUMERATION (1.6.122; [dcl.enum]/5), as the scoped name is
@@ -272,12 +278,15 @@ cpp_own_sizes_(T0, T) :- T0 =.. [F|As], cpp_own_sizes_l(As, Bs), T =.. [F|Bs].
 cpp_own_sizes_l([], []).
 cpp_own_sizes_l([A|As], [B|Bs]) :- cpp_own_sizes_(A, B), cpp_own_sizes_l(As, Bs).
 cpp_fold_static(_, _, E, E) :- E = bool(_), !.
-cpp_fold_static(C, _, E, int(K)) :- \+ cpp_shadowing_static(C, E), cpp_ce_value(E, K), !.
+cpp_fold_static(C, N, E, V) :- \+ cpp_shadowing_static(C, E), cpp_ce_value(E, K), cpp_fold_number(C, N, K, V), !.
 cpp_fold_static(C, N, E, V) :-
     atomic_list_concat(['$cpp_folding:', C, '.', N], K), \+ nb_current(K, yes), nb_setval(K, yes),
     ( catch(cpp_in_class(C, cpp_expr(C, E, E1)), error(not_lowered(_), _), fail) -> true ; E1 = '$none' ),
     nb_setval(K, no), E1 \== '$none',
-    ( E1 = bool(_) -> V = E1 ; cpp_ce_value(E1, K2) -> V = int(K2) ; cpp_static_fp_shape(C, N, E1, FT), catch(ccl_const_eval(cast(FT, E1), K3), _, fail), integer(K3) -> V = int(K3) ; fail ).   % a constexpr function's call among them (cpp_const_value)
+    ( E1 = bool(_) -> V = E1 ; cpp_ce_value(E1, K2), cpp_fold_number(C, N, K2, V2) -> V = V2 ; cpp_static_fp_shape(C, N, E1, FT), catch(ccl_const_eval(cast(FT, E1), K3), _, fail), integer(K3) -> V = int(K3) ; fail ).   % a constexpr function's call among them (cpp_const_value)
+%% ... a floating value as one (1.6.300): `template <class T> struct Lim { static constexpr T one = T{1}; };' was the integer 1.0 for a double, `Lim<double>::one == 1' no constant or false, in every version
+cpp_fold_number(_, _, K, int(K)) :- \+ float(K), !.
+cpp_fold_number(C, N, K, V) :- ( catch(( cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T0, Ss), cpp_in_class(C, cpp_type(T0, T)), ccl_resolve_type(T, RT) ), _, fail), ccl_is_integer(RT) -> catch(ccl_const_eval(cast(RT, float(K)), I), _, fail), V = int(I) ; V = float(K) ).
 %% ... an integral static's floating constant, `static const int k = 2.5;', is its value converted (1.6.196): the member was made at run time
 cpp_static_fp_shape(C, N, E, T) :- catch(( ccl_type_of(E, ET), ir_fp_global(ET, _), cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T0, Ss), cpp_in_class(C, cpp_type(T0, T)), ccl_resolve_type(T, RT), ccl_is_arith(RT), \+ ir_fp_global(RT, _) ), _, fail), !.
 %% ... BUT THE CLASS'S OWN STATIC SHADOWS A GLOBAL ENUMERATOR OF THE SAME NAME ([basic.lookup.unqual]: class scope
@@ -1382,8 +1391,12 @@ cpp_own_called(T, C) :- ck_sub_term(X, T), nonvar(X), X = call(id(F), _), '$cpp_
 %% ... THOSE OF THE PROGRAM'S CLASS WITH A TYPE OF THEIR OWN BEFORE THE MEMBERS, whose deduced results read them (1.6.214): `struct S { static int k; auto get() const { return k; } };' was
 %% `not lowered yet: auto_result(S)'
 cpp_statics_early(Ss, C) :- findall(N-T, ( \+ cpp_lib_class(C), member(N-T, Ss), \+ cpp_has_auto(T), \+ cpp_own_called(T, C) ), Es), cpp_declare_statics(Es, C).
+%% ... an array whose bound its initializer in the class gives has it from there on ([dcl.array]/8; 1.6.300): `static constexpr std::size_t n = std::size(names);' after `static constexpr std::string_view names[] = {...};' was `no matching function', in every version
+cpp_static_bounded(C, N, T0, T) :- nonvar(T0), T0 = arr(none, _), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, E), ccl_sized_by_init(T0, E, T), T = arr(int(_), _), !.
+%% ... and one that is no scalar is a value that the evaluator may be asked for, as a namespace's constexpr object is ('$cpp_cx_seen'): `constexpr int z = U::pf(5);' through the class's pointer
+cpp_static_seen(C, N, T) :- ( nonvar(T), T \= base(_, [_]), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, _) -> nb_setval('$cpp_cx_seen', yes) ; true ).
 cpp_declare_statics([], _).
-cpp_declare_statics([N-T0|Ss], C) :- atomic_list_concat([C, '.', N], Name), ( cpp_has_auto(T0), catch(cpp_with_gvar(gv(smem(C, N), inline), cpp_static_auto(C, N, T0, T1)), error(not_lowered(_), _), fail) -> T = T1 ; \+ cpp_has_auto(T0), \+ cpp_lib_class(C), catch(cpp_in_class(C, cpp_type(T0, T2)), error(not_lowered(_), _), fail) -> T = T2 ; T = T0 ), ccl_declare(Name, T), cpp_declare_statics(Ss, C).   % ITS TYPE THROUGH THE TEMPLATE ROAD (0.115): `static constexpr std::string_view yes{...}' resolved by the table alone named the instance's struct with no class registered, and `Words::yes.size()' stayed a raw member call (`staticsv.cpp'); the PROGRAM's classes only -- every library class's statics instantiated at its registration took std::format past 3.5 GB   % an `auto' static takes its initializer's type where it can here (cpp_static_auto)
+cpp_declare_statics([N-T0|Ss], C) :- atomic_list_concat([C, '.', N], Name), ( cpp_has_auto(T0), catch(cpp_with_gvar(gv(smem(C, N), inline), cpp_static_auto(C, N, T0, T1)), error(not_lowered(_), _), fail) -> T = T1 ; \+ cpp_has_auto(T0), \+ cpp_lib_class(C), catch(cpp_in_class(C, cpp_type(T0, T2)), error(not_lowered(_), _), fail) -> T = T2 ; T = T0 ), ( cpp_static_bounded(C, N, T, T3) -> true ; T3 = T ), cpp_static_seen(C, N, T3), ccl_declare(Name, T3), cpp_declare_statics(Ss, C).   % ITS TYPE THROUGH THE TEMPLATE ROAD (0.115): `static constexpr std::string_view yes{...}' resolved by the table alone named the instance's struct with no class registered, and `Words::yes.size()' stayed a raw member call (`staticsv.cpp'); the PROGRAM's classes only -- every library class's statics instantiated at its registration took std::format past 3.5 GB   % an `auto' static takes its initializer's type where it can here (cpp_static_auto)
 cpp_class(C, Cls) :- '$cpp_cls'(C, Cls), !.
 cpp_class(C, _) :- catch('$cpp_nest_bad'(C), _, fail), !, fail.   % (1.6.214, cpp_nested_try/3)
 cpp_class(C, Cls) :- cpp_nested_ready(C), '$cpp_cls'(C, Cls), !.      % a NESTED class asked for while its enclosing one is still being registered

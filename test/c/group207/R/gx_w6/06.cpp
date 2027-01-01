@@ -1,0 +1,1 @@
+constexpr int sq(int x) { return x * x; } template <class T> struct G { static constexpr T (*pf)(T) = sq; static constexpr T v = pf(3); static constexpr const char *n = "g"; static constexpr T w = (*pf)(2) + v; }; static_assert(G<int>::v == 9 && G<int>::w == 13 && G<int>::n[0] == 'g'); int main() { return 0; }

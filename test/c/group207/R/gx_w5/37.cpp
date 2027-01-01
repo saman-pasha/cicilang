@@ -1,0 +1,1 @@
+template <class T> struct L { static constexpr T h = T(1) / 2; static constexpr bool lt = h < 1; static constexpr int n = h > 0 ? 1 : 2; static constexpr T s = h * h + 1; }; static_assert(L<double>::lt && L<double>::n == 1 && L<int>::n == 2 && L<double>::s == 1.25);

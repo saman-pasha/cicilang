@@ -1,0 +1,2 @@
+struct N { int x; static constexpr int N::*pm = &N::x; static constexpr auto lam = [](int a) { return a + 1; }; static constexpr int y = lam(3); static constexpr int nul = nullptr == nullptr; static constexpr const int *np = nullptr; static constexpr int sh = 1 << 4 | 3; static constexpr char cc = 'a' + 1; static constexpr float ff = 1.5f * 2; static constexpr int fi = ff; };
+static_assert(N::y == 4 && N::fi == 3); int main() { return 0; }

@@ -1,0 +1,3 @@
+#include <cstdint>
+#include <limits>
+struct Cfg { static constexpr std::uint32_t mask = 0xff00ff00u; static constexpr std::uint64_t big = std::uint64_t{1} << 63; static constexpr std::int64_t mn = std::numeric_limits<std::int64_t>::min(); static constexpr float eps = std::numeric_limits<float>::epsilon(); static constexpr double pi = 3.14159, tau = 2 * pi; static constexpr bool ok = tau > 6.28 && eps > 0; static constexpr std::size_t kb = 1024, mb = kb * kb; static constexpr char hex[] = "0123456789abcdef"; static constexpr char h = hex[11]; static constexpr int hl = sizeof(hex); }; static_assert(Cfg::ok && Cfg::mb == 1048576 && Cfg::h == 'b' && Cfg::hl == 17 && Cfg::big >> 62 == 2); int main() { return 0; }

@@ -1,0 +1,1 @@
+struct Base { static constexpr int id = 7; static constexpr const char *nm = "base"; }; template <class D> struct Crtp { static constexpr int k() { return D::id * 2; } static constexpr const char *n = D::nm; }; struct X : Base, Crtp<Base> { static constexpr int z = k() + id; static constexpr char c = n[0]; }; static_assert(X::z == 21 && X::c == 'b'); int main() { return 0; }

@@ -1,0 +1,3 @@
+int n; const int m = n; struct S { static constexpr int n = 5; static constexpr int k = n; static constexpr int z = sizeof(int) + k; enum { e = 3 }; static constexpr int q = e * 2; static constexpr int f() { return 3; } static constexpr int arr[] = {1, 2, 3}; static constexpr const char *s = "abc"; static constexpr double d = 2.5; static constexpr int di = (int)d; };
+struct D : S { static constexpr int w = k + n; static constexpr int u = S::q; static constexpr int a1 = arr[1]; static constexpr char c = s[1]; }; static_assert(D::w == 10 && D::a1 == 2 && D::c == 'b' && S::di == 2);
+int main() { return D::w - 10; }

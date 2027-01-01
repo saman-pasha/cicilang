@@ -1,0 +1,1 @@
+constexpr int sq(int x) { return x * x; } constexpr int cu(int x) { return x * x * x; } struct U { using F = int (*)(int); static constexpr F t[2] = {sq, cu}; static constexpr int r = t[1](2) + t[0](3); }; static_assert(U::r == 17);

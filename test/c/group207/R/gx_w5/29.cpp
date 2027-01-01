@@ -1,0 +1,1 @@
+struct P { int v; constexpr P(int x) : v(x) {} }; struct K { static constexpr P a[] = {1, 2, 3}; static constexpr int n = sizeof(a) / sizeof(a[0]); static constexpr int s() { int r = 0; for (auto &x : a) r += x.v; return r; } static constexpr int m = a[1].v; }; static_assert(K::n == 3 && K::m == 2); static_assert(K::s() == 6);

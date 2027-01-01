@@ -577,7 +577,7 @@ cpp_eval_reduce(call(id(F), [D, S, N]), Env, '$val'(DP)) :- memberchk(F, [memmov
     cpp_eval_reduce(D, Env, '$val'(DP)), DP = ptr(_, _), cpp_eval_reduce(S, Env, '$val'(SP)), SP = ptr(_, _), cpp_eval_copy_elems(SP, DP, K), !.
 cpp_eval_reduce(call(id(F), Args), Env, R) :- atom(F), cpp_eval_fn(F, Params, Ss), cpp_eval_args(Params, Args, Env, Args1), cpp_eval_call_of(Args, F, Params, Ss, Args1, V), !,
     ( cpp_eval_ref_fn(F) -> V = ptr(_, _), cpp_eval_load(V, W), cpp_eval_decay(W, V, R) ; cpp_eval_lit(V, R) ).   % a reference's call, as a value: what its place holds (0.168)
-cpp_eval_reduce(call(P, Args), Env, R) :- ( P = id(X) -> ( memberchk(X-_, Env) -> true ; nb_current('$cpp_cx_seen', yes), cpp_global_agg(X, fn(_)) ) ; true ), cpp_eval_reduce(P, Env, '$val'(fn(F))), cpp_eval_fn(F, Params, Ss),   % THROUGH A FUNCTION POINTER (0.164)
+cpp_eval_reduce(call(P, Args), Env, R) :- ( P = id(X) -> ( memberchk(X-_, Env) -> true ; nb_current('$cpp_cx_seen', yes), cpp_global_agg(X, fn(_)) -> true ; cpp_static_fnptr(X) ) ; true ), cpp_eval_reduce(P, Env, '$val'(fn(F))), cpp_eval_fn(F, Params, Ss),   % THROUGH A FUNCTION POINTER (0.164)
     cpp_eval_args(Params, Args, Env, Args1), cpp_eval_call_of(Args, F, Params, Ss, Args1, V), !, cpp_eval_lit(V, R).
 %% THE C LIBRARY'S `strlen' OVER A STRING THE EVALUATOR HOLDS (0.112): libc++'s `char_traits<char>::length' is
 %% `__builtin_strlen', and `basic_string_view(const char *)' -- every constant string_view, `__bool_strings''s
@@ -969,10 +969,20 @@ cpp_eval_alive(ptr(cell(Id), Path)) :- cpp_ec_get(Id, W), W \= '$unseen'(_), cpp
 cpp_eval_static_cell(N, Id) :- '$cpp_scell'(N, Id0), !, Id = Id0.
 cpp_eval_static_cell(N, Id) :- atom(N), cpp_static_split(N, C, SN), '$cpp_sinit'(C, SN, Init), ccl_declared(N, T0), nonvar(T0),
     ccl_global('$cpp_temps', Ts, none), nb_setval('$cpp_temps', none),
-    (   Init = init(_), once(catch(cpp_isolated(cpp_in_class(C, ( cpp_type(T0, T9), cpp_size_by_init(T9, Init, T), cpp_elem_class(T, EC), ( cpp_has_ctors(EC) -> true ; cpp_class_with_members(EC) ), cpp_const_array(T, Init, V) ))), error(not_lowered(_), _), fail)) -> nb_setval('$cpp_temps', Ts)   % an array of class objects (1.6.196)
-    ;   once(catch(cpp_isolated(cpp_in_class(C, ( cpp_type(T0, T), cpp_init_expr(Init, I0) ))), error(not_lowered(_), _), fail)) -> nb_setval('$cpp_temps', Ts), cpp_eval_init(T, I0, [], _, V)
+    (   Init = init(_), cpp_static_cell_ctor(C, T0), cpp_static_cell_made(C, T0, Init, V) -> nb_setval('$cpp_temps', Ts)   % braces over a class that has constructors are one's call (1.6.300): `static constexpr std::string_view v{"char"};' had the size 0 in a constant, with no word
+    ;   Init = init(_), once(catch(cpp_isolated(cpp_in_class(C, ( cpp_type(T0, T9), cpp_size_by_init(T9, Init, T), cpp_elem_class(T, EC), ( cpp_has_ctors(EC) -> true ; cpp_class_with_members(EC) ), cpp_const_array(T, Init, V) ))), error(not_lowered(_), _), fail)) -> nb_setval('$cpp_temps', Ts)   % an array of class objects (1.6.196)
+    ;   once(catch(cpp_isolated(cpp_in_class(C, ( cpp_type(T0, T), cpp_static_init_walk(C, Init, I0) ))), error(not_lowered(_), _), fail)) -> nb_setval('$cpp_temps', Ts), ( cpp_eval_init(T, I0, [], _, V) -> true ; cpp_static_cell_made(C, T0, Init, V) )
     ;   nb_setval('$cpp_temps', Ts), fail ),
     cpp_ec_new(V, Id), assertz('$cpp_scell'(N, Id)).
+%% ... its names are the class's (1.6.300): `static constexpr int r = pf(2);' calls the class's own pointer
+cpp_static_init_walk(C, E, E1) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), E \= init(_), cpp_static_calls_own(C, E), !, cpp_expr(C, E, E1).
+cpp_static_init_walk(_, E, E1) :- cpp_init_expr(E, E1).
+cpp_static_calls_own(C, E) :- ck_sub_term(X, E), compound(X), X = call(F0, _), ( F0 = id(F) ; F0 = deref(id(F)) ; F0 = paren(deref(id(F))) ), atom(F), catch('$cpp_sinit'(D, F, _), _, fail), ( D == C -> true ; catch(cpp_derives(C, D), _, fail) ), !.
+cpp_static_cell_ctor(C, T0) :- nb_getval('$cpp_in_lib', no), catch(cpp_in_class(C, ( cpp_type(T0, T), cpp_class_of_type(T, TC) )), _, fail), cpp_has_ctors(TC), \+ cpp_aggregate_class(TC), !.
+%% ... one that a converting constructor makes (1.6.300): `static constexpr std::string_view sv = "hello"; static constexpr std::size_t n = sv.size();' was no constant to a static assertion, in every version
+cpp_static_cell_made(C, T0, Init, V) :- nb_getval('$cpp_in_lib', no), once(catch(cpp_isolated(cpp_in_class(C, ( cpp_type(T0, T), cpp_class_of_type(T, TC), cpp_has_ctors(TC), nb_setval('$cpp_ctor_av', none), cpp_fold_quietly(T, TC, Init, _), nb_current('$cpp_ctor_av', av(V)) ))), error(not_lowered(_), _), fail)).
+%% ... a class's static constexpr pointer to a function, called (1.6.300): `static_assert(U::pf(2) == 4)' over `static constexpr int (*pf)(int) = sq;'
+cpp_static_fnptr(N) :- nb_getval('$cpp_in_lib', no), atom(N), \+ catch(cpp_eval_fn(N, _, _), _, fail), cpp_static_split(N, C, SN), catch('$cpp_sinit'(C, SN, _), _, fail), cpp_eval_static_cell(N, Id), cpp_ec_get(Id, fn(_)), !.
 cpp_static_split(N, C, SN) :- atomic_list_concat(Ps, '.', N), Ps = [_, _|_], append(CPs, [SN], Ps), SN \== '', !, atomic_list_concat(CPs, '.', C).   % the name SPLIT ONCE (0.165): it searched the name for each dot and each suffix for another, a million times in a std::visit build
 cpp_eval_load(ptr(cell(Id), Path), V) :- cpp_ec_get(Id, W), W \= '$unseen'(_), ( W == freed -> cpp_eval_fault(uaf) ; true ), cpp_eval_at(W, Path, V), V \= '$unseen'(_), ( V = '$undef'(N, L) -> cpp_eval_fault(uninit(N, L)) ; true ).
 %% THE SHAPE AT A PLACE, for its address alone (0.257): what it holds, or -- down an inactive union member, which a store begins

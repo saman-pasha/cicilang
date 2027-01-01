@@ -1,0 +1,2 @@
+#include <type_traits>
+template <class T> struct Lim { static constexpr bool is = std::is_integral_v<T>; static constexpr T zero{}; static constexpr T one = T{1}; static constexpr T two = one + one; static constexpr int bits = sizeof(T) * 8; static constexpr T top = is ? T(~T{}) : T{}; }; static_assert(Lim<int>::two == 2 && Lim<double>::two == 2.0 && Lim<unsigned char>::top == 255 && Lim<short>::bits == 16 && !Lim<float>::is); int main() { return 0; }

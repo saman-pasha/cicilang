@@ -1,0 +1,1 @@
+template <class T> struct Lim { static constexpr T top = T(~T{}); static constexpr T b = T{}; static constexpr T c{}; }; static_assert(Lim<unsigned char>::top == 255); static_assert(Lim<int>::b == 0 && Lim<long>::c == 0); int main() { return 0; }

@@ -1,0 +1,1 @@
+struct P { int v; constexpr P(int x) : v(x) {} constexpr int g() const { return v; } }; struct K { static constexpr P a[] = {1, 2, 3}; static int f() { int r = 0; for (const P &x : a) r += x.g(); return r; } }; int main() { return K::f() - 6; }

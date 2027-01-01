@@ -1,0 +1,1 @@
+int printf(const char *, ...); int main(void) { if ((double)3 == 3) printf("t "); else printf("f "); printf("%d %d %d\n", (double)3 == 3, (float)3 == 3 ? 1 : 2, sizeof(char[(double)3 == 3 ? 4 : 8]) == 4); return 0; }

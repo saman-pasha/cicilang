@@ -2616,7 +2616,7 @@ cpp_ref_init_check(T, I) :-
     ;   true ).
 %% ... A CLASS'S REFERENCE, A CONST ONE OR AN RVALUE'S, OVER ANOTHER CLASS'S VALUE THAT NOTHING CONVERTS ([dcl.init.ref]/5.4.1), as a call's argument is judged, with the constructors' notes (1.6.300): `const C &k = d;' of a
 %% class D with a base and `const B &g() { return a; }' over an A were built with no word, the reference bound to the other class's bytes
-cpp_class_ref_unmet(T, A, W) :- ( T = rref(_, RT) ; T = ref(_, RT), cpp_type_const(RT) ), cpp_rec_tag(RT, C), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_rec_tag(AT, D), D \== C, \+ cpp_derives(D, C),
+cpp_class_ref_unmet(T, A, W) :- ( T = rref(_, RT) ; T = ref(_, RT), cpp_type_const(RT) ), cpp_rec_tag(RT, C), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_rec_tag(AT, D), D \== C, \+ cpp_derives(D, C), \+ ( cpp_ics_closure(D), cpp_place_of_this(A) ),   % (a lambda's `*this' is its holder's, [expr.prim.lambda.closure]/8)
     (   catch(cpp_ics_misfit([A], [param(T, none)], B), _, fail) -> B == yes
     ;   \+ cpp_ctor_takes_class(C, D), \+ catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail), \+ cpp_class_converts_any(D), \+ cpp_class_ctor_any(C) ),
     ir_type_aka(AT, AS), ir_type_aka(RT, RS), ( catch(cpp_ctor_notes(copy, C, [A], Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, AS, RS), Ns, W).

@@ -1,0 +1,1 @@
+template <class T> struct L { static const T h; static constexpr T k = 2.9; static constexpr T m = 1e3; static constexpr unsigned char c = T(7); }; static_assert(L<int>::k == 2); static_assert(L<double>::m == 1000 && L<double>::c == 7);

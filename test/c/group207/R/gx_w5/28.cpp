@@ -1,0 +1,1 @@
+template <class T, int N> constexpr int cnt(const T (&)[N]) { return N; } struct P { int v; constexpr P(int x) : v(x) {} }; struct K { static constexpr P a[] = {1, 2, 3}; }; static_assert(cnt(K::a) == 3); constexpr int n = cnt(K::a); static_assert(n == 3);

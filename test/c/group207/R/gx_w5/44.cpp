@@ -1,0 +1,1 @@
+template <class T> struct Lim { static constexpr T one = T{1}; static constexpr T two = one + one; }; static_assert(Lim<double>::two == 2.0); static_assert(Lim<float>::one == 1); int main() { return 0; }

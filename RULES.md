@@ -15393,6 +15393,30 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A DESTRUCTOR CALLED BY ITS NAME IS THE OBJECT'S CLASS'S WHERE THE NAME IS THE CLASS'S OWN
   ([basic.lookup.qual.general]/6; `cpp_dtor_named/2`): `q->~B()` of a class B of the second of two namespaces was
   `destructor type 'n20::B' ... does not match`, in every version. Fixture `gx_r6.cpp`. (1.6.300)
+- A NAMESPACE'S PATH NAMES NO ENUMERATION OF ITS LAST NAME, AND AN ENUMERATION'S NO NAMESPACE ([basic.lookup.qual]/1;
+  `cpp_path_is_ns/1`, `cpp_path_ns_abs/3`, `cpp_path_enum_first/3`, `cpp_key_elsewhere/2`, `cpp_enum_own_key/3`):
+  `c::b::v` of an unnamed enumeration in a namespace c::b beside the file's `enum class b { v = 31 };` was 31,
+  `::m::k` of the file's `enum m` beside a namespace q::m was q::m's k, and `q::m::j` the file's j, each WITH NO WORD,
+  in every version. Fixture `gx_r15.cpp`. (1.6.300)
+- A `static constexpr` MEMBER'S INITIALIZER IS HELD TO A CONSTANT EXPRESSION, AS A NAMESPACE'S OBJECT'S IS
+  ([dcl.constexpr]/10, [class.static.data]/4; in the read by `ccl_cpp_ub_vars_/2`, in the class by `cpp_static_cx/5`,
+  in an instance where it is used by `cpp_static_inst_cx/6`): `static constexpr int k = h();` over an `int h()`, `= n`
+  of a file's `int n`, `= 1 / 0`, `= f(1e30)`, `P p{2.5}` by a constructor that is not constexpr and `double d = 1.0 /
+  0.0` were taken, WITH NO WORD, in every version; clang++'s words with the evaluation's notes and the instance's. An
+  instance's value with an undefined step, `1 << N` of a Q<40>, is no constant (`cpp_static_undefined/3`) and was 0.
+  Fixtures `gx_w4/`, `gx_w7/`. (1.6.300)
+- WHAT A STATIC MEMBER'S VALUE IS IN A CONSTANT ([class.static.data], [expr.const]). Braces over a class that has
+  constructors are one's call (`cpp_static_cell_ctor/2`): `static constexpr std::string_view v{"char"};` had the size
+  0 in a constant, WITH NO WORD. An object that a converting constructor makes is a value (`cpp_static_cell_made/4`),
+  and so is a pointer to a function that is called, `pf(2)`, `(*pf)(2)` and `U::pf(2)` (`cpp_static_fnptr/1`, its
+  names the class's by `cpp_static_init_walk/3`). `static constexpr std::optional<int> o = 5;` is no 5 in the class's
+  other initializers (`cpp_static_object/3`). A floating value stays one (`cpp_fold_number/4`): `template <class T>
+  struct L { static constexpr T one = T{1}; };` was an integer 1.0 for a double, no constant or a false comparison. An
+  array whose bound its initializer gives has it from its declaration on (`cpp_static_bounded/4`), `std::size(names)`,
+  and a static array is no flexible member of a base (`ccl_mf_vs/1`), which was refused. A template's name as the type
+  has its arguments from the initializer (`cpp_statics_guided/3`), `static constexpr std::array a{3, 1, 2};`, and an
+  `auto` under a pointer is deduced. Each was a valid program refused, in every version. Fixtures `gx_w5/`, `gx_w6/`,
+  `gx_r25.cpp`. (1.6.300)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -22473,6 +22497,25 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   where the array is const, `(const int[]){1, 2}[1]`, and not a volatile literal. None is an integer constant
   expression: an array whose bound holds one is folded with clang's word (`ccl_nonice/1`). Fixtures `gx_r11.c`,
   `gx_c1/`. (1.6.300)
+- AN INTEGER CONSTANT CAST TO A FLOATING TYPE IS A FLOATING VALUE, AND A COMPARISON IS DONE IN THE TWO OPERANDS'
+  COMMON TYPE (C17 6.3.1.8/1, [expr.arith.conv]; `ccl_const_fcmp/6`, `ccl_fcmp_common/6`): `(double)3 == 3` was 0,
+  `(double)3 < 4` 0 and `(double)3 != 3` 1 in an enumerator, a case label, a bound, a static assertion and a global's
+  initializer, WITH NO WORD, in C and in C++, in every version, and `(double)0 && 1` was 1 (`ccl_const_truth/2`).
+  `(float)16777217 == 16777217` compares two floats and is 1. An integer operand is converted to the operation's type
+  before it (`ir_fp_opnd/3`): `1.0f + 16777217` at file scope was 16777218, the run time's 16777216. And a
+  conditional's arm is of the arms' common type (`ccl_cond_typed/3`): `(0.3 ? -17 : 100ul)` in a floating sum was -17.
+  A long double's comparison folds by its exact value, in C++ too (`ccl_const_fv/2`), `enum { A = 1.25L + 1u > 0.0
+  };`. Fixtures `gx_r21.c`, `gx_r22.cpp`, `gx_r23.c`, `gx_r24.c`, `gx_c6/`; random constant expressions, 330 programs
+  in C and 60 in C++, each value clang's. (1.6.300)
+- A NEGATIVE HEXADECIMAL LITERAL PAST 2^60 IS FOLDED (`ir_gconst/3`, `ir_const_int/2`): `long a =
+  -0x1000000000000000;` at file scope and in a static local was `not lowered yet`, in every version. A SWITCH'S VALUES
+  PAST 2^60 ARE VALUES LIKE ANY OTHER (`ir_case_width/3`, `ir_case_by_low/2`): a GNU range `case 0x7fffffffffffffff
+  ... ~0UL:` was `expression is not an integer constant expression`, and two such labels of one value built. What a
+  value is converted to is compared as clang compares it, cut to the condition's type and widened again to the value's
+  own (`ir_case_shape/5`). Fixtures `gx_r16.c`, `gx_r17.c`, `gx_r18.c`, `gx_c4/`. (1.6.300)
+- A FLOATING VALUE OUT OF AN INTEGER OBJECT'S RANGE IS NO CONSTANT EXPRESSION, WHATEVER GIVES IT ([conv.fpint]/1;
+  `cpp_cx_typed/3`, `cpp_init_floating/1`): `constexpr int k = f(1e30);` and `constexpr long t = big;` were taken,
+  where a literal's was refused. Fixtures `gx_w4/`. (1.6.300)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
@@ -36193,6 +36236,13 @@ in the first topic (The ccllib gate).
   a packed constant wherever its alignment is below a member's. `#pragma pack(2)` over `union { char c; long double d;
   }` at file scope gave wrong bytes with no word, and `#pragma pack` with `packed` over bit-fields another layout
   (`packed_cap/1`). Fixtures `gs_c1.c` to `gs_c3.c`, `gs_w1.c`. (1.6.300)
+- A SWITCH SAYS ITS WARNINGS BESIDE AN ERROR TOO (clang's ActOnStartOfSwitchStmt and ActOnFinishSwitchStmt;
+  `ir_switch_starts/3`, `ir_switch_ends/4`): `switch condition has boolean value` before the words of its body, the
+  values that its type does not hold, the enumerators that no case takes and a constant that no case matches after
+  them, where an error of the body or of a label had lost them; a label that is refused or stands twice ends the
+  enumeration's words, as in clang. AND A BIT-FIELD'S WORD OF A CONSTANT PAST 2^60 HAS ITS DECIMAL DIGITS, in a field
+  of any width (`ir_bitfield_warn/4`): `changes value from 0xffffffffffffffff to -1` named the text, and a field of 61
+  to 63 bits said nothing. Fixtures `gx_c4/`, `gx_c5/`, `gx_c7.c`. (1.6.300)
 
 ## Time and memory
 

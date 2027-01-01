@@ -1,0 +1,1 @@
+template <class T> struct L { static constexpr T t3 = 3; static constexpr T q = t3 / 2; static constexpr T r = -t3; }; static_assert(L<double>::q == 1.5); static_assert(L<int>::q == 1); static_assert(L<float>::r < 0);

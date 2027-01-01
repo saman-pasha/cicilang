@@ -3988,10 +3988,9 @@ ir_fp_sci([D|Ds], E0, Body) :- number_codes(E0, Es0), ( Es0 = [0'-|_] -> Es = Es
 %% a boolean field none. It built with no word. A field of 64 bits takes any constant, whose type is no wider, and 1 << 64 is past
 %% cocolog's integers: the mask is made of 1 << (W - 1) (mended before the chain)
 ir_bitfield_warn(bf(_, _, _, W, Signed0), T, E, ET) :- integer(W), W > 0, W < 64, catch(( ccl_resolve_type(T, RM), \+ ( RM = base(_, Sp), ( memberchk('_Bool', Sp) ; memberchk(bool, Sp) ) ),
-    ccl_resolve_type(ET, RT), ccl_is_integer(RT), ccl_const_eval(E, V0), ( integer(V0) ; V0 = big(_), W =< 60 ) ), _, fail),
-    ( Signed0 == true, \+ ir_scoped_enum_type(RM) -> Signed = true ; Signed = false ), H is 1 << (W - 1), Mk is H - 1 + H,
-    ( integer(V0) -> V = V0, ir_bf_width(E, V, RT, OW), OW > W, M is V /\ Mk ; ir_bf_big_low(V0, W, M), V0 = big(V) ),   % a constant past 2^60, its digits (1.6.121)
-    ( Signed == true, M >= H -> V1 is M - H - H ; V1 = M ), ( integer(V) -> V1 =\= V ; true ), !,
+    ccl_resolve_type(ET, RT), ccl_is_integer(RT), ccl_const_eval(E, V9), ( integer(V9) -> V0 = V9 ; V9 = big(_), ccl_w_add(V9, 0, V0) ) ), _, fail),   % (a value past 2^60 by its decimal digits, in a field of any width, 1.6.300: `0xffffffffffffffff' was named as it is written, and a field of 61 to 63 bits said nothing)
+    ( Signed0 == true, \+ ir_scoped_enum_type(RM) -> Signed = true ; Signed = false ),
+    ir_bf_width(E, V0, RT, OW), OW > W, ccl_w_wrap(V0, W, Signed, V9a), ccl_w_add(V9a, 0, V10), \+ ccl_w_cmp(V0, V10, =), !, ir_case_digits(V0, V), ir_case_digits(V10, V1),
     ir_bitfield_source(E, ET, S), ( nb_current('$ir_bf_name', Nm), Nm \== no -> true ; Nm = none ),   % the member's name and its item's place (1.6.121)
     ( W =:= 1, Signed == true, V == 1 -> X = bitfield_one(S, V, V1, Nm) ; X = bitfield_trunc(S, V, V1, Nm) ),   % the one-bit word is a 1's alone (1.6.121)
     ( nb_current('$ir_bf_init', yes) -> ir_warn(bfi(X)) ; ir_warn(X) ).
@@ -3999,9 +3998,6 @@ ir_bitfield_warn(_, _, _, _).
 %% ... AN ASSIGNMENT NAMES ITS MEMBER (1.6.121), at(N): the driver finds `N = true' on the line (dr_true_start/3)
 ir_bf_named(L, G) :- ( L = member(_, N) ; L = arrow(_, N) ), atom(N), !, ir_with_flag('$ir_bf_name', at(N), G).
 ir_bf_named(_, G) :- call(G).
-%% ... A CONSTANT PAST 2^60 (1.6.121), which the evaluator holds as its digits, big(Text): its W low bits by the limbs, two's complement
-%% where it is negative; no field of 60 bits or fewer holds it, so the word is said
-ir_bf_big_low(B, W, M) :- ccl_wide(B, w(Sg, Mag)), ccl_pow2_mag(W, P), ccl_mag_divmod(Mag, P, _, R), ccl_narrow(w(1, R), R1), integer(R1), ( Sg < 0, R1 =\= 0 -> M is (1 << W) - R1 ; M = R1 ).
 %% ... AN INITIALIZER'S ITEM SAYS IT AT ONCE (1.6.119): clang checks a bit-field's initialization as it initializes the member,
 %% member by member in the items' order, before the conversion warnings of the full expression that it holds (ir_ca_full/1);
 %% w(bfi(W), P, L) stays in the walk's order where W's would be turned back. `struct B b = {5, 2, 1, 9};' said 9 first
@@ -4010,8 +4006,8 @@ ir_bf_big_low(B, W, M) :- ccl_wide(B, w(Sg, Mag)), ccl_pow2_mag(W, P), ccl_mag_d
 %% signed number of its type's width, where the value is negative or its type unsigned -- `u = -1' over `unsigned u : 3' is one bit,
 %% and `t = -5LL' over a field of 62 bits four; each was a warning that clang says not
 ir_bf_width(E, V, RT, OW) :- ( RT = base(_, Sp), ( memberchk('_Bool', Sp) ; memberchk(bool, Sp) ) -> OW0 = 1 ; ccl_size_align(RT, Sz, _), OW0 is Sz * 8 ),
-    (   ( E = neg(_) ; E = bitnot(_) ), ( V < 0 ; \+ ir_signed(RT) )
-    ->  ( OW0 < 64, V >= 1 << (OW0 - 1) -> Vs is V - (1 << OW0) ; Vs = V ), ( Vs < 0 -> X is -Vs - 1 ; X = Vs ), ir_bit_length(X, BL), OW is BL + 1
+    (   ( E = neg(_) ; E = bitnot(_) ), ( ccl_w_cmp(V, 0, <) ; \+ ir_signed(RT) )
+    ->  ( ccl_w_cmp(V, 0, <) -> Vs = V ; ccl_w_wrap(V, OW0, true, Vs) ), ( ccl_w_cmp(Vs, 0, <) -> ccl_w_neg(Vs, X0), ccl_w_sub(X0, 1, X) ; X = Vs ), ( integer(X) -> ir_bit_length(X, BL) ; ccl_wb_width(X, BL) ), OW is BL + 1
     ;   OW = OW0 ).
 %% ... A SCOPED ENUM'S FIELD IS NO SIGNED INTEGER TYPE to the warning (1.6.106), as clang's isSignedIntegerType has it, whatever
 %% its underlying type: `Sg s : 2' given `Sg::m', -2, is `changes value from -2 to 2', which the field holds
@@ -4728,9 +4724,11 @@ ir_fp_value(cond(C, A, B), V) :- catch(ccl_type_of(cond(C, A, B), T), _, fail), 
 ir_fp_value(E, V) :- ccl_const_read(E, ET, X), !, ( X == none -> V = 0.0 ; X \= init(_), ir_fp_value(X, V0), ir_fp_cast(ET, V0, V) ).   % an element's or a member's of a const object (1.6.286)
 ir_fp_value(id(N), V) :- atom(N), ccl_consts_float(N, E), !, ir_fp_value(E, V0),   % A CONST FLOATING OBJECT'S NAME (1.6.91): its initializer's value, rounded to its type
     ( catch(ccl_declared(N, T), _, fail), ir_fp_global(T, _) -> ir_fp_cast(T, V0, V) ; V = V0 ).
-ir_fp_value(bin(Op, A, B), V) :- memberchk(Op, ['+', '-', '*', '/']), !, ir_fp_value(A, VA), ir_fp_value(B, VB), ir_fp_op(Op, VA, VB, V0),
-    ( ir_binary_fp_type(bin(Op, A, B), F), F \== double -> ir_fp_to(F, V0, V) ; V = V0 ).   % a float's operation rounds to a float, its overflow the infinity (0.132)
+ir_fp_value(bin(Op, A, B), V) :- memberchk(Op, ['+', '-', '*', '/']), !, ir_fp_value(A, VA0), ir_fp_value(B, VB0), ( ir_binary_fp_type(bin(Op, A, B), F) -> true ; F = double ), ir_fp_opnd(F, VA0, VA), ir_fp_opnd(F, VB0, VB), ir_fp_op(Op, VA, VB, V0),
+    ( F \== double -> ir_fp_to(F, V0, V) ; V = V0 ).   % a float's operation rounds to a float, its overflow the infinity (0.132)
 ir_fp_value(E, V) :- ccl_const_eval(E, V0), ( number(V0) -> V = V0 ; V0 = big(_), ccl_w_float(V0, V) ).   % an integer past 2^60, a double rounded to nearest (0.129): `double d = (double) ((__int128) 1 << 100)'
+%% ... an integer operand is converted to the operation's type before it (1.6.300; C17 6.3.1.8/1): `1.0f + 16777217' at file scope was 16777218, its run time's 16777216
+ir_fp_opnd(F, V0, V) :- ( ( integer(V0) -> true ; V0 = big(_) ), memberchk(F, [float, half, double]), ir_fp_exact(V0, X), ir_fp_round_to(F, X, V) -> true ; V = V0 ).
 %% A CAST TO AN INTEGER TYPE inside a floating initializer truncates and wraps (0.129): `(double) (int) 2.5' was 2.5, the cast
 %% passed over; a value past 2^60 stays the integer it is (big(_)), converted where it is used (0.154). A CAST TO A DOUBLE
 %% OR A LONG DOUBLE makes the value of that type (0.154): `double g = (double) 1 / 3;' kept the integer, and the division
@@ -13536,7 +13534,7 @@ ir_ginit_undeclared(E, N) :- ck_sub_term(X, E), compound(X), X = id(N), atom(N),
 ir_gfold(paren(E0), E) :- ir_gfold(E0, E).
 ir_gfold(cond(C, A, B), E) :- A \== none, ir_gtruth(C, V), !, ( V =:= 1 -> X = A ; X = B ),
     ( catch(( ccl_type_of(A, TA), ccl_is_arith(TA), ccl_type_of(B, TB), ccl_is_arith(TB), ccl_usual(TA, TB, U) ), _, fail) -> E = cast(U, X) ; E = X ).
-ir_gfold(bin(Op, A, B), int(V)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ( ir_gfloating(A) ; ir_gfloating(B) ), !, catch(( ir_fp_value(A, VA), ir_fp_value(B, VB), ir_gfp_cmp(VA, VB, C) ), _, fail),
+ir_gfold(bin(Op, A, B), int(V)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ( ir_gfloating(A) ; ir_gfloating(B) ), !, catch(( ir_fp_value(A, VA0), ir_fp_value(B, VB0), ccl_fcmp_common(A, B, VA0, VB0, VA, VB), ir_gfp_cmp(VA, VB, C) ), _, fail),
     ( ir_gcmp(Op, C) -> V = 1 ; V = 0 ).
 ir_gfold(bin(Op, A, B), C) :- ir_gaddr_fold(Op, A, B, C), !.
 ir_gfold(bin(Op, A, B), int(V)) :- memberchk(Op, ['&&', '||']), !, ir_gtruth(A, VA), ( Op == '&&', VA =:= 0 -> V = 0 ; Op == '||', VA =:= 1 -> V = 1 ; ir_gtruth(B, V) ).

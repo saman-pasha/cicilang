@@ -1,0 +1,1 @@
+constexpr int sq(int x) { return x * x; } struct U { static constexpr int (*pf)(int) = &sq; }; constexpr int ap(int (*f)(int), int x) { return f(x); } constexpr int z = ap(U::pf, 5); static_assert(z == 25); static_assert(ap(U::pf, 2) == 4);
