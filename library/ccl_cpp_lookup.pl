@@ -6,7 +6,7 @@
 %% A namespace is its whole path, an inline one's segment `inline(N)' and an unnamed one's its unit's name, and a function's declaration its path and its line, D-L; the tables hold what the walk of
 %% the unit has passed so far: '$lk_nm'(Name) a name that is asked, '$lk_ns'(Path), '$lk_fn'(Name, Path, Line), '$lk_ob'(Name, Path) another entity, '$lk_use'(Name, Path, Declarations) a
 %% using-declaration, '$lk_dir'(Path, Nominated), '$lk_al'(Path, Alias, Path), '$lk_r'(I, Row)
-cpp_lk_reset :- forall(member(T, ['$lk_ns'/1, '$lk_fn'/3, '$lk_ob'/2, '$lk_use'/3, '$lk_dir'/2, '$lk_al'/3, '$lk_r'/2, '$lk_ar'/5, '$lk_nl'/2]), cpp_reset(T)), assertz('$lk_ns'([])).
+cpp_lk_reset :- forall(member(T, ['$lk_ns'/1, '$lk_fn'/3, '$lk_ob'/2, '$lk_use'/3, '$lk_dir'/2, '$lk_al'/3, '$lk_r'/2, '$lk_ar'/5, '$lk_sg'/5, '$lk_tag'/2, '$lk_nl'/2]), cpp_reset(T)), assertz('$lk_ns'([])).
 cpp_lk_units(Units, Flat, Qs, Units1) :- forall(member(T, ['$lk_nm'/1, '$lk_hd'/1, '$lk_v'/2, '$cpp_lk_late'/4, '$cpp_lk_dep'/1, '$cpp_lk_sug'/2, '$cpp_lk_brings'/3, '$cpp_lk_unbrought'/3, '$cpp_lk_nons'/2]), cpp_reset(T)), ( catch(cpp_lk_names(Flat, Qs, Ns), _, fail) -> true ; Ns = [] ), forall(member(N, Ns), assertz('$lk_nm'(N))), ( Ns == [] -> true ; cpp_lk_heads(Flat) ),
     ( Ns == [], \+ ( member(in(Pu, using(_, namespace(Qu))), Flat), Pu \== c, atom(Qu), \+ cpp_lk_lib_space(Qu) ) -> Units1 = Units ; ( nb_current('$cpp_trace', yes) -> cpp_trace(lookup(Ns)) ; true ), nb_setval('$lk_qs', Qs), nb_setval('$lk_n', 0), cpp_lk_each(Units, Units1) ).
 cpp_lk_each([], []).
@@ -46,9 +46,17 @@ cpp_lk_items([I|Is], P, [J|Js]) :- cpp_lk_item(I, P, J), cpp_lk_items(Is, P, Js)
 cpp_lk_item(namespace(L, N, Is), P, namespace(L, N, Js)) :- is_list(Is), !, cpp_ns_path(P, N, P1), ( '$lk_ns'(P1) -> true ; assertz('$lk_ns'(P1)), assertz('$lk_nl'(P1, L)) ), cpp_lk_items(Is, P1, Js).
 cpp_lk_item(include(L, S, file(F, raw, unit(Is))), P, include(L, S, file(F, raw, unit(Js)))) :- is_list(Is), !, cpp_lk_items(Is, P, Js).
 cpp_lk_item(extern_c(L, Is), P, extern_c(L, Js)) :- is_list(Is), !, cpp_lk_items(Is, P, Js).
+cpp_lk_item(using(L, alias(N, T)), P, _) :- atom(N), cpp_lk_note_tag(using(L, alias(N, T)), P), fail.
 cpp_lk_item(using(L, U), P, using(L, U)) :- !, ( cpp_lk_using(U, e(P, [], [], no), R) -> cpp_lk_note_using(R, P) ; U = namespace(Q), cpp_lk_no_space(Q, P) -> assertz('$cpp_lk_nons'(L, Q)) ; true ).
 cpp_lk_item(I, _, I) :- \+ '$lk_nm'(_), !.
-cpp_lk_item(I, P, J) :- cpp_lk_note(I, P), ( cpp_lk_hits(I) -> cpp_lk_term(I, e(P, [], [], no), J) ; J = I ).
+cpp_lk_item(I, P, J) :- cpp_lk_note_tag(I, P), cpp_lk_note(I, P), ( cpp_lk_hits(I) -> cpp_lk_term(I, e(P, [], [], no), J) ; J = I ).
+%% ... a class, an enumeration or a typedef that has a namespace's name hides it from its place on, in its scope ([basic.lookup.qual]/1): `p8::f()' after `struct p8 { static int f(); };' is the class's (cpp_lk_path/3)
+cpp_lk_note_tag(I, P) :- ( cpp_lk_type_name(I, N), catch('$cpp_ns_names'(Ns), _, fail), memberchk(N, Ns), \+ '$lk_tag'(N, P) -> assertz('$lk_tag'(N, P)) ; true ).
+cpp_lk_type_name(template(_, _, I), N) :- !, cpp_lk_type_name(I, N).
+cpp_lk_type_name(declaration(_, _, B, _), N) :- cpp_lk_tag_name(B, N).
+cpp_lk_type_name(declare(_, B), N) :- cpp_lk_tag_name(B, N).
+cpp_lk_type_name(typedef(_, Vs), N) :- is_list(Vs), member(var(N, _, _), Vs), atom(N).
+cpp_lk_type_name(using(_, alias(N, _)), N) :- atom(N).
 %% ... a using-directive whose namespace is declared further down, or nowhere that its place sees ([namespace.udir]/1): `expected namespace name' (cpp_item_fault/4)
 cpp_lk_no_space(Q, P) :- cpp_using_ns_segs(Q, Segs), Segs \== [], \+ ( member(S, Segs), ( \+ atom(S) ; S \== global, cpp_lk_lib_space(S) ) ), \+ cpp_foreign_header, \+ cpp_lk_path(Segs, e(P, [], [], no), _).
 %% ... an item that has no use of such a name is as it was
@@ -57,7 +65,19 @@ cpp_lk_hits(T) :- compound(T), ( T = id(A) -> atom(A), cpp_lk_written(A, N), '$l
 %% ... a name that the read had not met yet is marked there
 cpp_lk_written(N0, N) :- ( sub_atom(N0, B, _, 0, '-@late') -> sub_atom(N0, 0, B, _, N) ; N = N0 ).
 %% what an item declares of the names
-cpp_lk_note(I, P) :- forall(( cpp_lk_fn_name(I, N, L), '$lk_nm'(N), \+ '$lk_fn'(N, P, L) ), assertz('$lk_fn'(N, P, L))), forall(( cpp_lk_arity(I, N, L, Mn, Mx), '$lk_nm'(N) ), assertz('$lk_ar'(N, P, L, Mn, Mx))), forall(( cpp_lk_ob_name(I, N), '$lk_nm'(N), \+ '$lk_ob'(N, P) ), assertz('$lk_ob'(N, P))).
+cpp_lk_note(I, P) :- forall(( cpp_lk_fn_name(I, N, L), '$lk_nm'(N) ), ( cpp_lk_at(I, N, P, L, A), ( '$lk_fn'(N, P, A) -> true ; assertz('$lk_fn'(N, P, A)) ) )), forall(( cpp_lk_arity(I, N, L, Mn, Mx), '$lk_nm'(N) ), ( cpp_lk_at(I, N, P, L, A), assertz('$lk_ar'(N, P, A, Mn, Mx)) )), forall(( cpp_lk_ob_name(I, N), '$lk_nm'(N), \+ '$lk_ob'(N, P) ), assertz('$lk_ob'(N, P))).
+%% ... WHICH OF A LINE'S FUNCTIONS OF THE NAME IT IS, since a line, a macro's use, may hold several: the place is the line for the first plain function, a thousandth more for each other one, and a half more for the templates; a header's
+%% line of the same number counts as the same line. The call asks the same of its candidates (cpp_ics_fn_place/4, cpp_ics_tmpl_place/4)
+cpp_lk_at(I, N, P, L, A) :- cpp_lk_sig(I, N, S), ( S = t(_, _) -> Kd = tmpl ; Kd = plain ), findall(S1-A1, ( '$lk_sg'(N, P, L, Kd-S1, A1) ), Es), ( member(S2-A2, Es), S2 =@= S -> A = A2 ; length(Es, J), cpp_lk_place(Kd, L, J, A), assertz('$lk_sg'(N, P, L, Kd-S, A)) ).
+cpp_lk_place(plain, L, 0, L) :- !.
+cpp_lk_place(plain, L, J, A) :- A is L + J / 1000.0.
+cpp_lk_place(tmpl, L, J, A) :- A is L + 0.5 + J / 1000.0.
+cpp_lk_line(A, L) :- ( integer(A) -> L = A ; L is truncate(A) ).
+cpp_lk_sig(template(_, TPs, I), N, t(TPs, S)) :- !, cpp_lk_sig(I, N, S).
+cpp_lk_sig(function(_, _, _, N, Ps, V, _), N, s(Ts, V)) :- !, cpp_lk_sig_types(Ps, Ts).
+cpp_lk_sig(declaration(_, _, _, Vs), N, s(Ts, V)) :- is_list(Vs), member(var(N, fn(_, Ps, V), _), Vs), !, cpp_lk_sig_types(Ps, Ts).
+cpp_lk_sig(_, _, none).
+cpp_lk_sig_types(Ps, Ts) :- ( is_list(Ps) -> findall(T, ( member(P, Ps), cpp_param_type_of(P, T) ), Ts) ; Ts = Ps ).
 cpp_lk_arity(template(_, _, I), N, L, Mn, Mx) :- cpp_lk_arity(I, N, L, Mn, Mx).
 cpp_lk_arity(function(L, _, _, N, Ps, _, _), N, L, Mn, Mx) :- atom(N), cpp_lk_count(Ps, Mn, Mx).
 cpp_lk_arity(declaration(L, _, _, Vs), N, L, Mn, Mx) :- is_list(Vs), member(var(N, fn(_, Ps, _), _), Vs), atom(N), cpp_lk_count(Ps, Mn, Mx).
@@ -77,7 +97,8 @@ cpp_lk_note_using(al(A, T), P) :- assertz('$lk_al'(P, A, T)).
 %% THE NAMESPACE THAT A PATH NAMES: its first segment from the place outwards, the others in what stands before them; a block's aliases first
 cpp_lk_path(Q, _, _) :- member(S, Q), atom(S), S \== global, cpp_lk_lib_space(S), !, fail.   % (the library has names there too)
 cpp_lk_path([global|Segs], _, T) :- !, cpp_lk_down(Segs, [], T).
-cpp_lk_path([S|Segs], e(P, _, Bs, _), T) :- atom(S), ( member(b(_, _, As), Bs), member(al(S, T0), As) -> true ; cpp_lk_scopes(P, Ss), member(Sc, Ss), cpp_lk_sees(Sc, P, Bs, Ts), member(T1, Ts), cpp_lk_child(T1, S, T0) -> true ), cpp_lk_down(Segs, T0, T).
+cpp_lk_path([S|Segs], e(P, _, Bs, _), T) :- atom(S), ( member(b(_, _, As), Bs), member(al(S, T0), As) -> true ; cpp_lk_scopes(P, Ss), cpp_lk_head(Ss, S, P, Bs, T0) ), cpp_lk_down(Segs, T0, T).
+cpp_lk_head([Sc|Ss], S, P, Bs, T0) :- cpp_lk_sees(Sc, P, Bs, Ts), ( member(T1, Ts), cpp_lk_child(T1, S, T2) -> T0 = T2 ; member(T1, Ts), '$lk_tag'(S, T1) -> fail ; cpp_lk_head(Ss, S, P, Bs, T0) ).
 cpp_lk_lib_space(S) :- cpp_library_namespace(S), ( S == std -> true ; \+ ( '$lk_ns'(P), last(P, X), ( X == S ; X = inline(S) ) ) ).
 cpp_lk_down([], T, T).
 cpp_lk_down([S|Segs], T0, T) :- atom(S), cpp_lk_nests(T0, [], S, T1), !, cpp_lk_down(Segs, T1, T).
@@ -120,14 +141,16 @@ cpp_lk_term(scoped(Q, N), E, V) :- cpp_lk_headless(Q, N, E, V), !.
 cpp_lk_term(friend(L, Fs), E, friend(L, Gs)) :- is_list(Fs), !, cpp_lk_friends(Fs, E, Gs).
 cpp_lk_term(block(Ss), E, block(Ts)) :- is_list(Ss), !, E = e(P, Hs, Bs, Tm), cpp_lk_stmts(Ss, e(P, Hs, [b([], [], [])|Bs], Tm), Ts).
 cpp_lk_term(tmpl(N, As), e(P, Hs, Bs, Tm), tmpl(N, As1)) :- !, ( Tm = targ(_) -> Tm1 = Tm ; Tm1 = targ(Tm) ), cpp_lk_term(As, e(P, Hs, Bs, Tm1), As1).   % (a template's argument names its function by its key alone)
-cpp_lk_term(template(L, TPs, I), e(P, Hs, Bs, _), template(L, TPs1, I1)) :- !, E = e(P, Hs, Bs, yes), cpp_lk_term(TPs, E, TPs1), cpp_lk_term(I, E, I1).
+cpp_lk_term(template(L, TPs, I), e(P, Hs0, Bs, _), template(L, TPs1, I1)) :- !, ( is_list(TPs) -> findall(N, ( member(tparam(_, N, _), TPs), atom(N), '$lk_nm'(N) ), Hs1) ; Hs1 = [] ), append(Hs1, Hs0, Hs), E = e(P, Hs, Bs, yes), cpp_lk_term(TPs, E, TPs1),   % (its parameters' names hide the functions', [basic.scope.temp])
+    cpp_lk_term(I, E, I1).
 cpp_lk_term(T, E, T1) :- T =.. [F|As], E = e(P, Hs, Bs, Tm), ( cpp_lk_hides(F, As, T, P, Hs1), Hs1 \== [] -> append(Hs1, Hs, Hs2) ; Hs2 = Hs ), cpp_lk_term(As, e(P, Hs2, Bs, Tm), As1), T1 =.. [F|As1].
 cpp_lk_asked(N0, e(_, Hs, _, _), N) :- cpp_lk_written(N0, N), '$lk_nm'(N), \+ memberchk(N, Hs).
 %% ... a name as a value: one namespace's functions by its key or its path, several namespaces' as a set, whose function the target chooses (cpp_uj_pick/3), and a name that the place does not find is none
 cpp_lk_value(none, N, E, id, '$lkno'(N, Sg)) :- cpp_lk_sug(N, E, value, none, Sg).
 cpp_lk_value(none, N, E, path(Q), scoped(Q, '$lkno'(N, Sg))) :- cpp_lk_sug(N, E, value, Q, Sg).
 cpp_lk_value(fns(Ds), N, e(_, _, _, Tm), K, V) :- cpp_lk_paths(Ds, Ps), ( Ps = [D1] -> ( Tm = targ(_) -> Es = all ; Es = Ds ), cpp_lk_put(v(K, N, D1, Es), V) ; \+ Tm = targ(_), cpp_lk_put(s(N, Ps), V) ).
-cpp_lk_hides(F, As, T, P, Hs) :- memberchk(F, [function, method, ctor, ctor_def, dtor, dtor_def, lambda, class, struct]), !, cpp_lk_own(As, As1), cpp_declared_list(As1, [], Ds), cpp_ns_named_path(P, NP), ( nb_current('$cpp_nsrw_at', At0) -> true ; At0 = none ), nb_setval('$cpp_nsrw_at', at(NP)),
+cpp_lk_hides(F, As, T, P, Hs) :- ( memberchk(F, [function, method, ctor, ctor_def, dtor, dtor_def, lambda, class, struct, requires_expr]) -> true ; F == var, As = [scoped(_, _)|_] ), !,   % (a static member's initializer out of its class is in the class's scope)
+    cpp_lk_own(As, As1), cpp_declared_list(As1, [], Ds), cpp_ns_named_path(P, NP), ( nb_current('$cpp_nsrw_at', At0) -> true ; At0 = none ), nb_setval('$cpp_nsrw_at', at(NP)),
     ( catch(cpp_rename_class_names(T, [], Cs), _, fail) -> true ; Cs = [] ), nb_setval('$cpp_nsrw_at', At0), append(Ds, Cs, Hs0), findall(N, ( member(N, Hs0), atom(N), '$lk_nm'(N) ), Hs).
 %% ... a friend is no member
 cpp_lk_own([], []).
@@ -162,7 +185,7 @@ cpp_lk_sug(N, E, How, Q, s(simply(N), L, K, How)) :- Q \== none, cpp_lk_unq(N, E
 cpp_lk_sug(N, E, How, Q, s(T, L, K, How)) :- E = e(P, _, _, _), findall(K0-c(Ds, T0), ( '$lk_ns'(D), ( D == [] -> true ; last(D, X), atom(X), \+ cpp_anon_seg(X) ), cpp_lk_qual(N, D, fns(Ds)), cpp_lk_viable(N, Ds, How, _), cpp_lk_far(P, Q, D, K0, T0) ), Cs0), keysort(Cs0, [K1-c(Ds1, T1)|More]), \+ member(K1-_, More),
     atom_length(N, NL), ED is (K1 * 110 + 50) // 100, ( ED =:= 0 -> true ; NL // ED >= 3 -> true ; NL < 3, ED =< NL ), !, atom_concat(T1, N, T), cpp_lk_viable(N, Ds1, How, D1-L), cpp_lk_key(N, D1, K).
 cpp_lk_sug(_, _, _, _, none).
-cpp_lk_viable(N, Ds, How, D-L) :- findall(L0-D0, member(D0-L0, Ds), Es0), keysort(Es0, Es), member(L-D, Es), ( How = call(NA) -> '$lk_ar'(N, D, L, Mn, Mx), Mn =< NA, Mx >= NA ; true ), !.
+cpp_lk_viable(N, Ds, How, D-L) :- findall(L0-D0, member(D0-L0, Ds), Es0), keysort(Es0, Es), member(A-D, Es), ( How = call(NA) -> '$lk_ar'(N, D, A, Mn, Mx), Mn =< NA, Mx >= NA ; true ), !, cpp_lk_line(A, L).
 %% ... how far a namespace is, and how its path is written: what the place's own does not begin with, from the file's scope where nothing is left or an enclosing namespace has the name; against the names of a written path
 cpp_lk_far(P, Q, D, K, T) :- cpp_lk_plain_path(P, P1), cpp_lk_plain_path(D, D1), ( Q == none -> W = [] ; findall(S, ( member(S, Q), S \== global ), W) ),
     ( cpp_lk_rest(D1, P1, R), R = [S1|_], \+ memberchk(S1, P1), \+ ( W \== [], R == W ) -> New = R, Pre = '' ; New = D1, Pre = '::' ), ( W == [] -> ( D1 == [] -> K = 1 ; length(New, K) ) ; cpp_lk_edits(W, New, K) ),
@@ -178,9 +201,9 @@ cpp_lk_put(R0, '$lk'(I)) :- term_to_atom(R0, A), ( '$lk_r'(I0, r(A, _)) -> I = I
 cpp_lk_close(r(_, R), I, V) :- cpp_lk_row(R, I, V).
 cpp_lk_row(v(_, N, D, Ds), _, '$lkf'(K, Ls1)) :- Ds \== all, cpp_lk_lates(N, [D], Ds, Ls), Ls \== [], !, cpp_lk_key(N, D, K), findall(L, member(_-L, Ds), Ls1).   % (the declarations that the place sees, cpp_lk_seen_fn/3)
 cpp_lk_row(v(id, N, D, _), _, id(K)) :- cpp_lk_key(N, D, K).
-cpp_lk_row(v(path(_), N, D, _), _, V) :- ( cpp_lk_brought_to(N, D) -> cpp_lk_key(N, D, K), V = id(K) ; cpp_lk_named(D, P), V = scoped(P, N) ).
+cpp_lk_row(v(path(_), N, D, _), _, V) :- ( ( cpp_lk_brought_to(N, D) ; cpp_lk_tagged(D) ) -> cpp_lk_key(N, D, K), V = id(K) ; cpp_lk_named(D, P), V = scoped(P, N) ).
 cpp_lk_row(s(N, Ps), I, id(K)) :- cpp_lk_set('$uj', N, Ps, [], []-[], I, K).
-cpp_lk_row(q(N, Ds), I, V) :- cpp_lk_paths(Ds, Ps), cpp_lk_lates(N, Ps, Ds, Ls), ( Ls == [], cpp_lk_keys(N, Ps, [_]), Ps = [D|_], \+ cpp_lk_brought_to(N, D) -> cpp_lk_named(D, P), V = scoped(P, N) ; cpp_lk_set('$ujq', N, Ps, Ls, []-[], I, K), V = id(K) ).
+cpp_lk_row(q(N, Ds), I, V) :- cpp_lk_paths(Ds, Ps), cpp_lk_lates(N, Ps, Ds, Ls), ( Ls == [], cpp_lk_keys(N, Ps, [_]), Ps = [D|_], \+ cpp_lk_brought_to(N, D), \+ cpp_lk_tagged(D) -> cpp_lk_named(D, P), V = scoped(P, N) ; cpp_lk_set('$ujq', N, Ps, Ls, []-[], I, K), V = id(K) ).
 cpp_lk_row(u(N, Ds, Tm, All, Sg, Us), I, id(K)) :- cpp_lk_paths(Ds, Ps), cpp_lk_used(N, Us1), ( Tm == yes -> UL = [] ; findall(U, ( member(U, Us1), \+ memberchk(U, Us) ), UL) ), cpp_lk_lates(N, Ps, Ds, Ls), findall(D, '$lk_fn'(N, D, _), As0), sort(As0, As), cpp_lk_lates(N, As, All, Zs),
     ( Ls == [], UL == [], ( Zs == [] ; Tm == yes ), cpp_lk_keys(N, Ps, [K1]) -> K = K1 ; ( Sg == none -> Pre = '$uj' ; atomic_list_concat(['$uj~s', I], Pre) ), cpp_lk_set(Pre, N, Ps, Ls, Zs-UL, I, K), ( Sg == none -> true ; assertz('$cpp_lk_sug'(K, Sg)) ), ( Tm == yes, ( Ls \== [] ; Zs \== [] ) -> assertz('$cpp_lk_dep'(K)) ; true ) ).
 %% ... a namespace that a using-declaration brings functions of the name to, anywhere in the unit: its path names those too for the older roads
@@ -195,10 +218,14 @@ cpp_lk_used(N, Us) :- findall(NP-D, ( '$lk_use'(N, P, Ds), cpp_ns_named_path(P, 
 cpp_lk_late_notes(Ls, SN, Rd) :- findall(K, member(K-_, Ls), Ks0), sort(Ks0, Ks), forall(member(K, Ks), ( findall(L, member(K-L, Ls), Lns), assertz('$cpp_lk_late'(SN, Rd, K, Lns)) )).
 cpp_lk_key(N, D, K) :- nb_getval('$lk_qs', Qs), cpp_ns_named_path(D, NP), cpp_ns_final_name(N, NP, Qs, K).
 cpp_lk_named(D, P) :- cpp_ns_named_path(D, NP), ( NP == [] -> P = [global] ; P = NP ).
+%% ... a namespace whose name a class or a typedef has somewhere: its path would name that (`::p::f()' where a namespace has a `typedef S p;')
+cpp_lk_tagged(D) :- cpp_ns_named_path(D, NP), member(S, NP), '$lk_tag'(S, _), !.
 %% ... the names written, once the walk of the other names is done
-cpp_lk_finish(Us0, Us) :- ( '$lk_nm'(_) -> cpp_reset('$lk_it'/3), ( '$lk_v'(_, '$lkf'(_, _)) -> forall(( member(unit(Is), Us0), cpp_own_flat([], Is, Fl), member(in(_, I), Fl), cpp_lk_fn_type(I, K, L, T) ), assertz('$lk_it'(K, L, T))) ; true ), cpp_lk_done(Us0, Us) ; Us = Us0 ).
+cpp_lk_finish(Us0, Us) :- ( '$lk_nm'(_) -> cpp_reset('$lk_it'/3), ( '$lk_v'(_, '$lkf'(_, _)) -> forall(( member(unit(Is), Us0), cpp_own_flat([], Is, Fl), member(in(_, I), Fl), cpp_lk_fn_type(I, K, L, T) ), cpp_lk_it_note(K, L, T)) ; true ), cpp_lk_done(Us0, Us) ; Us = Us0 ).
 %% A FUNCTION'S NAME AS A VALUE WHERE A LATER DECLARATION OVERLOADS IT ([over.over]): the one function that its place sees, by its type, `static_cast<int (&)(long)>(f)'; several are the key's set
 cpp_lk_seen_fn(K, Ls, V) :- findall(T, ( member(L, Ls), '$lk_it'(K, L, T) ), Ts0), sort(Ts0, Ts), ( Ts = [T1], T1 \== tmpl, length(Ls, N), length(Ts0, N) -> V = ccast(static, ref([], T1), id(K)) ; V = id(K) ).
+%% ... each by its place on its line (cpp_lk_at/5)
+cpp_lk_it_note(K, L, T) :- ( T == tmpl -> Kd = tmpl ; Kd = plain ), findall(T1, ( '$lk_it'(K, A1, T1), cpp_lk_line(A1, L), ( T1 == tmpl -> Kd == tmpl ; Kd == plain ) ), Ts), ( Kd == plain, member(T2, Ts), T2 =@= T -> true ; length(Ts, J), cpp_lk_place(Kd, L, J, A), assertz('$lk_it'(K, A, T)) ).
 cpp_lk_fn_type(function(L, _, R, K, Ps, V, _), K, L, fn(R, Qs, V)) :- atom(K), cpp_lk_bare_params(Ps, Qs).
 cpp_lk_fn_type(declaration(L, _, _, Vs), K, L, fn(R, Qs, V)) :- is_list(Vs), member(var(K, fn(R, Ps, V), _), Vs), atom(K), cpp_lk_bare_params(Ps, Qs).
 cpp_lk_fn_type(template(_, _, I), K, L, tmpl) :- cpp_lk_fn_type(I, K, L, _).

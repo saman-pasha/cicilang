@@ -1824,7 +1824,7 @@ cpp_hid_segs([S|Ss], M, [T|Ts]) :- cpp_hid_seg(S, M, T), cpp_hid_segs(Ss, M, Ts)
 cpp_hid_seg(tmpl(N, As), M, tmpl(N, Bs)) :- is_list(As), !, cpp_hid_args(As, M, Bs).
 cpp_hid_seg(S, _, S).
 %% an `if', a `while' or a `switch' with a declaration in its head, and a handler, whose names stand in what follows
-cpp_hid_inner(T, Ds) :- functor(T, F, _), memberchk(F, [if, while, switch, if_constexpr, catch, handler, ctor, dtor, ctor_def, dtor_def]), T =.. [_|As], findall(D, ( member(A, As), cpp_hid_head_name(A, D) ), Ds), Ds \== [].
+cpp_hid_inner(T, Ds) :- functor(T, F, _), memberchk(F, [if, while, switch, if_constexpr, catch, handler, ctor, dtor, ctor_def, dtor_def, requires_expr]), T =.. [_|As], findall(D, ( member(A, As), cpp_hid_head_name(A, D) ), Ds), Ds \== [].
 cpp_hid_head_name(A, D) :- compound(A), ( cpp_hid_declares(A, Ds), member(D, Ds) ; is_list(A), ( cpp_hid_param_names(A, Ds), member(D, Ds) ; cpp_hid_var_names(A, Ds), member(D, Ds) ) ; A = var(D, _, _), atom(D) ; A = param(_, D), atom(D) ; functor(A, F, _), memberchk(F, [cond_decl, init_stmt, declaration]), A =.. [_|Bs], member(B, Bs), cpp_hid_head_name(B, D) ).
 cpp_hid_param_names(Ps, Ns) :- ( is_list(Ps) -> findall(N, ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ), atom(N) ), Ns) ; Ns = [] ).
 cpp_hid_member_names(Ms, Ns) :- findall(N, ( member(X, Ms), ( X = member(_, N, _) ; X = method(_, _, _, N, _, _, _) ; X = nested(B), cpp_hid_spec_names(B, Ds), member(N, Ds) ), ( atom(N) -> true ; N = tag(_) ) ), Ns).

@@ -10028,10 +10028,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   first, then the namespaces outwards, each with those that a using-directive nominates as if they stood in the
   nearest namespace that holds both; an inline namespace's names are its enclosing one's; a path's are the namespace's
   own, else those of its using-directives. A name that a library header declares too, and one that a local, a
-  parameter or a member of the name hides, keep the older roads. `f(s)` in `namespace c { using b::f; ... }` beside an
+  parameter, a template's or a requirement's parameter or a member of the name hides, keep the older roads
+  (`cpp_lk_hides/5`; `requires(T f) { f(1); }` beside a namespace's f was true of an int, with no word). `f(s)` in `namespace c { using b::f; ... }` beside an
   a::f and an ::f called another namespace's function, WRONG VALUES WITH NO WORD in every version (of the generator
   `genu`'s 18 programs none was right whole). A name that only a class's hidden friend has is found by the argument's
-  namespace alone ('$cpp_lk_fr'(Name, Namespace)). Fixtures `lk_r1.cpp` to `lk_r5.cpp`, `lk_r8.cpp`. (1.6.299)
+  namespace alone ('$cpp_lk_fr'(Name, Namespace)). Each function is told by
+  its line, and of several of one name on a line, a macro's, by its order among them (`cpp_lk_at/5`,
+  `cpp_ics_fn_place/4`, `cpp_ics_tmpl_place/4`). Fixtures `lk_r1.cpp` to `lk_r5.cpp`, `lk_r8.cpp` to `lk_r10.cpp`.
+  (1.6.299)
 - A FUNCTION THAT IS DECLARED AFTER THE USE, OR AFTER THE USING-DECLARATION THAT BROUGHT ITS NAMESPACE'S, IS NOT SEEN,
   plain or a template ([basic.lookup.unqual]/4, [namespace.udecl]/11; `cpp_lk_lates/4`, `cpp_lk_hidden/4`,
   `cpp_ics_set_rows/5`): the set's name has a number of its own, `$uj~7+b.f.f`, and `'$cpp_lk_late'(Set, Road, Key,
@@ -10064,6 +10068,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   saw the nearer one alone. A using-directive of a namespace that is declared further down, or nowhere that its place
   sees, is `expected namespace name` (`cpp_lk_no_space/2`); it was taken with no word. A block's using-declaration
   hides a member of the class around it (`cpp_lk_enter/3`). Fixtures `lk_r1.cpp`, `lk_w1/`. (1.6.299)
+- A CLASS, AN ENUMERATION OR A TYPEDEF THAT HAS A NAMESPACE'S NAME HIDES IT FROM ITS PLACE ON ([basic.lookup.qual]/1;
+  '$lk_tag'(Name, Path), `cpp_lk_head/5`): `p::f()` in a namespace is the namespace's function before `struct p {
+  static int f(); };` there, and the class's after it; `::p::f()` is the namespace's still (`cpp_lk_tagged/1`), where
+  a `typedef S p;` of another namespace gave S's function, with no word, in every version. Fixture `lk_r9.cpp`.
+  (1.6.299)
 
 ## Includes, summaries and the store
 

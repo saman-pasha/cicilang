@@ -811,7 +811,8 @@ cpp_rename_names(E, Map, E1) :- functor(E, F, 2), memberchk(F, [struct, union, c
 cpp_rename_names(template(L, TPs, I), Map, template(L, TPs1, I1)) :- nb_current('$cpp_nsrw_at', at(_)), is_list(TPs), Map \== [], !, findall(P, member(tparam(_, P, _), TPs), Ps), findall(N-K, ( member(N-K, Map), \+ memberchk(N, Ps) ), Map1), cpp_rename_names(TPs, Map1, TPs1), cpp_rename_names(I, ['$tps'-Ps|Map1], I1).   % a template's parameters hide the namespace's names too (1.6.214)
 cpp_rename_names(var(scoped(P, N), T, I), Map, var(S1, T1, I1)) :- is_list(P), compound(I), cpp_rename_class_names(var(scoped(P, N), T, I), Map, Cs), Cs \== [], !,   % a static data member's initializer is in its class's scope ([class.static.data]/3; 1.6.294): `int K::s = v;' beside the namespace's own v took that one, with no word
     cpp_rename_names(scoped(P, N), Map, S1), cpp_rename_names(T, Map, T1), findall(N1-K, ( member(N1-K, Map), \+ memberchk(N1, Cs) ), Map1), cpp_rename_names(I, Map1, I1).
-cpp_rename_names(T, Map, T2) :- functor(T, F, _), memberchk(F, [function, method, ctor, ctor_def, dtor_def, lambda, class, struct]), !,
+cpp_rename_names(T, Map, T2) :- functor(T, F, _), memberchk(F, [function, method, ctor, ctor_def, dtor_def, lambda, class, struct, requires_expr]), !,   % (a requirement's parameters too, 1.6.299: `requires(T f) { f(1); }' in a namespace with an f was true of an int, with no word)
+   
     T =.. [F|As], cpp_declared_list(As, [], Ds), cpp_rename_class_names(T, Map, Cs), ( Ds == [], Cs == [] -> Map1 = Map ; findall(N-K, ( member(N-K, Map), \+ memberchk(N, Ds), \+ memberchk(N, Cs) ), Map1) ),
     (   F \== class, F \== struct, Ds \== [], nb_current('$cpp_nsrw_at', at(_)), findall(E, ( member(N-K, Map), memberchk(N, Ds), \+ memberchk(N, Cs), ( E = N-K ; E = utag(N)-K ) ), HM), HM \== [] -> cpp_hid(T, HM, T1), T1 =.. [F|As0]   % a local's name is the namespace's outside the local's scope (1.6.214)
     ;   As0 = As, T1 = T ),
@@ -883,7 +884,7 @@ cpp_declared_names(var(N, _, _), Ds, [N|Ds]) :- atom(N), !.
 cpp_declared_names(member(_, N, _), Ds, [N|Ds]) :- atom(N), !.
 cpp_declared_names(method(_, _, _, N, _, _, _), Ds, Ds1) :- !, ( atom(N) -> Ds1 = [N|Ds] ; Ds1 = Ds ).   % a class's own method of the name shadows the namespace's: vector's `begin()' beside std::begin
 cpp_declared_names(function(_, _, _, N, _, _, _), Ds, Ds1) :- !, ( atom(N) -> Ds1 = [N|Ds] ; Ds1 = Ds ).
-cpp_declared_names(T, Ds, Ds) :- functor(T, F, _), memberchk(F, [ctor, dtor, ctor_def, dtor_def, lambda]), !.   % (above) their names shadow inside them only
+cpp_declared_names(T, Ds, Ds) :- functor(T, F, _), memberchk(F, [ctor, dtor, ctor_def, dtor_def, lambda, requires_expr]), !.   % (above) their names shadow inside them only
 cpp_declared_names(typedef(_, Vs), Ds0, Ds) :- !, findall(N, member(var(N, _, _), Vs), Ns), append(Ns, Ds0, Ds).
 %% ... A TYPE DEFINED IN IT IS ITS NAME, AND AN ENUMERATION OF NO SCOPE ITS ENUMERATORS TOO; A CLASS'S MEMBERS ARE ITS OWN ([basic.scope.class]/1, [basic.lookup.unqual]/8; 1.6.294): `struct V { struct S {
 %% static int z; }; int f() { return S::z; } };' in a namespace with an S beside the file's own read the namespace's, and a nested class's member `v' hid the namespace's v in the class about it, WRONG VALUES WITH NO WORD

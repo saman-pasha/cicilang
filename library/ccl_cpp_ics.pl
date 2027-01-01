@@ -268,9 +268,14 @@ cpp_ics_friend_tmpl_alone(F, h(_, TPs, Fn, _, _), As) :- Fn = function(L, _, _, 
 cpp_ics_set_rows(F, K, As, Rs0, Rs) :- ( sub_atom(F, 0, _, _, '$uj') -> cpp_ics_set_roads(F, K, As, Rds), findall(R, ( member(R, Rs0), \+ cpp_ics_row_hidden(F, K, Rds, R) ), Rs) ; Rs = Rs0 ).
 cpp_ics_set_roads(F, K, As, Rds) :- findall(Rd, ( catch('$cpp_using_join'(F, K), _, fail), Rd = own ; \+ sub_atom(F, 0, _, _, '$ujq'), cpp_bare_name(F, Fb), cpp_ics_arg_key(F, Fb, As, K), Rd = adl ), Rds0), sort(Rds0, Rds).
 cpp_ics_row_hidden(F, K, Rds, k(Id, _, _, _)) :- ( Id = p(Ps) -> cpp_ics_set_hides(F, K, Rds, Ps) ; Id = t(H) -> ( sub_atom(F, 0, _, _, '$ujq'), cpp_ics_friend_tmpl_alone(K, H, []) -> true ; H = h(_, TPs, Fn, _, _),
-    findall(L, ( catch('$cpp_tmpl'(K, TPs2, I2), _, fail), cpp_fn_item(I2, Fn2), Fn2 = function(L, _, _, _, _, _, _), cpp_fn_params_alike(h(0, TPs, Fn, [], 0), h(0, TPs2, Fn2, [], 0)) ), Ls), cpp_lk_hidden(F, K, Rds, Ls) ) ), !.
+    findall(A, ( catch('$cpp_tmpl'(K, TPs2, I2), _, fail), cpp_fn_item(I2, Fn2), Fn2 = function(L, _, _, _, _, _, _), cpp_fn_params_alike(h(0, TPs, Fn, [], 0), h(0, TPs2, Fn2, [], 0)), cpp_ics_tmpl_place(K, L, h(0, TPs, Fn, [], 0), A) ), Ls), cpp_lk_hidden(F, K, Rds, Ls) ) ), !.
+%% ... the place of a function and of a template among those of its name on its line, as the lookup counted them (cpp_lk_at/5)
+cpp_ics_tmpl_place(K, L, H, A) :- findall(h(0, TPs, Fn, [], 0), ( catch('$cpp_tmpl'(K, TPs, I), _, fail), cpp_fn_item(I, Fn), arg(1, Fn, L) ), Hs), ( nth0(J, Hs, H1), cpp_fn_params_alike(H, H1) -> true ; J = 0 ), cpp_lk_place(tmpl, L, J, A), !.
+cpp_ics_fn_place(K, PK, L, A) :- findall(PK1, ( catch('$cpp_fn_at'(K, PK1, Ps, _, L), _, fail), \+ ( once(catch('$cpp_friend_inst'(_, _), _, fail)), cpp_ics_friend_alone(K, Ps, []) ) ), Ks0), ( Ks0 = [_] -> A = L ; cpp_ics_first_each(Ks0, [], Ks), ( nth0(J, Ks, PK2), PK2 == PK -> true ; J = 0 ), cpp_lk_place(plain, L, J, A) ), !.
+cpp_ics_first_each([], _, []).
+cpp_ics_first_each([X|Xs], Seen, Ys) :- ( memberchk(X, Seen) -> Ys = Ys1 ; Ys = [X|Ys1] ), cpp_ics_first_each(Xs, [X|Seen], Ys1).
 cpp_ics_set_hides(F, K, _, Ps) :- once(catch('$cpp_friend_inst'(_, _), _, fail)), cpp_ics_friend_alone(K, Ps, []), !, sub_atom(F, 0, _, _, '$ujq').
-cpp_ics_set_hides(F, K, Rds, Ps) :- cpp_params_key(Ps, PK), findall(L, catch('$cpp_fn_at'(K, PK, _, _, L), _, fail), Ls), cpp_lk_hidden(F, K, Rds, Ls), !.
+cpp_ics_set_hides(F, K, Rds, Ps) :- cpp_params_key(Ps, PK), findall(A, ( catch('$cpp_fn_at'(K, PK, _, _, L), _, fail), cpp_ics_fn_place(K, PK, L, A) ), Ls), cpp_lk_hidden(F, K, Rds, Ls), !.
 %% A CALL WHOSE ARGUMENTS BRING THE FUNCTIONS OF THEIR NAMESPACES IS ONE SET ([basic.lookup.argdep], [over.match.funcs.general]/2): the name's own, where the call's place sees them, those of each such namespace and those
 %% of the block's using-declarations, each by its own key. It fails where the name's own functions are the whole set
 cpp_ics_adl(F, As, V) :- cpp_ics_args(As, _), cpp_ics_adl_keys(F, As, Ks0), ( cpp_ics_named(F), \+ ( cpp_ics_unseen(F), \+ cpp_ics_by_adl(F, As) ) -> Ks1 = [F|Ks0] ; Ks1 = Ks0 ),
