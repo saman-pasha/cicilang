@@ -20228,6 +20228,11 @@ is in `test/cpp/run/`.
   'byte' from incompatible type 'int'` in 1.6.296, since the set holds the program's operators alone; the name is one
   of the headers' (`cpp_lib_declares/1`) or a library class's member, and the older road finds the library's operator.
   Fixtures `oq_r11.cpp` and `test/cpp/run/byteops.cpp`. (1.6.297)
+- THE OPERATORS OF std::rel_ops ARE ASKED WHERE THE PROGRAM'S OWN GIVE NONE (`cpp_ics_relops/2`; [operators]): `a !=
+  b`, `a > b`, `a <= b` and `a >= b` over a class that writes `==` and `<` alone, after `using namespace
+  std::rel_ops;` or `using std::rel_ops::operator>;`, were `invalid operands to binary expression` in 1.6.296 and
+  1.6.297, since the set holds the program's operators; the using's own table ('$cpp_relops') says which are in force.
+  Fixtures `oq_r12.cpp` and `test/cpp/run/relops.cpp`. (1.6.298)
 
 ## Lambdas
 
