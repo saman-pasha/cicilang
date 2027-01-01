@@ -1245,7 +1245,7 @@ cpp_ptr_pair_word_(Op, ptr(_), null, _, _, TA, TB, binary_operands(TA, TB)) :- m
 cpp_ptr_pair_word_('+', null, ptr(_), _, _, TA, TB, binary_operands(TA, TB)) :- !.
 cpp_ptr_pair_word_('-', ptr(void), ptr(void), _, _, _, _, void_ptrs_arith) :- !.
 cpp_ptr_pair_word_('-', ptr(obj(RA)), ptr(obj(RB)), _, _, TA, TB, incompatible_pointers(TA, TB)) :- cpp_ptr_targets_differ(RA, RB), !.
-cpp_ptr_pair_word_(Op, KA, KB, A, B, TA, TB, W) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), cpp_ptr_cmp_word(Op, KA, KB, A, B, TA, TB, W), !.
+cpp_ptr_pair_word_(Op, KA, KB, A, B, TA, TB, W) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '<=>']), cpp_ptr_cmp_word(Op, KA, KB, A, B, TA, TB, W), !.
 cpp_ptr_arith_word(void, void_ptr_arith).
 cpp_ptr_arith_word(fn(F), fn_ptr_arith(F)).
 cpp_ptr_cmp_word(Op, ptr(_), K, A, B, TA0, TB0, W) :- memberchk(K, [int, enum]), !, cpp_cmp_unqual(A, TA0, TA), cpp_cmp_unqual(B, TB0, TB), cpp_ptr_int_word(Op, B, TA, TB, W).
@@ -1696,6 +1696,7 @@ cpp_spaceship_held(A, B, T) :- ( cpp_term_calls(A) -> true ; cpp_term_calls(B) -
 cpp_spaceship_common(A, B, T) :- cpp_arg_type(A, TA0), cpp_arg_type(B, TB0), ccl_unref(TA0, TA1), ccl_unref(TB0, TB1), ccl_resolve_type(TA1, TA), ccl_resolve_type(TB1, TB), ( ccl_is_float(TA) ; ccl_is_float(TB) ), ccl_usual(TA, TB, T).
 cpp_spaceship_hold(X, T0, id(N), declaration(0, none, T, [var(N, T, X)])) :- ccl_gensym('$cmp', N), ( T0 \== none -> T = T0 ; cpp_arg_type(X, T1), T1 \== unknown, cpp_decayed(T1, T) ), ccl_declare(N, T).
 %% ... the operands that the built-in operator takes not ([expr.spaceship]/2 to /7): one bool, two enumerations, a null pointer's constant; and one whose usual conversion narrows
+cpp_spaceship_operands(A, B) :- A \== nullptr, B \== nullptr, cpp_ptr_operands('<=>', A, B), fail.   % a pointer beside an integer or a pointer of another type (1.6.291)
 cpp_spaceship_operands(A, B) :- cpp_arg_type(A, TA0), cpp_arg_type(B, TB0), TA0 \== unknown, TB0 \== unknown, ccl_unref(TA0, TA), ccl_unref(TB0, TB), catch(( ccl_resolve_type(TA, RA), ccl_resolve_type(TB, RB) ), _, fail), !,
     (   ( ( A == nullptr ; B == nullptr ) -> true ; ir_bool_type(RA) -> \+ ir_bool_type(RB) ; ir_bool_type(RB) -> true ; cpp_enum_named(TA, EA), cpp_enum_named(TB, EB), EA \== EB ) -> cpp_spaceship_text(A, TA, SA), cpp_spaceship_text(B, TB, SB), cpp_refuse_stmt(fault(['invalid operands to binary expression (''', SA, ''' and ''', SB, ''')']))
     ;   ccl_is_integer(RA), ccl_is_integer(RB), ccl_usual(RA, RB, T), \+ ir_signed(T), ( X = A, TX = TA, RX = RA ; X = B, TX = TB, RX = RB ), ir_signed(RX) -> ir_type_aka(TX, SX), ir_type_aka(T, S),
