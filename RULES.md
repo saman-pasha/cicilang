@@ -15279,6 +15279,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - THE PARAMETERS OF A MEMBER THAT A requires-clause GUARDS ARE OF ITS CLASS'S SCOPE (`cpp_member_req_holds/4`):
   `S(S<!C> s) requires C` of a member class template was `template_without_body('S')` where another conversion asked
   the constructors. (1.6.296)
+- A CONVERTED VALUE IS ASSIGNED BY THE CLASS'S OWN MEMBERWISE ASSIGNMENT (`cpp_assign_made_value/4`;
+  [class.copy.assign]/12): `b = 6;` over `B(int)`, and `d = v;` through a conversion function, of a class whose member
+  or base writes an operator= copied the temporary's bytes, A WRONG VALUE WITH NO WORD in every version. Fixture
+  `oq_r10.cpp`. (1.6.296)
+- A TYPE THAT A PATH NAMES IS WRITTEN IN A MESSAGE AS THE PROGRAM WRITES IT (`ir_path_names/2` of `ir_type_text/2`):
+  the text of `const ::G &` was no text, the words of a conversion were not made, and `int (*pf)(long) = f;` over `int
+  f(const ::G &)` was built, a call of another function type, in every version; the notes of an overload set over
+  `const c::U &` stopped the build (`cpp_set_note_ps/2`). Fixture `oq_w6.cpp`. (1.6.296)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -20185,8 +20193,8 @@ is in `test/cpp/run/`.
   a class is right. Fixtures `oq_r1.cpp`, `oq_r8.cpp`. (1.6.296)
 - THE ASSIGNMENT OF A CLASS THAT WRITES AN operator= IS ONE SET WITH THE IMPLICIT ONES (`cpp_ics_assign/4`;
   [over.match.oper]/3.1, [class.copy.assign]/2, /4): the written ones of the class itself, which hide its bases', the
-  implicit copy and move, `imp(copy)` and `imp(move)`, which are the memberwise assignment, and a deleted implicit
-  copy, `imp(gone)`, whose choice has clang++'s words. `requires { b = c }` of a B that only its base's
+  implicit and the defaulted copy and move (`cpp_ics_defaulted/2`), `imp(copy)` and `imp(move)`, which are the
+  memberwise assignment, and a deleted implicit copy, `imp(gone)`, whose choice has clang++'s words. `requires { b = c }` of a B that only its base's
   `operator=(const C &)` takes held, a template `operator=(T &&)` was not called for an lvalue of the class, and `a =
   b` of a derived b with a deleted copy was `no viable overloaded '='`. Fixtures `oq_r1.cpp`, `oq_w2.cpp`,
   `oq_w4.cpp`. (1.6.296)
@@ -20215,6 +20223,16 @@ is in `test/cpp/run/`.
   names' types kept it as the name's: `mk(get(1))` over `template <class... A> std::tuple<std::decay_t<A>...> *mk(A
   &&...)` was `not lowered yet: pack_unexpanded_argument(tuple)` from 1.6.295 on, when the sequences began to ask
   whether a call is an xvalue before its type. Fixture `castclass.cpp`. (1.6.296)
+- AN ENUMERATION THAT A LIBRARY HEADER DECLARES IS THE LIBRARY'S FOR THE SET OF OPERATORS (`cpp_ics_lib_enum/1` in
+  `cpp_ics_op_foreign/1`; [over.match.oper]): `b |= std::byte{4}` and `b <<= 1` of a `std::byte` were `assigning to
+  'byte' from incompatible type 'int'` in 1.6.296, since the set holds the program's operators alone; the name is one
+  of the headers' (`cpp_lib_declares/1`) or a library class's member, and the older road finds the library's operator.
+  Fixtures `oq_r11.cpp` and `test/cpp/run/byteops.cpp`. (1.6.297)
+- THE OPERATORS OF std::rel_ops ARE ASKED WHERE THE PROGRAM'S OWN GIVE NONE (`cpp_ics_relops/2`; [operators]): `a !=
+  b`, `a > b`, `a <= b` and `a >= b` over a class that writes `==` and `<` alone, after `using namespace
+  std::rel_ops;` or `using std::rel_ops::operator>;`, were `invalid operands to binary expression` in 1.6.296 and
+  1.6.297, since the set holds the program's operators; the using's own table ('$cpp_relops') says which are in force.
+  Fixtures `oq_r12.cpp` and `test/cpp/run/relops.cpp`. (1.6.298)
 
 ## Lambdas
 

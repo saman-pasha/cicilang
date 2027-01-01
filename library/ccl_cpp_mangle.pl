@@ -955,7 +955,7 @@ cpp_ita_expr(arrow(A, F), Subs0, C, T, Subs) :- atom(F), !, cpp_ita_expr(A, Subs
 cpp_ita_expr(ccast(K, Ty, A), Subs0, C, T, Subs) :- memberchk(K-W, [static-sc, reinterpret-rc, const-cc, dynamic-dc, functional-cv]), !, cpp_ita_type(Ty, Subs0, C1, T1, Subs1), cpp_ita_expr(A, Subs1, C2, T2, Subs), atomic_list_concat([W, C1, C2], C), atomic_list_concat([W, T1, T2], T).
 cpp_ita_expr(id(X), Subs, C, C, Subs) :- atom(X), nb_current('$cpp_ita_fps', fps(Ps)), cpp_ita_fp_index(Ps, X, 0, I), !, ( I == 0 -> C = 'fp_' ; I1 is I - 1, atomic_list_concat([fp, I1, '_'], C) ).
 cpp_ita_expr(id(X), Subs, C, C, Subs) :- atom(X), cpp_ita_tparam(X, Code), !, C = Code.
-cpp_ita_expr(id(X), Subs, C, C, Subs) :- atom(X), !, ccl_byte_length(X, L), atomic_list_concat([L, X], C).
+cpp_ita_expr(id(X0), Subs, C, C, Subs) :- atom(X0), !, cpp_bare_name(X0, X), ccl_byte_length(X, L), atomic_list_concat([L, X], C).   % (a name that a namespace keys is written as it is, 1.6.299: `DTcl1ffp_E' was `DTcl3b.ffp_E')
 cpp_ita_expr(A, Subs, C, C, Subs) :- cpp_ita_value(A, none, C), !.
 cpp_ita_expr(bin(Op, A, B), Subs0, C, T, Subs) :- !, cpp_ita_op(Op, Code), cpp_ita_expr(A, Subs0, CA, TA, Subs1), cpp_ita_expr(B, Subs1, CB, TB, Subs),
     atomic_list_concat([Code, CA, CB], C), atomic_list_concat([Code, TA, TB], T).

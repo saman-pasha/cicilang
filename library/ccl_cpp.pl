@@ -83,6 +83,7 @@
 :- use_module(library(ccl_cpp_layout)).
 :- use_module(library(ccl_cpp_overload)).
 :- use_module(library(ccl_cpp_ics)).
+:- use_module(library(ccl_cpp_lookup)).
 :- use_module(library(ccl_cpp_virtual)).
 :- use_module(library(ccl_cpp_init)).
 :- use_module(library(ccl_cpp_stmt)).
@@ -1230,6 +1231,7 @@ cpp_item_fault(I, L, W, Nt) :- ( I = template(L, TPs, _) ; I = declare(_, base(_
 cpp_item_fault(template(_, TPs, declare(_, base(_, [class(_, _, _, Ms)]))), L, said([W]), none) :- TPs \== [], is_list(Ms), member(M, Ms),
     (   M = friend(_, [method(L, Qs, _, _, _, _, none)]), is_list(Qs), memberchk(requires(_), Qs) -> W = 'non-template friend declaration with a requires clause must be a definition'
     ;   M = template(_, TPs1, friend(_, [method(L, Qs, _, _, _, _, none)])), is_list(Qs), append(Qs, TPs1, Rs), once(( member(requires(R), Rs), member(tparam(_, P, _), TPs), atom(P), cpp_mentions(R, P) )), W = 'friend declaration with a constraint that depends on an enclosing template parameter must be a definition' ).
+cpp_item_fault(using(L, namespace(Q)), L, said(['expected namespace name']), none) :- catch('$cpp_lk_nons'(L, Q), _, fail), !.   % one that its place does not see yet (1.6.299, cpp_lk_no_space/2)
 cpp_item_fault(using(L, U), L, said(Ps), none) :- cpp_using_fault(U, Ps).
 cpp_item_fault(using(L, U), L, said(['using declaration cannot refer to class member']), Nt) :- cpp_using_member(U, L, Nt).
 cpp_item_fault(declaration(L, _, _, Vs), L, said(['static data member \'', N, '\' already has an initializer']), gnotes([n(line(ML), ['previous initialization is here'])])) :- is_list(Vs), member(var(scoped(P, N), _, E), Vs), E \== none, atom(N),

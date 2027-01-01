@@ -3036,8 +3036,11 @@ cpp_nsh(K, N, Ps) :- atom(N), ccl_lang(cpp), ccl_use_here(_), findall(P, ( ( K =
 cpp_nsh_inherits(D, N) :- D = [_|_], ccl_cls_key_enc(E), append(P, _, D), P = [_|_], ccl_cls_known_path(E, P, Ns, _), memberchk(N, Ns), !.
 cpp_nsh_seen(P, H, D, Us) :- ccl_ns_open_path(P, Q), ( Q == [] ; append(Q, _, H) ; last(Q, X0), ( X0 = c(X) -> true ; X = X0 ), ( memberchk(ns(X), Us) ; ccl_nsalias_path(D, D1), memberchk(X, D1) ) ), !.
 %% ... clang's correction: the one namespace's, whose qualifiers count as edits
-cpp_nsh_fix(N, Ps, at(W)) :- \+ nb_current('$dr_no_spell', yes), \+ ( member(P, Ps), member(c(C), P), ccl_known_template(C) ), findall(Q, ( member(P, Ps), \+ memberchk(anon, P), ccl_ns_open_path(P, Q) ), Qs0), sort(Qs0, [Q]), cpp_nsh_here(H0), ccl_ns_open_path(H0, H), cpp_nsh_rest(Q, H, R), length(R, K), atom_length(N, NL), ( NL // K >= 3 -> true ; NL =< 2, K =< NL ), !, cpp_nsh_plain(R, R0), append(R0, [N], R1), atomic_list_concat(R1, '::', W).
+cpp_nsh_fix(N, Ps, at(W)) :- \+ nb_current('$dr_no_spell', yes), \+ ( member(P, Ps), member(c(C), P), ccl_known_template(C) ), findall(Q, ( member(P, Ps), \+ memberchk(anon, P), ccl_ns_open_path(P, Q) ), Qs0), sort(Qs0, Qs), cpp_nsh_here(H0), ccl_ns_open_path(H0, H),
+    findall(K0-R0, ( member(Q, Qs), cpp_nsh_far(Q, H, K0, R0) ), KRs), keysort(KRs, [K-R|More]), \+ member(K-_, More), atom_length(N, NL), ( K =:= 0 -> true ; NL // K >= 3 -> true ; NL =< 2, K =< NL ), !, cpp_nsh_plain(R, R1), append(R1, [N], R2), atomic_list_concat(R2, '::', W).   % (the nearest of several, 1.6.299; NamespaceSpecifierSet)
 cpp_nsh_fix(_, _, none).
+%% ... how many names a path has past those of the place's own, written from the file's scope where the place is in a namespace of its first name
+cpp_nsh_far(Q, H, K, R) :- cpp_nsh_rest(Q, H, R0), ( R0 = [X|_], \+ X = c(_), memberchk(X, H) -> length(Q, K), R = [''|Q] ; length(R0, K), R = R0 ).
 cpp_nsh_plain(P, Q) :- findall(X, ( member(X0, P), ( X0 = c(X) -> true ; X = X0 ) ), Q).
 cpp_nsh_rest([X|Q], [X|H], R) :- Q \== [], !, cpp_nsh_rest(Q, H, R).
 cpp_nsh_rest(Q, _, Q).
