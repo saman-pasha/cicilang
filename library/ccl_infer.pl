@@ -1517,7 +1517,7 @@ ccl_type_of(arrow(E, N), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1),
     ( ( ET1 = ptr(_, ST) ; ET1 = arr(_, ST) ), ccl_member_type(ST, N, T0) -> ccl_unref(T0, T) ; T = unknown ).
 %% ... AN OBJECT IS NO OWNER (1.6.231): an element of `own C *p' has C for its type, no `own C', which is the pointer's word. In C++ the desugaring's pointer to `p[0]' was an owner
 %% itself (`p[0] = x;' was `a borrow stored where it cannot be followed'), and the program's own `move', whose result is `typename rmref<T>::type &&', was new memory
-ccl_type_of(index(A, _), T) :- !, ccl_type_of(A, AT), ccl_resolve_type(AT, AT1), ( ( AT1 = ptr(_, T0) ; AT1 = arr(_, T0) ) -> ccl_unref(T0, T1), ccl_own_object(T1, T) ; AT1 = base(_, [vec(_, _, T0)]) -> T = T0 ; T = unknown ).   % a vector's element (0.162)
+ccl_type_of(index(A, I), T) :- !, ccl_type_of(A, AT), ccl_resolve_type(AT, AT1), ( ( AT1 = ptr(_, T0) ; AT1 = arr(_, T0) ) -> ccl_unref(T0, T1), ccl_own_object(T1, T) ; AT1 = base(_, [vec(_, _, T0)]) -> T = T0 ; AT1 \== unknown, ccl_unref(AT1, AT2), ccl_is_integer(AT2), ccl_type_of(I, IT), IT \== unknown, ccl_unref(IT, IT1), ccl_resolve_type(IT1, IT2), ( IT2 = ptr(_, _) ; IT2 = arr(_, _) ) -> ccl_type_of(index(I, A), T) ; T = unknown ).   % (`1[p]' too, 1.6.296)   % a vector's element (0.162)
 ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( ET1 = fn(_, _, _) -> T = ET1 ; ( ET1 = ptr(_, T0) ; ET1 = arr(_, T0) ) -> ccl_unref(T0, T1), ccl_own_object(T1, T) ; T = unknown ).
 %% C++ (M6): a reference is the thing it refers to wherever a value is asked;
 %% a qualified name is its bare name (a namespace flattens); the casts, new

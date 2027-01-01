@@ -346,7 +346,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - THE LISTS' GATE, `test/lists.sh`, HOLDS A PROGRAM A LINE TO CLANG'S OWN RUN: `test/c/GROUP/AREA/LIST` has the lines
   `TOPIC|MODE|FILE|FLAGS`, a `.c` for cicilang and clang, a `.cpp` for cicilang++ and clang++ over libc++, and the lines of
   one topic are one line of the gate. The modes: `w`, the words and the exit status of `-fsyntax-only`; `l`, those of `-c`;
-  `r`, the program built and run, its words, output and exit status; `k`, the words twice over the user's store, then the
+  `n`, the errors alone and the exit status of `-fsyntax-only`, for an ill-formed program of many calls (1.6.295); `r`, the program built and run, its words, output and exit status; `k`, the words twice over the user's store, then the
   run; `e` and `f`, where clang cannot judge -- ccllib, the language's own forms, the safe part --, the program's output
   and a refusal's words held to `NAME.expect`. A probe that was written for a rule is a line here and needs no check of
   the driver gate and no kept output, so nothing that clang says can be copied wrong. `LISTS_ONLY='ERE'` runs the lines

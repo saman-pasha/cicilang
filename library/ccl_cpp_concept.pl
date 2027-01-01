@@ -18,7 +18,7 @@ cpp_satisfied(tmpl(N, Args0)) :- cpp_variable_template(N), !, cpp_targ_values(Ar
 cpp_satisfied(tmpl(C, Args)) :- !, cpp_concept_holds(C, Args).
 cpp_satisfied(id(C)) :- atom(C), '$cpp_concept'(C, _), !, cpp_concept_holds(C, []).
 cpp_satisfied(requires_expr(Ps0, Reqs)) :- !,
-    cpp_plain_params(Ps0, Ps), cpp_in_frame(( ccl_declare_params(Ps), catch(cpp_requirements_hold(Reqs), error(not_lowered(_), _), fail) )).   % a refusal inside a requirement is the requirement not met (SFINAE), never the program's error
+    cpp_plain_params(Ps0, Ps), ( nb_getval('$cpp_making', []) -> G = cpp_requirements_hold(Reqs) ; G = cpp_softly(cpp_requirements_hold(Reqs)) ), cpp_in_frame(( ccl_declare_params(Ps), catch(G, error(not_lowered(_), _), fail) )).   % a refusal inside a requirement is the requirement not met (SFINAE), never the program's error
 cpp_satisfied(E) :- nb_getval('$cpp_in_lib', no), cpp_void_sized(E, _), !, fail.   % a void's or a function's size (1.6.219): `sizeof(T) <= 4' of a void was GNU's 1, and the concept held
 %% ... AN ATOM OF ANOTHER TYPE THAN bool IS ILL-FORMED, NO ANSWER ([temp.constr.atomic]/3; 1.6.291): `concept E = T::v;' over a `static constexpr int v = 1' held
 cpp_satisfied(E) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_atom_off', yes), catch(cpp_atom_unbool(E, T), _, fail), !, throw(error(not_lowered(atomic_not_bool(T)), _)).
@@ -27,6 +27,8 @@ cpp_satisfied(E) :- ( ccl_const_eval(E, V) -> V =\= 0 ; cpp_req_ctx(X), catch(cp
 %% expression, and its evaluation is manifestly constant-evaluated, [expr.const]/20): libc++ 18's chrono inserter of a
 %% `sys_time<_Duration>' requires `_Duration{1} < days{1}', a call of duration's `operator<' over two temporaries, which
 %% ccl_const_eval/2 alone does not fold, so the constraint was refused and no inserter took a time point of seconds
+%% ... A SUBSTITUTION'S CONTEXT (1.6.296; [temp.deduct]/8): what clang warns of elsewhere as an extension of its own makes the substitution fail there (a word marked SFINAEFailure)
+cpp_softly(G) :- ( nb_current('$cpp_soft', S0) -> true ; S0 = no ), nb_setval('$cpp_soft', yes), ( catch(G, E, ( nb_setval('$cpp_soft', S0), throw(E) )) -> nb_setval('$cpp_soft', S0) ; nb_setval('$cpp_soft', S0), fail ).
 cpp_concept_known(N) :- atom(N), ( '$cpp_concept'(N, _) -> true ; cpp_hdr_join_concept(N) ).
 cpp_hdr_join_concept(N) :- cpp_hdr_join(N), '$cpp_concept'(N, _), !.
 cpp_concept_holds(C, Args) :-
@@ -34,7 +36,7 @@ cpp_concept_holds(C, Args) :-
     cpp_types(Args, Args1),
     (   ground(Args1), '$cpp_ccm'(C, A0, R0), A0 == Args1 -> R0 == yes                              % A CONCEPT'S SATISFACTION IS REMEMBERED (0.112), as C++ caches it ([temp.constr.atomic]: one answer per arguments, a second one ill-formed): libc++'s ranges asked 3463 concept-ids of 97 kinds in one build -- `same_as<I &, I &>' 552 times
     ;   once('$cpp_concept'(C, concept(TPs, E))), cpp_bind_targs(TPs, Args1, B), cpp_subst(E, B, E1),
-        ( cpp_concept_asked(C, Args1, E1) -> R = yes ; cpp_trace(concept_unsatisfied(C, Args1)), R = no ),   % a concept's body is at namespace scope, never the asking class's -- nor the asking function's (0.182, above)
+        ( cpp_softly(cpp_concept_asked(C, Args1, E1)) -> R = yes ; cpp_trace(concept_unsatisfied(C, Args1)), R = no ),   % a concept's body is at namespace scope, never the asking class's -- nor the asking function's (0.182, above)
         ( ground(Args1) -> assertz('$cpp_ccm'(C, Args1, R)) ; true ),
         R == yes ).   % the concept that failed is named under the trace (0.109)
 cpp_concept_asked(C, Args, E) :- ( nb_current('$cpp_atom_off', O) -> true ; O = no ), b_setval('$cpp_atom_off', no), cpp_concept_asked_(C, Args, E), b_setval('$cpp_atom_off', O).
@@ -87,7 +89,7 @@ cpp_lazy_viable(C, ctor(_, Qs, Ps, _, _)) :- !, cpp_method_viable(C, Qs, Ps).
 cpp_lazy_viable(C, method(_, Qs, _, _, Ps, _, _)) :- !, cpp_method_viable(C, Qs, Ps).
 cpp_lazy_viable(_, _).
 cpp_method_viable(C, Qs, Ps) :- ( memberchk(requires(R), Qs) -> cpp_member_req_holds(C, Qs, Ps, R) ; true ).
-cpp_member_req_holds(C, Qs, Ps, R) :- cpp_this_type(C, Qs, ThisT), cpp_plain_params(Ps, Ps1), cpp_req_ctx(X0),
+cpp_member_req_holds(C, Qs, Ps, R) :- cpp_this_type(C, Qs, ThisT), cpp_in_class(C, cpp_plain_params(Ps, Ps1)), cpp_req_ctx(X0),   % (its parameters' types are its class's, 1.6.296: `S(S<!C> s) requires C' of a member template)
     nb_setval('$cpp_req_ctx', C),
     ( catch(cpp_isolated(cpp_in_class(C, ( ccl_scope_push, ccl_declare_params([param(ThisT, this)|Ps1]), cpp_satisfied(R), ccl_scope_pop ))), E, ( nb_setval('$cpp_req_ctx', X0), cpp_trace(member_req_error(C, E)), fail ))
     ->  nb_setval('$cpp_req_ctx', X0)

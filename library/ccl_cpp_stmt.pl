@@ -484,7 +484,7 @@ cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret
 %% x; }' is taken --; below C++23 it is an lvalue, the first taken and the second `rvalue reference to type 'int' cannot bind to
 %% lvalue of type 'int'', as clang++ 23 has each
 cpp_stmt_(_, return(_, E), _) :- nb_getval('$cpp_in_lib', no), nonvar(E), E \== none, nb_getval('$cpp_ret', Ret), Ret \== none, cpp_return_ref_check(Ret, E), fail.
-cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_getval('$cpp_ret', Ret0), Ret0 \== none -> cpp_ref_call_value_check(Ret0, E0), ( cpp_implicitly_movable(E) -> H0 = local ; H0 = copy ), cpp_value_copied_check(Ret0, E0, H0) ; true ),   % a call's class value for a reference result (1.6.134)
+cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E00), ( nb_getval('$cpp_ret', RetV), RetV \== none, cpp_via_derived(RetV, E00, E0) -> true ; E0 = E00 ), ( nb_getval('$cpp_ret', Ret0), Ret0 \== none -> cpp_ref_call_value_check(Ret0, E0), ( cpp_implicitly_movable(E) -> H0 = local ; H0 = copy ), cpp_value_copied_check(Ret0, E0, H0) ; true ),   % a call's class value for a reference result (1.6.134)
     cpp_enum_raw_call(E, cpp_return_int_ptr(E0)), ( nb_getval('$cpp_ret', Ret1), Ret1 \== none, cpp_derived_prvalue(Ret1, E0, _) -> E1 = E0 ; cpp_temp_elide(E0, E1) ), ( nb_getval('$cpp_ret', Ret9), Ret9 \== none, cpp_class_of_type(Ret9, _) -> cpp_copy_init_users(returning, Ret9, E1, L) ; true ),   % (a value that no constructor takes, 1.6.214)
     (   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), cpp_copy_init_conv(returning, Ret, C, [E1], [E2a]), E2a \== E1   % A RETURN IS A COPY-INITIALIZATION (1.6.114; [over.match.copy]/1.2):
     ->  E2 = E2a                                                                                   % the value's conversion function to the class where no constructor takes its class as it is (cpp_copy_init_conv/5)
@@ -1391,6 +1391,7 @@ cpp_stmts(Ctx, [typedef(L, Vs)|Ss], Ts) :- !,
 cpp_stmts(Ctx, [using(L, U)|Ss], Ts) :- cpp_cplxlit_using(U, Sx), \+ cpp_cplxlit_covered(Sx), !, cpp_with_cplxlit(Sx, cpp_stmts(Ctx, [using(L, U)|Ss], Ts)).   % ... and in a BLOCK, to its end (0.179)
 cpp_stmts(Ctx, [using(_, U)|Ss], Ts) :- cpp_relops_using(U, Ops), !, cpp_with_relops(Ops, cpp_stmts(Ctx, Ss, Ts)).   % std::rel_ops in a BLOCK (0.136): in force to the block's end
 cpp_stmts(_, [S|_], _) :- ( S = using(_, _) ; S = declare(_, base(_, [class(_, _, _, _)])) ), cpp_block_check(S), fail.   % (1.6.214)
+cpp_stmts(Ctx, [using(_, U)|Ss], Ts) :- cpp_op_using(U, Us), !, cpp_with_usings(Us, cpp_stmts(Ctx, Ss, Ts)).   % an operator of the program's, whose lookup ends in the block (1.6.296)
 cpp_stmts(Ctx, [using(_, U)|Ss], Ts) :- cpp_hdr_using(U, Us), !, cpp_with_usings(Us, cpp_stmts(Ctx, Ss, Ts)).   % a header namespace's names in a BLOCK (0.160): in force to the block's end
 cpp_stmts(Ctx, [declaration(_, extern, _, [var(N, _, none)])|Ss], Ts) :- atom(N), cpp_hidden_global([global], N, T), !,   % ... and a block's `extern int id;' inside the scope of a local id (1.6.214; [basic.link]/6), which named the local, with no word
     cpp_glob_alias(N, T, G), cpp_hid_list(Ss, [N-G], Ss1), cpp_stmts(Ctx, Ss1, Ts).
@@ -1591,6 +1592,7 @@ cpp_relops_ns(scoped(P, rel_ops)) :- is_list(P).
 %% directive, `name(Path, N)' for a declaration), a bare call of a name keyed there takes the key first and the bare name's own road
 %% if the key's candidates refuse, as a keyed qualified call does (cpp_call). `using namespace std;' brings nothing: std's names are
 %% the outermost, the bare ones; a declaration of a CLASS keeps the block rule above.
+cpp_op_using(name(scoped(Path, operator(Op))), [op(Op, Sg)]) :- nb_getval('$cpp_in_lib', no), atom(Op), is_list(Path), findall(S, ( member(S, Path), atom(S), S \== global ), Sg), ( catch('$cpp_op_ns'(_, _, P), _, fail), ( Sg == [] -> P == [] ; append(_, Sg, P) ) -> true ).
 cpp_hdr_using(namespace(Q), [ns(Segs)]) :- \+ cpp_relops_ns(Q), cpp_using_ns_segs(Q, Segs0), Segs0 \== [], ( Segs0 = [global|Segs] -> true ; Segs = Segs0 ), Segs \== [], Segs \== [std], !.
 cpp_hdr_using(name(scoped(Path, N)), [name(Path, N)]) :- atom(N), is_list(Path), Path \== [], Path \== [std], cpp_ns_key(Path, N, K), K \== N,
     once(( cpp_hdr_item(K, I), ( cpp_fn_item(I, _) ; I = template(_, _, I2), cpp_fn_item(I2, _) ; I = declaration(_, _, _, [var(_, T, _)]), T \= fn(_, _, _) ) )), !.
@@ -1995,6 +1997,8 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- cpp_own_braces(T, 
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), compound(I), nb_current('$cpp_in_lib', no), cpp_self_path(I, N), \+ ( cpp_type(T, TF), cpp_fn_target(TF, _), cpp_set_vars([var(N, T, I)], _) ),   % (a function template's instance by the pointer's type, below; 1.6.214)
     ( cpp_self_calls(I, Ctx, N), catch(cpp_self_walk(I, Ctx, N, I1), error(not_lowered(_), _), fail) -> true ; cpp_self_declared(I, Ctx, N, T, I1) -> true ; cpp_self_init(I, Ctx, N, I1), I1 \== I ), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, init([item([], V)]))|Vs], Pieces) :- nb_current('$cpp_in_lib', no), cpp_hidden_copy(T, V), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, V)|Vs], Pieces).   % `P c{p}' of a class that is no aggregate for a private member alone (1.6.196)
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor([X]))|Vs], Pieces) :- nb_getval('$cpp_in_lib', no), atom(N), nonvar(X), X \= init(_), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), \+ ( cpp_class(C, cls(_, _, MsC, _, _, _)), memberchk(ctor(_, _, _, _, _), MsC) ), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), cpp_quiet_type(Ctx, X, _, TX), TX \== unknown, ccl_unref(TX, TX1), cpp_class_of_type(TX1, D), D \== C, \+ cpp_lib_class(D), cpp_converts_out(D), \+ cpp_derives(D, C),   % `P t(r);' of an aggregate (1.6.296, cpp_via_derived/3)
+    catch(cpp_unevaluated(( cpp_expr(Ctx, X, X0), cpp_via_derived(T, X0, _) )), _, fail), !, cpp_expr(Ctx, X, X1), cpp_via_derived(T, X1, X2), cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, '$cpp_walked'(X2))|Vs], Pieces).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), Sto \== typedef, cpp_direct_conv(Ctx, T, I, X), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, ccast(static, T, X))|Vs], Pieces).   % `bool b(v);' over an explicit `operator bool()' (1.6.214; [dcl.init.general]/16.7)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_made(Ctx, T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `const K &k = x;' over a `K(int)' (1.6.214)
 cpp_decl_pieces(Ctx, L, _, _, [var(N, T, I)|_], _) :- atom(N), nonvar(T), T = ref(_, _), cpp_ref_unmade(Ctx, T, I, W), !, ( cpp_ref_del_conv(Ctx, T, I, W1) -> cpp_refuse(L, W1) ; cpp_refuse(L, fault(W)) ).
@@ -3324,6 +3328,7 @@ cpp_member_from(MT, Place, init(Items), L, [S|Rest], Rest) :- cpp_class_of_type(
 %% move constructor runs for it (it moved, and a program that counts its moves printed one more than C++17 does). The constructor call that built the temporary (cpp_temporary) is retargeted from the temporary to the
 %% member and the temporary is no more (cpp_prvalue_in_place): the object is never moved, so a class that holds its own address (std::list's sentinel, std::function's small buffer) stays whole -- a bitwise copy of
 %% the temporary was this rule's first form, and `Wrap<std::list<int>>{std::list<int>{1, 2}}' freed an invalid pointer. A call that returns the class keeps the constructor road below.
+cpp_member_from(MT, Place, E, L, Inits, Rest) :- E \= init(_), cpp_via_derived(MT, E, E1), !, cpp_member_from(MT, Place, E1, L, Inits, Rest).   % (1.6.296)
 cpp_member_from(MT, Place, E, L, [S|Rest], Rest) :- E \= init(_), cpp_class_of_type(MT, MC), cpp_class_of_type_of(E, MC), cpp_prvalue_in_place(E, Place, S), !.   % an aggregate class's too (0.206)
 cpp_member_from(MT, Place, E, L, [expr(L, born(P1, E1))|Rest], Rest) :- cpp_class_of_type(MT, MC), ( cpp_has_ctors(MC) -> true ; cpp_dtor(MC, _) ), cpp_born_elided(E, MC, E1), !, cpp_init_place(MT, Place, P1).   % a call's prvalue is the member (1.6.196), and a conditional's of a class with a destructor alone (1.6.214)
 cpp_member_from(MT, Place, E, L, Inits, Rest) :- E \= init(_), cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC), cpp_sliced(MT, E, E1), !, cpp_member_from(MT, Place, E1, L, Inits, Rest).
@@ -3499,6 +3504,7 @@ cpp_copies_(_, [], []).
 %% A BRACED ARGUMENT TO A SCALAR PARAMETER is its one item, or the type's zero when empty ([dcl.init.list]/3; 0.93):
 %% `int p = {}' is how libc++'s ranges write a defaulted count or predicate at C++20, and as an argument `init([])'
 %% reached the lowering as an aggregate of nothing -- garbage where C++ has 0
+cpp_copies_([P|Ps], [A|As], Bs) :- nonvar(A), A \= init(_), nb_getval('$cpp_in_lib', no), ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_via_derived(PT, A, A1), !, cpp_copies_([P|Ps], [A1|As], Bs).   % (1.6.296)
 cpp_copies_([P|Ps], [I|As], Bs) :- nonvar(I), I = init([item(_, _)]), ( P = param(PT, _) ; P = param(PT, _, _) ), ccl_unref(PT, PT1), cpp_own_braces(PT1, I, E), !, cpp_copies_([P|Ps], [E|As], Bs).   % `f({ a })' of the parameter's own aggregate (1.6.196)
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, A1), !, ( Items = [item(_, X)] -> length(Ps, NPs), ( ( PT = ref(_, R0) ; PT = rref(_, R0) ) -> ir_unqual(R0, PN) ; PN = PT ), cpp_item_at(X, cpp_narrow_check(PN, X)),   % (the narrowing before the braces' own word, 1.6.219, cpp_rc_braces/5)
         ( ( PT = ref(_, _) ; PT = rref(_, _) ) -> true ; cpp_braced_warn(arg(NPs), X) ) ; true ),   % a reference's temporary says none (1.6.196)
