@@ -2544,7 +2544,8 @@ cpp_c_headers(Units) :- ( ( '$cpp_fn'(N, _, _, _, _) ; member(unit(Is), Units), 
 %% emitted by the bare name, LLVM's `invalid redefinition of function 'swap''. Each friend joins its name's set (cpp_note_friend_fns/1),
 %% and a name that a class template defines a friend by is an overload set from the first (cpp_fn_overloaded/1): an instance is
 %% made after the functions that another one's friend stands beside are named
-cpp_note_friend_sets(Units) :- findall(N-K, ( member(unit(Is), Units), cpp_friend_def(Is, one, N, K) ), L), findall(N, member(N-many, L), Ms0), sort(Ms0, Ms), forall(member(N, Ms), assertz('$cpp_friend_set'(N))), findall(N, member(N-_, L), Ns0), sort(Ns0, Ns), nb_setval('$cpp_friend_names', Ns).
+cpp_note_friend_sets(Units) :- findall(N-K, ( member(unit(Is), Units), cpp_friend_def(Is, one, N, K) ), L), findall(N, member(N-many, L), Ms0), sort(Ms0, Ms), forall(member(N, Ms), assertz('$cpp_friend_set'(N))), findall(N, member(N-_, L), Ns0), sort(Ns0, Ns), nb_setval('$cpp_friend_names', Ns),
+    ( member(N1, Ns), \+ cpp_c_name(N1) -> cpp_lib_names_load(Units), forall(( member(N, Ns), \+ memberchk(N, Ms), cpp_lib_declares(N) ), assertz('$cpp_friend_set'(N))) ; true ).   % ... and one of a library function's name (1.6.294): `auto x = size(s);' over a friend `int size(const S &)' beside <iterator> had the type of std::size, `decltype(__c.size())'
 %% ... and those that no other function of the file has, a name that argument-dependent lookup alone finds (cpp_friend_unfound/2)
 cpp_note_friend_only :- nb_getval('$cpp_friend_names', Ns), ( Ns == [] -> true ; findall(S, ( '$cpp_fn'(K, _, _, _, _), atom(K), ( S = K ; atomic_list_concat([_, _|_], '.', K), atomic_list_concat(Ps, '.', K), append(_, [S], Ps) ) ), Ss), forall(( member(N, Ns), \+ memberchk(N, Ss), \+ cpp_c_any(N) ), assertz('$cpp_friend_only'(N))) ).
 cpp_friend_def(Is, K0, N, K) :- is_list(Is), member(I, Is), cpp_friend_def_(I, K0, N, K).

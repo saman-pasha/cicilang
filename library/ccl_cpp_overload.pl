@@ -98,6 +98,8 @@ cpp_declares_name(C, M) :- atom(M), cpp_class(C, cls(_, _, Ms, _, _, _)), member
 %% int m(T)' beside `int m(int)' called the second. The program's own class's; a plain member that takes them exactly stands before every template
 %% ... AND THE TWO SETS ARE RANKED AS ONE (1.6.219), as a free function's are (cpp_set_ranked/3): `s.m(n, 1.f)' of `int m(N, int)' beside `template <class T> int m(T, double)'
 %% is the template's, and `s.f(m, 1)' of `int f(N, int)' beside `f(T, char)', each better at an argument, was the plain one's with no word
+%% ... and of the program's class that the library calls (1.6.294): `std::invoke(F{}, std::string("x"))' and std::visit over `int operator()(const C &) const' beside `template <class T> int operator()(T &&) const' called the first
+cpp_member_template_wins(C, M, Cands, Args, K) :- nb_getval('$cpp_in_lib', yes), atom(C), \+ cpp_lib_class(C), Args \== [], catch('$cpp_mt'(C, M, _, _), _, fail), !, cpp_as_lib(no, cpp_member_template_wins(C, M, Cands, Args, K)).
 cpp_member_template_wins(C, M, _, Args, Q0-P0) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Args \== [], findall(X, ( catch('$cpp_mt'(C, M, TPs, Mem), _, fail), X = TPs-Mem ), Ts), Ts \== [],
     cpp_member_holding(Ts, C, [], Args, Hs), Hs \== [], cpp_ics_left(Hs, Args, Hs2), cpp_most_special_member(C, Hs2, H), H = h(_, _, method(L, QT, _, _, _, _, _), _, _),
     cpp_class_cmps(C, P0, H, Args, Rs0), ( memberchk(static, Q0) -> Rs = Rs0 ; memberchk(static, QT) -> Rs = Rs0 ; cpp_cv_set(Q0, S0), cpp_cv_set(QT, S1), ( S0 == S1 -> Rs = Rs0 ; subtract(S0, S1, []) -> Rs = [better|Rs0] ; subtract(S1, S0, []) -> Rs = [worse|Rs0] ) ), !,

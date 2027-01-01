@@ -4000,6 +4000,9 @@ cpp_abs_ambiguous(A) :- catch(( cpp_arg_type(A, T0), T0 \== unknown, ccl_unref(T
 %% call comes as `scoped(...)' and asks no argument's namespace ([basic.lookup.argdep]/1)
 cpp_call_adl(Ctx, paren_callee(F), As, E) :- !, cpp_call_one(Ctx, F, As, E).   % `(g)(a)' looks in no argument's namespace (1.6.22, the reader's paren_callee/1)
 cpp_call_adl(_, '$fn_key'(K), As, E) :- !, cpp_without_using(K, cpp_qualified_name(K, cpp_adl_call(K, As, E0))), cpp_global_callee(E0, E).   % (cpp_range_callee/2)
+%% ... AND A HIDDEN FRIEND OF THE PROGRAM'S CLASS THAT THE LIBRARY CALLS BY ITS BARE NAME (1.6.294; [basic.lookup.argdep]/4.2): std::ranges::swap over `friend void swap(P &, P &)' of a class exchanged the objects itself,
+%% and std::ranges::size and begin over the friends `size', `begin' and `end' were refused
+cpp_call_adl(Ctx, id(F0), As, E) :- atom(F0), nb_current('$cpp_friend_names', Ns), Ns \== [], cpp_bare_name(F0, F), memberchk(F, Ns), ( nb_getval('$cpp_in_lib', yes) -> true ; F0 \== F, \+ catch('$cpp_own_ns'(F0, _), _, fail) -> true ; atom(Ctx), Ctx \== none, cpp_lib_class(Ctx) ), cpp_friend_called(F, As, Ps), !, cpp_fn_defined(F, Ps, D), cpp_free_call(F, Ps, D, As, E).
 cpp_call_adl(_, F0, _, _) :- nb_current('$cpp_amb_any', yes), cpp_amb_in(F0, SN), !, cpp_amb_refuse(SN).
 cpp_call_adl(_, id(F), As, _) :- cpp_adl_missed(F, As, W), !, cpp_refuse_prog(W).   % (1.6.282)
 cpp_call_adl(_, id(F), As, E) :- atom(F), cpp_dep_adl_only(F, As, Ks), !, ( member(K, Ks), catch(cpp_adl_call(K, As, E0), error(not_lowered(_), _), fail) -> E = E0 ; nb_current('$cpp_line', L), cpp_refuse_prog(dep_unfound(F, L)) ).
@@ -4015,6 +4018,7 @@ cpp_call_adl(Ctx, F, As, E) :- F = scoped(_, N0), atom(N0), nb_current('$cpp_blk
     ( catch(cpp_call_one(Ctx, F, As, E), X, ( nb_setval('$cpp_blkfns', B0), throw(X) )) -> nb_setval('$cpp_blkfns', B0) ; nb_setval('$cpp_blkfns', B0), fail ).
 cpp_call_adl(Ctx, F, As, E) :- F = scoped(_, N0), atom(N0), !, cpp_call_one(Ctx, F, As, E).
 cpp_call_adl(Ctx, F, As, E) :- cpp_call(Ctx, F, As, E).
+cpp_friend_called(F, As, Ps) :- length(As, N), member(A, As), cpp_adl_arg_class(A, C), atom(C), \+ cpp_lib_class(C), catch('$cpp_friend_inst'(C, Fs), _, fail), member(function(_, _, _, F, Ps, _, _), Fs), is_list(Ps), cpp_arity_fits(Ps, N), \+ cpp_params_lref_misfit(Ps, As, _), cpp_args_fit(Ps, As), !.
 cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(N), _, fail), \+ cpp_member_scope(Ctx, N),
     member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_ns(C, P), cpp_ns_key(P, N, K), K \== F, !.
 cpp_call_one(Ctx, F, As, E) :- nb_getval('$cpp_in_lib', no), !,
@@ -4329,6 +4333,11 @@ cpp_written_alloc(Op, [size, ptr], [_, P], cast(ptr([], base([], [void])), P)) :
 cpp_written_alloc(Op, [ptr, ptr], _, cast(base([], [void]), int(0))) :- memberchk(Op, [delete, 'delete[]']), !.
 cpp_written_alloc(Op, Ks, As, E) :- cpp_alloc_sym(Op, Ks, F), !, cpp_copies(call(id(F), As), E).
 cpp_written_alloc(Op, _, As, E) :- length(As, N), length(Qs, N), cpp_free_operator(Op, Qs, Set), cpp_call(none, id(Set), As, E).
+%% what a pointer to a member function does not take of an invocation's object and arguments ([func.require]/1)
+cpp_invoke_unfit(F, O, As, W) :- catch(( cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, MT)), ccl_resolve_type(MT, fn(_, Ps, VQ)) ), _, fail),
+    (   \+ catch(cpp_invoke_object(O, C, _, _), _, fail) -> cpp_arg_type(O, OT), OT \== unknown, W = invoke_object(C)
+    ;   cpp_fn_q(VQ, V, _), length(Ps, N), length(As, M), ( M < N, W0 = too_few_args(N, M) ; M > N, V \== true, W0 = too_many_args(N, M) ) -> W = W0
+    ;   \+ cpp_args_fit(Ps, As), W = invoke_object(C) ).
 %% nothing here is evaluated at compile time, so a run-time answer is the true one
 cpp_builtin_call('__builtin_source_location', [], E) :- !, cpp_srcloc(E).   % the place of the call whose default argument it is: std::source_location::current() (0.166, below)
 cpp_builtin_call(B, [], E) :- cpp_srcloc_builtin(B, K), !, cpp_srcloc_value(K, B, E).   % clang's `__builtin_FILE()', `__builtin_LINE()' and kin: the same place (0.201, below; glibc's `assert')
@@ -4340,6 +4349,7 @@ cpp_builtin_call('__builtin_invoke', [F, O], E) :-        % A POINTER TO A DATA 
     cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, MT)), MT \= fn(_, _, _), !,
     (   cpp_invoke_object(O, C, P, Const-Cat), cpp_memptr_read(P, F, E0) -> cpp_invoke_result(Const, Cat, E0, E)
     ;   cpp_refuse(0, invoke_object(C)) ).                    % an argument that is no object of the class (or derived) and no pointer to one: not invocable, which a detection reads
+cpp_builtin_call('__builtin_invoke', [F, O|As], _) :- cpp_invoke_unfit(F, O, As, W), !, cpp_refuse(0, W).   % ... that takes the object and the arguments (1.6.294), which a detection reads: `std::is_invocable_v<void (P::*)(), int>' and `<void (P::*)(), P &, int>' held, and `std::jthread(&P::loop, this)' handed its stop_token to a loop that has no parameter
 cpp_builtin_call('__builtin_invoke', [F, O|As], E) :- cpp_memptr_call(F, O, As, E), !.   % ... and a POINTER TO MEMBER as the callee is `(obj.*pm)(args...)': std::invoke and std::mem_fn are written on it
 cpp_builtin_call('__builtin_invoke', [F|As], E) :- !, cpp_call(none, F, As, E).   % clang's __builtin_invoke(f, args...) is std::invoke: the callee applied to the arguments (a callable object through its operator(), a function by name); libc++'s __invoke_result asks it under a decltype
 cpp_builtin_call('__builtin_is_constant_evaluated', [], E) :- !, ( nb_getval('$cpp_in_lib', no) -> E = call(id('__builtin_is_constant_evaluated'), []) ; E = bool(false) ).   % the program's stays a call (1.6.218): true to the evaluator of a constant (cpp_const_fold/2), false to the lowering
