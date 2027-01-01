@@ -1434,7 +1434,7 @@ cpp_ud_fault_(C, _, K, _, N, W) :- catch(cpp_class_l(K, _), _, fail), catch(( cp
 cpp_ud_class(P, K) :- ( catch(cpp_scope_class(P, K), _, fail), atom(K), catch(cpp_class_l(K, _), _, fail) -> true ; last(P, K), atom(K), catch(ccl_tag(K, Ms), _, fail), is_list(Ms) ), !.
 cpp_ud_has(K, N) :- ( catch(cpp_class_l(K, _), _, fail) -> catch(cpp_has_member(K, N), _, fail) ; catch(ccl_tag(K, Ms), _, fail), ck_sub_term(M, Ms), compound(M), arg(2, M, N1), N1 == N ), !.
 cpp_ud_ctor(_, '$base_ctor') :- !.   % (a template's `using T::T', named so for each instance, cpp_using_ctor_named/4)
-cpp_ud_ctor(P, N) :- last(P, Q), ( Q == N -> true ; nonvar(Q), Q = tmpl(Q1, _), Q1 == N ).
+cpp_ud_ctor(P, N) :- last(P, Q), ( Q == N -> true ; nonvar(Q), Q = tmpl(Q1, _), Q1 == N -> true ; atom(Q), atom(N), cpp_own_name(Q, N) ).   % (a class of a second namespace by its key, 1.6.295: `namespace b { struct B : A { using A::A; }; }' beside `a::A' was `no member named 'A' in 'b::A'')
 cpp_ud_base(C, Bs, K) :- ( catch(cpp_derives(C, K), _, fail) -> true ; is_list(Bs), member(base(_, B0), Bs), ( nonvar(B0), B0 = virtual(B1) -> true ; B1 = B0 ), ( atom(B1) -> K1 = B1 ; catch(cpp_class_of_type(base([], [typedef(B1)]), K1), _, fail) ), ( K1 == K -> true ; catch(cpp_derives(K1, K), _, fail) ) ), !.
 %% ... AND A CLASS'S (1.6.214): a member or a base that a constructor initializes twice ([class.base.init]/9), an override of another result ([class.virtual]/8), a
 %% base written twice ([class.mi]/3), an operator's operands, a method's defaults, a using-declaration of no class's member, a copy constructor that takes

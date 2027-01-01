@@ -113,12 +113,16 @@ cpp_ics_list(b(_, class(C)), PT, Vs, A, M, S) :- !,
     (   Vs = [v(U, Ct, X, AT, A1)], U = b(_, class(D)), ( D == C -> true ; cpp_derives(D, C) ) -> cpp_ics_of(b([], class(C)), PT, v(U, Ct, X, AT, A1), M, S)
     ;   catch('$cpp_inst'(C, inst(initializer_list, [E])), _, fail) -> cpp_ics_type(E, NE), cpp_ics_each(Vs, NE, E, M, Ss), cpp_ics_worst(Ss, S0), ( S0 == none -> S = none ; S = il(S0) )
     ;   \+ cpp_lib_class(C), \+ cpp_ics_closure(C), ( M \== user -> S = none
-        ; ( catch(cpp_aggregate_class(C), _, fail) -> true ; \+ catch(cpp_class(C, _), _, fail) ) -> A = init(Is), ( cpp_list_bad(base([], [typedef(C)]), value, Is, Fs), \+ cpp_ics_narrows(Fs) -> S = none ; catch(cpp_default_ctor_fault(base([], [typedef(C)]), init(Is), _), _, fail) -> S = none ; S = user(agg(C), std(c(1, id), val, b([], class(C)))) )
+        ; ( catch(cpp_aggregate_class(C), _, fail) -> true ; \+ catch(cpp_class(C, _), _, fail) ) -> A = init(Is), ( cpp_ics_agg_unfit(base([], [typedef(C)]), Is) -> S = none ; cpp_list_bad(base([], [typedef(C)]), value, Is, Fs), \+ cpp_ics_narrows(Fs) -> S = none ; catch(cpp_default_ctor_fault(base([], [typedef(C)]), init(Is), _), _, fail) -> S = none ; S = user(agg(C), std(c(1, id), val, b([], class(C)))) )
         ; cpp_ics_list_ctor(C, Vs, A, S) ) ).
 cpp_ics_list(a(N, E), _, Vs, _, M, S) :- !, length(Vs, K), ( N == none -> true ; K =< N ), cpp_ics_each(Vs, E, none, M, Ss), cpp_ics_worst(Ss, S).
 cpp_ics_list(T0, PT, Vs, _, M, S) :- cpp_ics_bare(T0, T), ( Vs == [] -> S = std(c(1, id), val, T) ; Vs = [V], V \= v(list, _, _, _, _) -> cpp_ics_of(T, PT, V, M, S) ; S = none ).
 %% ... a list whose faults are narrowing conversions alone initializes the aggregate for the choice ([over.ics.list]/8, [dcl.init.list]/7): the function that is chosen is refused by them
-cpp_ics_narrows(Fs) :- \+ ( member(F, Fs), \+ ( F = p(_, T, V), \+ catch(cpp_int_ptr_words(value, T, V, _), _, fail), catch(cpp_narrow_words(T, V, _), _, fail) ) ).
+cpp_ics_narrows(Fs) :- \+ ( member(F, Fs), \+ ( F = p(_, T, V), \+ catch(cpp_int_ptr_words(value, T, V, _), _, fail), \+ cpp_ics_unfit(T, V), catch(cpp_narrow_words(T, V, _), _, fail) ) ).
+cpp_ics_unfit(T, V) :- nonvar(V), V \= init(_), cpp_ics_arg(V, X), cpp_ics_type(T, N), cpp_ics_of(N, T, X, user, S), !, S == none.
+%% ... an item at its own member that the member's type is not made of: `{nullptr}' makes no aggregate of an int (an item whose braces are elided is not asked)
+cpp_ics_agg_unfit(T, Is) :- is_list(Is), cpp_bad_kind(T, parts(_, Ts)), cpp_ics_agg_walk(Ts, Is).
+cpp_ics_agg_walk([T|Ts], [item(D, V)|Is]) :- ( D == [] ; D == none ), !, cpp_bad_kind(T, K), ( V = init(Js) -> ( K = parts(_, _), cpp_ics_agg_unfit(T, Js) -> true ; cpp_ics_agg_walk(Ts, Is) ) ; K = parts(_, _) -> fail ; cpp_ics_unfit(T, V) -> true ; cpp_ics_agg_walk(Ts, Is) ).
 cpp_ics_list_one(T, [V], V) :- V = v(U, _, _, _, _), U \== list, cpp_ics_related(T, U), !.
 cpp_ics_rebound(std(C, _, _), B, T, std(C, B, T)) :- !.
 cpp_ics_rebound(user(F, std(C, _, _)), B, T, user(F, std(C, B, T))) :- !.
@@ -181,7 +185,7 @@ cpp_ics_fn_cmp(cv(_, _, _, O), ct(_, _, S), R) :- !, cpp_ics_cmp(O, S, R).
 %% THE CONVERSION FUNCTIONS of a class that an argument V of it may call, no explicit one, a base's that the class does not write again: cf(cv(C, CT, Q, ObjectSequence), ResultType); a class with a conversion
 %% template, and a library's, is not told
 cpp_ics_convs(D, V, Cs) :- \+ cpp_lib_class(D), \+ ( cpp_ics_closure(D), cpp_generic_closure(D) ), \+ ( cpp_ics_scope(D, E), catch('$cpp_mt'(E, operator(conv(_)), _, _), _, fail) ), V = v(U, Cat, _, _, _), cpp_ics_top(U, CV, _),
-    findall(k(E, CT, Qs), ( cpp_ics_scope(D, E), cpp_class(E, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(E, Qs), \+ memberchk(deleted, Qs), cpp_conv_ct(E, CT0, CT) ), Ks),
+    findall(k(E, CT, Qs), ( cpp_ics_scope(D, E), cpp_class(E, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(E, Qs), \+ memberchk(deleted, Qs), cpp_method_viable(E, Qs, []), cpp_conv_ct(E, CT0, CT) ), Ks),
     findall(x, ( member(k(_, CT1, _), Ks), \+ cpp_ics_type(CT1, _) ), []),
     findall(cf(cv(E, CT, Q, std(OC, r(lr, lvalue), b(Q, class(E)))), R), ( member(k(E, CT, Qs), Ks), cpp_ics_cv(Qs, Q), cpp_ics_sub(CV, Q), \+ ( memberchk(refq(rvalue), Qs), Cat == lvalue ), \+ ( memberchk(refq(lvalue), Qs), Cat \== lvalue, Q \== [const] ), cpp_ics_type(CT, R), ( E == D -> OC = c(1, id) ; OC = c(3, base(D, E)),
         \+ ( member(k(E1, CT1, _), Ks), E1 \== E, cpp_derives(E1, E), cpp_ics_type(CT1, R1), R1 == R ) ) ), Cs).
@@ -219,6 +223,7 @@ cpp_ics_class(strw, 4).
 cpp_ics_class(ellist, 3).
 cpp_ics_same_fn(cv(C, T, Q, _), cv(D, U, P, _)) :- C == D, T == U, Q == P.
 cpp_ics_same_fn(ct(C, K, _), ct(D, L, _)) :- C == D, K =@= L.
+cpp_ics_same_fn(agg(_), agg(_)).   % two aggregates made of one list ([over.ics.rank]/3.3), of two classes too, as clang 23 compares them: `f(const P &)' and `f(P &&)' of `f({1, 2})' were a tie
 cpp_ics_cmp_std(std(c(R1, K1), B1, T1), std(c(R2, K2), B2, T2), R) :-
     (   T1 \== none, T2 \== none, cpp_ics_bare(T1, a(N1, E1)), cpp_ics_bare(T2, a(N2, E2)), E1 == E2, N1 \== N2 -> ( N1 == none -> R = worse ; N2 == none -> R = better ; N1 < N2 -> R = better ; R = worse )   % a list's, the shorter array ([over.ics.rank]/3.1.2)
     ;   K1 == id, K2 \== id -> R = better ; K2 == id, K1 \== id -> R = worse   % a subsequence
