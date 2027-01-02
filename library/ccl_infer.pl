@@ -1172,15 +1172,15 @@ ccl_enum_best(Ms, U) :- is_list(Ms), member(enumerator(_, _), Ms), !, ccl_enum_v
     ;   U = base([], [unsigned, long]) ).
 %% the values: in C the list's own, which the read keeps as literals -- the table holds one value a name, and two blocks' enumerations
 %% may each have an A (1.6.193) --, else the table's
-ccl_enum_vals(Ms, Xs) :- ccl_lang(c), ccl_enum_vals_own(Ms, 0, Xs0), !, Xs = Xs0.
+ccl_enum_vals(Ms, Xs) :- ccl_enum_vals_own(Ms, 0, Xs0), !, Xs = Xs0.   % (C++'s too where each is a literal, 1.6.300: two classes' enumerations may each have a q)
 ccl_enum_vals(Ms, Xs) :- findall(X, ( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail) ), Xs).
 ccl_enum_vals_own([], _, []).
-ccl_enum_vals_own([enumerator(_, E)|Es], Next, [V|Vs]) :- !, ( E == none -> V = Next ; E = int(V), integer(V) ), ccl_w_add(V, 1, Next1), ccl_enum_vals_own(Es, Next1, Vs).
+ccl_enum_vals_own([enumerator(_, E)|Es], Next, [V|Vs]) :- !, ( E == none -> V = Next ; E = int(V), integer(V) ; E = neg(int(J)), integer(J), V is -J ), ccl_w_add(V, 1, Next1), ccl_enum_vals_own(Es, Next1, Vs).
 ccl_enum_vals_own([_|Es], Next, Vs) :- ccl_enum_vals_own(Es, Next, Vs).
-ccl_enum_wide(Ms) :- member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail), ccl_wide_enum_value(X), !.
+ccl_enum_wide(Ms) :- ccl_enum_vals(Ms, Xs), member(X, Xs), ccl_wide_enum_value(X), !.
 ccl_enum_fits(X, _, _) :- integer(X), !.
 ccl_enum_fits(big(A), Lo, Hi) :- ccl_big_fits(A, Lo, Hi).
-ccl_enum_negative(Ms) :- member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail), number(X), X < 0, !.
+ccl_enum_negative(Ms) :- ccl_enum_vals(Ms, Xs), member(X, Xs), number(X), X < 0, !.
 %% the base without GCC's marks (0.205): a promoted enum is no aligned type
 ccl_enum_base_plain(base(Q, S), base(Q1, S)) :- !, findall(X, ( member(X, Q), X \= aligned(_), X \== packed_enum ), Q1).
 ccl_enum_base_plain(B, B).

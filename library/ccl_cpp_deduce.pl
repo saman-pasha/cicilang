@@ -840,9 +840,7 @@ cpp_xvalue_part_of(member(X, M)) :- nb_getval('$cpp_in_lib', yes), nonvar(X), X 
 %% `O(r / "a" / "b" / "c") << "h"', six times as long with each operator more -- std::ofstream(p / "a" / "b" / "c") took minutes
 cpp_value_call(call(id(F), _)) :- atom(F), once(sub_atom(F, _, _, _, '.')), catch(ccl_declared(F, fn(R, _, _)), _, fail), nonvar(R), R \= ref(_, _), R \= rref(_, _), !.
 cpp_deep_form(A, A) :- cpp_value_call(A), !.
-cpp_deep_form(A, A1) :- A \= move(_), A \= call(scoped(_, move), _), cpp_caller_ctx(Ctx, Class), ccl_global('$cpp_temps', Ts, none),
-    ( catch(cpp_in_class(Class, cpp_expr(Ctx, A, A1)), E, ( cpp_trace(lvalue_deep_refused(E)), fail )) -> true ; A1 = A ), ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ),
-    A1 \== A.
+cpp_deep_form(A, A1) :- A \= move(_), A \= call(scoped(_, move), _), cpp_walked(A, A1), A1 \== A.
 %% AN ARGUMENT IS AN LVALUE ([basic.lval]; 0.121) judged on its DESUGARED form where the raw one cannot tell, an xvalue never: a member initializer's `std::forward<_Args>(__args)'
 %% is raw when the constructor is chosen, and read as no lvalue it took the MOVE constructor for every argument -- libc++'s `__alt(in_place_t, _Args &&... __args) :
 %% __value(std::forward<_Args>(__args)...)' moved the string out of a variant being COPIED

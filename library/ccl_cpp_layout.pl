@@ -54,7 +54,9 @@ cpp_written_bound(base(_, [S0]), base(Q, [S1]), base(Q, [S])) :- compound(S0), c
 cpp_written_bound(_, T, T).
 %% ... the classes whose record waits so, '$cpp_late', the instances among them, are asked again before each of the program's items (cpp_late_now/0), and one that waits still is refused at its own item
 cpp_note_late(C, Data) :- ( nb_getval('$cpp_in_lib', no), member(member(T, _, _), Data), cpp_unfolded_bound(T, _) -> nb_getval('$cpp_late', Ls), nb_setval('$cpp_late', [C|Ls]) ; true ).
-cpp_late_now :- nb_getval('$cpp_late', Ls), ( Ls == [] -> true ; reverse(Ls, Rs), forall(( member(C, Rs), cpp_late_settle(C) ), true), findall(C, ( member(C, Ls), cpp_late_data(C, _, Ds, _), member(member(T, _, _), Ds), cpp_unfolded_bound(T, _) ), Ls1), nb_setval('$cpp_late', Ls1) ).
+cpp_late_now :- nb_getval('$cpp_late', Ls), ( Ls == [] -> true ; cpp_late_trying(cpp_late_now_(Ls)) -> true ; true ).
+cpp_late_trying(G) :- nb_setval('$cpp_late_try', yes), ( catch(G, E, ( nb_setval('$cpp_late_try', no), throw(E) )) -> nb_setval('$cpp_late_try', no) ; nb_setval('$cpp_late_try', no), fail ).
+cpp_late_now_(Ls) :- reverse(Ls, Rs), forall(( member(C, Rs), cpp_late_settle(C) ), true), findall(C, ( member(C, Ls), cpp_late_data(C, _, Ds, _), member(member(T, _, _), Ds), cpp_unfolded_bound(T, _) ), Ls1), nb_setval('$cpp_late', Ls1).
 cpp_late_data(C, C, Ds, cls(B, Ds, Ms, St, Df, Sl)) :- catch('$cpp_cls'(C, cls(B, Ds, Ms, St, Df, Sl)), _, fail), !.
 cpp_late_data(C, Enc, Ds, none) :- catch('$cpp_encl'(C, Enc), _, fail), catch(ccl_tag(C, Ts), _, fail), is_list(Ts), findall(X, ( member(X, Ts), X = member(_, _, _) ), Ds).   % a nested union of data alone, which has no record
 cpp_late_settle(C) :- cpp_late_data(C, Cx, Ds0, Cls), cpp_in_class(Cx, cpp_late_members(Ds0, Ds)), Ds \== Ds0,
@@ -117,7 +119,7 @@ cpp_register_class_extras(C, Ms) :-
     forall(( member(template(L, TPs, member(MT, N, I0)), Ms), ( I0 = vt_init(I) -> true ; I0 == none, atom(N), cpp_static_type(MT, _), nb_getval('$cpp_in_lib', no), I = none ) ), cpp_nested_vt_put(C, L, TPs, N, MT, I)),   % a member VARIABLE template (1.6.196)
     forall(( member(typedef(_, Vs), Ms), member(var(N, T, _), Vs) ), cpp_ctype_put(C, N, T)),
     forall(( member(ME, Ms), cpp_nested_enum(C, ME, _, EN, ESp), arg(2, ESp, Es0), cpp_enum_own_base(C, Es0, Es1), Es1 \== Es0 ), ccl_note_tag(EN, Es1)),
-    forall(( member(member(MT, N, _), Ms), cpp_static_type(MT, _), member(default_init(N, E), Ms) ), asserta('$cpp_sinit'(C, N, E))),
+    forall(( member(member(MT, N, _), Ms), cpp_static_type(MT, ST), member(default_init(N, E), Ms) ), ( asserta('$cpp_sinit'(C, N, E)), ( ST = base(_, [SX]), compound(SX) -> asserta('$cpp_stype'(C, N, ST)) ; true ) )),   % (its type beside one that may be a class's, which the enumerators of the class ask before it is registered, 1.6.300)
     forall(( member(member(MT, N, _), Ms), cpp_static_type(MT, _), \+ member(default_init(N, _), Ms), cpp_hdr_item(C, declaration(_, _, _, [var(scoped([C], N), _, E)])), E \== none ),   % ... or defined out of the class in its header (0.101)
            asserta('$cpp_sinit'(C, N, E))),   % the `static' sits in the INNERMOST base's qualifiers, so an array's or a pointer's is reached through cpp_static_type (0.72), where a plain `base(Q, _)' missed it and `static constexpr bool __matches[N] = {...}' -- the array libc++'s get<T> searches -- had no initializer here and was emitted extern
     forall(member(dmi_line(N, ML), Ms), assertz('$cpp_dmi_line'(C, N, ML))),   % a default member initializer's line (1.6.65, cpp_dmi_at/4)
@@ -193,14 +195,21 @@ cpp_class_typedef(C, N, base([], [typedef(C)]), C) :- nb_current('$cpp_in_lib', 
 cpp_class_typedef(C, N, T, Def) :- atom(N), cpp_dominating(C, N, D), !, cpp_class_typedef(D, N, T, Def).   % the one that hides a virtual base's (1.6.214, cpp_dominating/3)
 cpp_class_typedef(C, N, T, Def) :- cpp_base_scope(C, B), cpp_class_typedef(B, N, T, Def).
 cpp_class_typedef(C, N, T, Def) :- cpp_enclosing(C, Enc), cpp_class_typedef(Enc, N, T, Def).   % a nested class sees the enclosing one's types, its inherited ones with them
-cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), \+ cpp_static_object(C, N, E), \+ cpp_static_undefined(C, N, E), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(( cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1) )), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
+cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_asked_once(f(C, N), ( \+ cpp_static_mutable(C, N), \+ cpp_static_object(C, N, E), \+ cpp_static_undefined(C, N, E), cpp_temps_kept(( cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1) )), cpp_static_held(C, N, V1, V0) )), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
 cpp_static_const(C, N, _) :- atom(N), nb_getval('$cpp_in_lib', no), catch('$cpp_clsl'(C, cls(_, Data, Ss, _, _)), _, fail), ( memberchk(member(_, N, _), Data) -> true ; memberchk(N-_, Ss) ), !, fail.   % its own member of the name hides a base's constant ([class.member.lookup]/3, 1.6.214)
 cpp_static_const(C, N, V) :- atom(N), cpp_dominating(C, N, D), !, cpp_static_const(D, N, V).   % (1.6.214)
 cpp_static_const(C, N, V) :- cpp_base_scope(C, B), cpp_static_const(B, N, V).       % inherited: is_move_constructible<T>::value is integral_constant's
 cpp_static_const(C, N, V) :- cpp_enclosing(C, Enc), cpp_static_const(Enc, N, V).   % a NESTED class sees the enclosing one's statics, as it sees its types: libc++'s `basic_string::__long' divides by its holder's `__endian_factor'
+%% ... A FOLD THAT FAILED IS NOT TRIED AGAIN IN THE QUESTION THAT MET IT (1.6.300): each operator of an expression asks its operands anew, so that a constant over a chain of others that do not fold yet -- a nested class's over a
+%% constructor that is walked later -- took two to the power of the chain's length; a program of 120 lines had not ended after 90 s. What is made meanwhile, a function or an instance, begins anew ('$cpp_ask_gen')
+cpp_asked_once(K, G) :- nb_getval('$cpp_in_lib', no), !, cpp_ask_gen(N0),
+    ( catch('$cpp_askf'(K, N0), _, fail) -> fail ; call(G) -> true ; cpp_ask_gen(N1), ( N1 == N0 -> retractall('$cpp_askf'(K, _)), assertz('$cpp_askf'(K, N0)) ; true ), fail ).
+cpp_asked_once(_, G) :- call(G), !.
+cpp_ask_gen(N) :- ( nb_current('$cpp_ask_gen', N0) -> N = N0 ; N = 0 ).
+cpp_ask_anew :- cpp_ask_gen(N), N1 is N + 1, nb_setval('$cpp_ask_gen', N1).
 cpp_temps_kept(G) :- ccl_global('$cpp_temps', Ts, none), ( catch(G, E, ( nb_setval('$cpp_temps', Ts), throw(E) )) -> nb_setval('$cpp_temps', Ts) ; nb_setval('$cpp_temps', Ts), fail ).
 %% ... an object of a class is no scalar's value (1.6.300): `static constexpr std::optional<int> o = 5;' of a class was the 5 in the class's other initializers, `member reference base type 'int' is not a structure or union', in every version
-cpp_static_object(C, N, E) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), nonvar(E), functor(E, F, _), memberchk(F, [int, uint, long, ulong, chr, bool, neg, bin, float, cast, not, bitnot, pos]), catch('$cpp_clsl'(C, cls(_, _, Ss, _, _)), _, fail), memberchk(N-T, Ss), T = base(_, [X]), compound(X), catch(cpp_in_class(C, ( cpp_type(T, T1), cpp_class_of_type(T1, _) )), _, fail), !.
+cpp_static_object(C, N, E) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), nonvar(E), E \= init(_), catch('$cpp_stype'(C, N, T), _, fail), !, catch(cpp_in_class(C, ( cpp_type(T, T1), cpp_class_of_type(T1, _) )), _, fail), !.
 %% ... an instance's whose value has an undefined step is no constant (1.6.300): `static constexpr int k = 1 << N;' of a Q<40> was 0 with no word; its use names the member, whose definition says it
 cpp_static_undefined(C, N, E) :- nb_getval('$cpp_in_lib', no), compound(E), functor(E, F, _), memberchk(F, [bin, neg, cond, cast]), \+ cpp_lib_class(C), cpp_class_is_inst(C),
     ( catch('$cpp_sfub'(C, N, R), _, fail) -> true ; ( catch(( cpp_in_class(C, cpp_unevaluated(cpp_expr(C, E, E1))), ccl_const_ub(E1, _) ), _, fail) -> R = yes ; R = no ), assertz('$cpp_sfub'(C, N, R)) ), R == yes.
@@ -255,7 +264,7 @@ cpp_static_decl_type(C, N, base([], Sp)) :-
 %% job on the Intel Mac never finished `stdrandom.cpp' (`stdrandom32.cpp' holds it on every machine). The type is the class
 %% record's (cpp_split_members), resolved in the class where its spelling alone does not resolve (a class's typedef), once
 %% per static; one of 32 bits or fewer wraps, and a 64-bit static keeps its fold (`npos = -1' is used as -1 throughout).
-cpp_static_held(C, N, int(K), int(K1)) :- ( integer(K) ; K = big(_) ), cpp_static_shape(C, N, Bits, Signed), Bits =< 32, !, ccl_w_wrap(K, Bits, Signed, K1).
+cpp_static_held(C, N, int(K), int(K1)) :- ( integer(K) ; K = big(_) ), cpp_static_shape(C, N, Bits, Signed), ( Bits =< 32 -> true ; Bits =:= 64, nb_getval('$cpp_in_lib', no), ( K = big(_) ; K < 0 ) ), !, ccl_w_wrap(K, Bits, Signed, K1).
 cpp_static_held(_, _, V, V).
 cpp_static_shape(C, N, Bits, Signed) :- catch(cpp_class_l(C, cls(_, _, Ss, _, _)), _, fail), memberchk(N-T0, Ss), !,
     (   catch(( ccl_resolve_type(T0, T1), ccl_cast_shape(T1, Bits, Signed) ), _, fail) -> true
@@ -1446,6 +1455,15 @@ cpp_static_use(C, N, Name) :- cpp_static_member(C, N, Name), ( cpp_static_owner(
 cpp_static_owner(C, N, C) :- cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-_, Ss), !.
 cpp_static_owner(C, N, O) :- cpp_base_scope(C, B), cpp_static_owner(B, N, O), !.
 cpp_static_owner(C, N, O) :- cpp_enclosing(C, Enc), cpp_static_owner(Enc, N, O), !.
+%% ... A STATIC MEMBER IS DEFINED WHERE THE FUNCTIONS THAT ITS INITIALIZER CALLS ARE WALKED (1.6.300; [basic.start.static]/2): a nested class is walked while its holder is registered, and an instance that a bound or an enumerator
+%% names is made then, before any function of the file, so that `struct C { static constexpr int (*p)(int) = sq; struct In { static constexpr int k = p(3); }; };' was no constant but a store before `main' through a pointer that was
+%% null yet, WITH NO WORD, in every version. A nested class's are defined with its outermost class, an instance's at the file's end
+cpp_statics_wait(L, C, Ss) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_fns_walked', no), Ss \== [], \+ cpp_lib_class(C), cpp_outermost(C, O), O \== C, \+ cpp_is_lazy(O), !, assertz('$cpp_held_st'(O, C, L, Ss)).
+cpp_outermost(C, O) :- ( cpp_enclosing(C, E), E \== C -> cpp_outermost(E, O) ; O = C ).
+cpp_statics_waited(O) :- findall(h(D, L, Ss), catch('$cpp_held_st'(O, D, L, Ss), _, fail), Hs), ( Hs == [] -> true ; forall(member(h(D, L, Ss), Hs), ( cpp_isolated(cpp_in_class(D, cpp_static_decls(L, D, Ss, Ds))), cpp_add_instance_items(Ds) )), retractall('$cpp_held_st'(O, _, _, _)) ).
+cpp_uses_held :- findall(C-N, catch('$cpp_held_use'(C, N), _, fail), Us), retractall('$cpp_held_use'(_, _)), forall(member(C-N, Us), cpp_use_static(C, N)).
+cpp_fns_early :- ( nb_current('$cpp_fns_walked', no) -> true ; nb_current('$cpp_late_try', yes) ).
+cpp_use_static(C, N) :- nb_getval('$cpp_in_lib', no), cpp_fns_early, cpp_is_lazy(C), \+ cpp_lib_class(C), !, ( catch('$cpp_held_use'(C, N), _, fail) -> true ; assertz('$cpp_held_use'(C, N)) ).
 cpp_use_static(C, N) :-
     (   cpp_is_lazy(C), \+ cpp_instance_done(static(C, N)), \+ cpp_making(static(C, N)),
         cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T, Ss)

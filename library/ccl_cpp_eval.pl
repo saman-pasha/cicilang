@@ -103,6 +103,8 @@ cpp_const_fold(index(id(N), I0), V) :- cpp_global_agg(N, arr(L)), cpp_const_valu
 cpp_const_fold(member(id(N), F), V) :- cpp_global_agg(N, obj(Ps)), memberchk(F-V, Ps), cpp_eval_scalar(V), \+ ( nb_current('$ccl_mut_any', yes), nb_current('$cpp_in_lib', no), cpp_eval_mutable_part(member(id(N), F), [], _, _) ), !.                                 % a file-scope constant struct's member
 cpp_const_fold(member(id(Name), F), V) :- nb_getval('$cpp_in_lib', no), atom(Name), '$cpp_sinit'(C, N, init(_)), cpp_static_name(C, N, Name), cpp_static_aggregate(C, N, I), cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T, Ss),
     catch(cpp_in_class(C, cpp_type(T, T1)), _, fail), cpp_agg_value(T1, I, obj(Ps)), memberchk(F-V, Ps), cpp_eval_scalar(V), !.   % ... a class's static constant record's, where its global is not made yet (1.6.214): `static constexpr P p{ 3, 4 }; char a[p.y];'
+%% ... a part of a class's static constant that a constructor makes (1.6.300): `static constexpr Pt c = Pt(5); static constexpr int k[] = {c.y, c.in.v};'
+cpp_const_fold(E, V) :- cpp_static_part(E, N), cpp_eval_static_cell(N, _), cpp_eval_reduce(E, [], R), R \== E, cpp_eval_value(R, V), cpp_eval_scalar(V), !.
 %% A CONSTEXPR FUNCTION WITH STATEMENTS ([dcl.constexpr] since C++14: locals, assignments, if, loops, several
 %% returns; 0.96 -- 0.72's fold took one `return' and nothing else) is EVALUATED where a constant is wanted: the
 %% body's statements run over an environment of Name-Value (the parameters bound to the arguments' values, the
@@ -160,7 +162,7 @@ cpp_early_expr(E) :- compound(E), E =.. [F|As], ( memberchk(F, [bin, assign]) ->
 cpp_eval_shipped_fn(F, C, M, Params, Ss) :- cpp_class_l(C, cls(Base, _, _, Defaults, _)),
     catch(cpp_eval_only(cpp_as_lib(yes, cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))))), E, ( cpp_trace(shipped_body_refused(F, E)), fail )),
     member(function(L, Sto, Ret, _, Params, V, block(Ss)), Fns), !,
-    assertz('$cpp_ownfn'(F, function(L, Sto, Ret, F, Params, V, block(Ss)))).
+    assertz('$cpp_ownfn'(F, function(L, Sto, Ret, F, Params, V, block(Ss)))), cpp_ask_anew.
 %% ... ITS INSTANCES ARE THE EVALUATOR'S (0.258): each function the desugaring of the body makes is marked '$cpp_evonly', and one that
 %% nothing of the unit names is no item of it (cpp_drop_evonly/3) -- `std::string s = "hello"; s += " world";' in a static assertion
 %% emitted 107 functions of basic_string's internals that no code calls, 286 where the program without the assertion has 179
@@ -839,6 +841,7 @@ cpp_eval_init(_, init([]), Env, Env, 0) :- !.
 cpp_eval_init(T, init([item(_, E)]), Env0, Env, V) :- !, cpp_eval_effect(E, Env0, Env, V0), cpp_eval_simple(V0), cpp_eval_num_to(T, V0, V).   % a braced scalar
 cpp_eval_init(T, E, Env0, Env, V) :- cpp_eval_effect(E, Env0, Env, V0), cpp_eval_simple(V0), cpp_eval_num_to(T, V0, V).
 cpp_eval_num_to(T, V0, V) :- ( V0 = flt(_, _) -> true ; catch(cpp_eval_float_kind(T, _), _, fail) ), !, cpp_eval_conv_ptr(T, none, [], V0, V).   % an item of its member's type: `{1.5, 2}' into two doubles (0.258)
+cpp_eval_num_to(T, V0, V) :- ( integer(V0) ; V0 = big(_) ), nb_getval('$cpp_in_lib', no), catch(cpp_eval_int_type(T), _, fail), !, ccl_w_cast(T, V0, V).   % ... an integer to its item's integer type (1.6.300)
 cpp_eval_num_to(_, V, V).
 %% AN ADDRESS ITEM of a reference member -- the item a closure gives a capture by reference, `&x' or `this' -- is a
 %% pointer to the referent's type, as the lowering tells it (ir_address_item/2): the slot takes the pointer as it is.
@@ -967,9 +970,11 @@ cpp_eval_alive(ptr(cell(Id), Path)) :- cpp_ec_get(Id, W), W \= '$unseen'(_), cpp
 %% by the evaluator (the handles by the lambdas called in place) into a cell once per unit (`'$cpp_scell'(Name, Id)'),
 %% the statement's register of temporaries set aside while it is desugared
 cpp_eval_static_cell(N, Id) :- '$cpp_scell'(N, Id0), !, Id = Id0.
-cpp_eval_static_cell(N, Id) :- atom(N), cpp_static_split(N, C, SN), '$cpp_sinit'(C, SN, Init), ccl_declared(N, T0), nonvar(T0),
+cpp_eval_static_cell(N, Id) :- atom(N), cpp_static_split(N, C, SN), '$cpp_sinit'(C, SN, Init), ccl_declared(N, T0), nonvar(T0), !, cpp_asked_once(cell(N), cpp_eval_static_made(N, C, Init, T0, Id)).
+cpp_eval_static_made(N, C, Init, T0, Id) :-
     ccl_global('$cpp_temps', Ts, none), nb_setval('$cpp_temps', none),
     (   Init = init(_), cpp_static_cell_ctor(C, T0), cpp_static_cell_made(C, T0, Init, V) -> nb_setval('$cpp_temps', Ts)   % braces over a class that has constructors are one's call (1.6.300): `static constexpr std::string_view v{"char"};' had the size 0 in a constant, with no word
+    ;   Init = init(_), cpp_static_cell_ctor(C, T0) -> nb_setval('$cpp_temps', Ts), fail   % ... and no list of its members where the constructor is not walked yet (1.6.300): `int z[m];' over `static const int m = K::p.in.v;' had the bound 0 and m the value 0, WITH NO WORD, in every version
     ;   Init = init(_), once(catch(cpp_isolated(cpp_in_class(C, ( cpp_type(T0, T9), cpp_size_by_init(T9, Init, T), cpp_elem_class(T, EC), ( cpp_has_ctors(EC) -> true ; cpp_class_with_members(EC) ), cpp_const_array(T, Init, V) ))), error(not_lowered(_), _), fail)) -> nb_setval('$cpp_temps', Ts)   % an array of class objects (1.6.196)
     ;   once(catch(cpp_isolated(cpp_in_class(C, ( cpp_type(T0, T), cpp_static_init_walk(C, Init, I0) ))), error(not_lowered(_), _), fail)) -> nb_setval('$cpp_temps', Ts), ( cpp_eval_init(T, I0, [], _, V) -> true ; cpp_static_cell_made(C, T0, Init, V) )
     ;   nb_setval('$cpp_temps', Ts), fail ),
@@ -983,6 +988,11 @@ cpp_static_cell_ctor(C, T0) :- nb_getval('$cpp_in_lib', no), catch(cpp_in_class(
 cpp_static_cell_made(C, T0, Init, V) :- nb_getval('$cpp_in_lib', no), once(catch(cpp_isolated(cpp_in_class(C, ( cpp_type(T0, T), cpp_class_of_type(T, TC), cpp_has_ctors(TC), nb_setval('$cpp_ctor_av', none), cpp_fold_quietly(T, TC, Init, _), nb_current('$cpp_ctor_av', av(V)) ))), error(not_lowered(_), _), fail)).
 %% ... a class's static constexpr pointer to a function, called (1.6.300): `static_assert(U::pf(2) == 4)' over `static constexpr int (*pf)(int) = sq;'
 cpp_static_fnptr(N) :- nb_getval('$cpp_in_lib', no), atom(N), \+ catch(cpp_eval_fn(N, _, _), _, fail), cpp_static_split(N, C, SN), catch('$cpp_sinit'(C, SN, _), _, fail), cpp_eval_static_cell(N, Id), cpp_ec_get(Id, fn(_)), !.
+%% the class's static object whose part an expression names
+cpp_static_part(member(E, _), N) :- cpp_static_part_of(E, N).
+cpp_static_part(index(E, _), N) :- cpp_static_part_of(E, N).
+cpp_static_part_of(id(N), N) :- !, nb_getval('$cpp_in_lib', no), atom(N), sub_atom(N, _, _, _, '.'), cpp_static_split(N, C, SN), catch('$cpp_sinit'(C, SN, _), _, fail), \+ cpp_lib_class(C), !.
+cpp_static_part_of(E, N) :- cpp_static_part(E, N).
 cpp_static_split(N, C, SN) :- atomic_list_concat(Ps, '.', N), Ps = [_, _|_], append(CPs, [SN], Ps), SN \== '', !, atomic_list_concat(CPs, '.', C).   % the name SPLIT ONCE (0.165): it searched the name for each dot and each suffix for another, a million times in a std::visit build
 cpp_eval_load(ptr(cell(Id), Path), V) :- cpp_ec_get(Id, W), W \= '$unseen'(_), ( W == freed -> cpp_eval_fault(uaf) ; true ), cpp_eval_at(W, Path, V), V \= '$unseen'(_), ( V = '$undef'(N, L) -> cpp_eval_fault(uninit(N, L)) ; true ).
 %% THE SHAPE AT A PLACE, for its address alone (0.257): what it holds, or -- down an inactive union member, which a store begins
@@ -1080,7 +1090,7 @@ cpp_eval_base_path(T, E, Env, Hops) :- T =.. [_, _, BT], catch(cpp_class_of_type
 %% dynamic_cast's base answered `$base' where `&d' is the object -- `pa == &d' was false
 cpp_eval_conv_ptr(T, _, _, V0, V) :- cpp_eval_float_kind(T, K), !, cpp_eval_fnum_for(K, V0, X0), cpp_eval_round(K, X0, X), V = flt(K, X).   % TO A FLOATING TYPE, the value of that type (0.258), a long double's too (1.6.193)
 cpp_eval_conv_ptr(T, _, _, flt(K, X), V) :- cpp_eval_int_type(T), !, cpp_eval_fint(T, K, X, V).   % ... and a floating value to an integer type, truncated (0.258)
-cpp_eval_conv_ptr(T, _, _, X, V) :- integer(X), cpp_eval_int_type(T), !, ccl_w_cast(T, X, V).   % ... AND AN INTEGER TO AN INTEGER TYPE, of its width (1.6.22): `return x;' of a `signed char' over 200 is -56
+cpp_eval_conv_ptr(T, _, _, X, V) :- ( integer(X) ; X = big(_) ), cpp_eval_int_type(T), !, ccl_w_cast(T, X, V).   % ... AND AN INTEGER TO AN INTEGER TYPE, of its width (1.6.22): `return x;' of a `signed char' over 200 is -56; one past 2^60 too (1.6.300): `unsigned long a = -97; int b = a;' in a constexpr function was `constexpr function never produces a constant expression' in every version
 cpp_eval_conv_ptr(T, E, Env, V0, V) :- V0 = ptr(_, _), cpp_eval_target_class(T, B), cpp_eval_static_class(E, Env, D), D \== B, !, cpp_eval_conv_class(D, B, V0, V).
 cpp_eval_conv_ptr(_, _, _, V, V).
 cpp_eval_conv_class(D, B, ptr(Cell, Path), V) :- catch(once(cpp_base_hops(D, B, Hops0)), _, fail), !, cpp_eval_trim_base(Hops0, Hops), append(Path, Hops, Path1), V = ptr(Cell, Path1).

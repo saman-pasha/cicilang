@@ -1224,6 +1224,7 @@ cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_ty
     ;   cpp_sinit(C, N, _), cpp_class_of_type(T, TC), cpp_empty_class(TC), ( cpp_lib_class(C) -> true ; cpp_lib_class(TC) -> true ; \+ cpp_has_ctors(TC) ) -> D = declaration(L, linkonce, T, [var(Name, T, init([]))])   % (never the program's class with a constructor, which runs: 1.6.285)
       % a static of an EMPTY class initialized in its class -- a customization point object copied, `static constexpr auto __iter_move = ranges::iter_move;' -- is its zero bytes, as a header's inline global of one is (0.82)   % a static of CLASS type constructed at compile time by its constexpr constructor (0.99's rule for a global; 0.101 for a member): `strong_ordering::less(_OrdResult::__less)'
     ;   cpp_static_floating(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])
+    ;   cpp_static_evaluated(C, N, T, I) -> D = declaration(L, linkonce, T, [var(Name, T, I)])
     ;   cpp_static_floating_late(C, N, T, EF) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_assign(L, C, linkonce, Name, EF)
     ;   cpp_static_scalar_late(C, N, T, ES) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_at_line(L, cpp_in_class_if(C, cpp_dyn_init_fits(T, ES))), cpp_dynamic_assign(L, C, linkonce, Name, ES)
     ;   cpp_static_dynamic(C, N, T, ED, TC) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_init(C, linkonce, Name, T, TC, ED)   % its own initializer's form, not the written one's (1.6.214): `static inline const D f = D(two());' was defined nowhere
@@ -1232,7 +1233,7 @@ cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_ty
     ;   cpp_static_late_items(L, C, N, Name, T, D) -> true
     ;   D = declaration(L, extern, T, [var(Name, T, none)]) ).
 %% ... an instance's `static constexpr' member whose initializer is no constant expression, said where the member is used (1.6.300; [temp.inst]/3)
-cpp_static_inst_cx(yes, C, N, ML, T0, E) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), compound(E), \+ cpp_fp_literal(E), integer(ML), catch(once(( cpp_static_spec_toks(N, ML, St), memberchk(tok(_, constexpr, _), St) )), _, fail),
+cpp_static_inst_cx(yes, C, N, ML, T0, E) :- nb_getval('$cpp_in_lib', no), \+ cpp_fns_early, \+ cpp_lib_class(C), compound(E), \+ cpp_fp_literal(E), integer(ML), catch(once(( cpp_static_spec_toks(N, ML, St), memberchk(tok(_, constexpr, _), St) )), _, fail),
     catch(cpp_in_class(C, cpp_static_cx(C, ML, T0, E, Ns)), _, fail), !, cpp_refuse(ML, with_notes(constexpr_not_constant(N), Ns)).
 cpp_static_inst_cx(_, _, _, _, _, _).
 %% A STATIC DATA MEMBER'S BOUND BY ITS DEFINITION, an instance's (1.6.214; [dcl.array]/8): `template <class T> int R<T>::k[] = {1, 2, 3};'
@@ -1365,6 +1366,10 @@ cpp_sinit_one(C, N, E) :- cpp_sinit(C, N, E0), ( \+ cpp_lib_class(C), ( E0 = cto
 cpp_static_floating(C, N, T, I) :- catch(ir_fp_global(T, _), _, fail), cpp_sinit_one(C, N, E),
     once(catch(cpp_in_class(C, cpp_init_expr(E, I)), error(not_lowered(_), _), fail)),
     catch(ir_fp_value(I, _), _, fail), !.
+%% ... A SCALAR WHOSE INITIALIZER THE EVALUATOR GIVES IS THAT CONSTANT (1.6.300; [basic.start.static]/2): `static constexpr int (*p)(int) = sq;' and `static constexpr float f = p(6) + 2.25f;' were stored before `main', p
+%% after what called through it, a null pointer's call, in every version
+cpp_static_evaluated(C, N, T, I) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit_one(C, N, E), ( catch(ir_fp_global(T, _), _, fail) -> true ; cpp_static_scalar_type(T) ),
+    once(catch(cpp_isolated(cpp_in_class(C, ( cpp_with_access_scope(C, cpp_unevaluated(cpp_expr(C, E, E1))), cpp_with_ce(cpp_eval_init(T, E1, [], _, V)), cpp_eval_init_term(V, I) ))), _, fail)).
 %% ... and one whose initializer does not fold -- another floating static (`static constexpr double tau = 2 * pi;'), a
 %% call of a constexpr function -- is its zero, assigned before main by the unit's `$cpp_ginit' in the class's words, as
 %% a namespace-scope scalar is (0.117): the constexpr evaluator holds no floating value
@@ -1393,11 +1398,13 @@ cpp_static_agg_call(C, N, T, I) :- cpp_sinit(C, N, E), ( E = init([item(_, E0)])
 cpp_has_call(call(_, _)) :- !.
 cpp_has_call(stmt_expr(_)) :- !.
 cpp_has_call(T) :- compound(T), T =.. [_|As], member(A, As), cpp_has_call(A), !.
+cpp_names_static_part(V) :- compound(V), ck_sub_term(X, V), compound(X), cpp_static_part(X, _), !.
 %% A CONSTANT'S ITEMS ARE FOLDED, a constexpr call through the evaluator (0.112): libc++ 18's `basic_format_string' holds
 %% `static constexpr array<__arg_t, sizeof...(_Args)> __types_{__determine_arg_t<_Context, ...>()...}', and a call is no
 %% constant to the lowering (`staticpack.cpp')
 cpp_fold_items(init(Items), init(Items1)) :- !, findall(item(D, V1), ( member(item(D, V0), Items), once(cpp_fold_items(V0, V1)) ), Items1).
 cpp_fold_items(V, F) :- V = call(_, _), catch(cpp_const_value(V, K), _, fail), !, ( integer(K) -> F = int(K) ; K = bool(_) -> F = K ; F = V ).
+cpp_fold_items(V, F) :- cpp_names_static_part(V), catch(cpp_const_value(V, K), _, fail), ( integer(K) -> F = int(K) ; memberchk(K, [bool(_), float(_), big(_)]) -> F = K ), !.   % ... and a part of another static constant (1.6.300, cpp_static_part/2)
 cpp_fold_items(V, V).
 %% a type resolved where it can be, left as it stands where it cannot: a member's, a static's -- written in the
 %% class's own words (`type', `pointer'), which nothing outside the class resolves, the global table's entry of
@@ -2053,8 +2060,15 @@ cpp_arg_type(A, tmplfn(F)) :- cpp_fn_template_ref(A, F), !.               % A FU
 cpp_arg_type(A, T) :- nb_getval('$cpp_in_lib', no), cpp_const_place_type(A, T), !.
 cpp_arg_type(A, T) :- ( A = member(_, _) ; A = arrow(_, _) ), ccl_type_of(A, T0), T0 \== unknown, \+ cpp_raw_type(T0), \+ cpp_type_const(T0), cpp_obj_const(A, const), !, ccl_add_quals([const], T0, T).   % A MEMBER OF A CONST OBJECT IS CONST (0.121): `std::forward<const V &>(v).__data' deduces `const _Vp' for the next call, where the inference's type lost the const -- libc++'s variant reached a const alternative through a non-const union
 cpp_arg_type(A, T) :- \+ cpp_object_callee(A), \+ cpp_arity_clash(A), ccl_type_of(A, T0), T0 \== unknown, \+ cpp_raw_type(T0), \+ cpp_callee_param_type(A, T0), !, cpp_arg_untagged(T0, T).   % ... but never a type that names a template's own parameter: a call of a FUNCTION TEMPLATE is typed by the inference from the raw signature the summary declares it under (0.49), `std::exchange(__other.__alloc_, nullopt)' as `_T1', and optional's `optional(_Up &&)' then deduced `_Up' as that free name (an allocator built from a `_T1' in the node handle's move constructor); the desugaring below instantiates the call and types it
-cpp_arg_type(A, T) :- cpp_caller_ctx(Ctx, Class), ccl_global('$cpp_temps', Ts, none),
-    catch(cpp_in_class(Class, cpp_expr(Ctx, A, A1)), _, fail), A1 \== A, ccl_type_of(A1, T0), T0 \== unknown, T = T0.   % in the CALLER's words (cpp_as_callee)
+cpp_arg_type(A, T) :- cpp_walked(A, A1), A1 \== A, ccl_type_of(A1, T0), T0 \== unknown, T = T0.   % in the CALLER's words (cpp_as_callee)
+%% ... AN OPERAND AS IT IS WRITTEN IS WALKED ONCE FOR ITS TYPE AND ITS CATEGORY WHILE NOTHING IS DECLARED (1.6.300): an operator asks them nine times of each operand, each a walk of the operand's own operators, so that a bound of
+%% six `+' over a constant that is not known yet, `char m[((((((p.sum() + 1) + 2) + 3) + 4) + 5) + 6)];', had not ended after 20 s. The last sixteen, in the program's code
+cpp_walked(A, A1) :- cpp_caller_ctx(Ctx, Class), ( cpp_walked_seen(Ctx, Class, A, R0) -> R = R0 ; ccl_global('$cpp_temps', Ts, none),
+    ( catch(cpp_in_class(Class, cpp_expr(Ctx, A, A0)), E, ( cpp_trace(lvalue_deep_refused(E)), fail )) -> R = w(A0) ; R = none ), ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), cpp_walked_note(Ctx, Class, A, R) ), R = w(A1).
+cpp_walked_seen(Ctx, Class, A, R) :- compound(A), nb_current('$cpp_walked', Us), member(u(Ctx0, Class0, A0, G, Sc, R0), Us), A0 == A, Ctx0 == Ctx, Class0 == Class, cpp_ask_gen(G0), G0 == G, nb_getval('$ccl_scope', Sc0), Sc0 == Sc, !, R = R0.
+cpp_walked_note(Ctx, Class, A, R) :- compound(A), nb_getval('$cpp_in_lib', no), !, cpp_ask_gen(G), nb_getval('$ccl_scope', Sc),
+    ( nb_current('$cpp_walked', Us0) -> ( length(Us0, 16) -> append(Us1, [_], Us0) ; Us1 = Us0 ) ; Us1 = [] ), nb_setval('$cpp_walked', [u(Ctx, Class, A, G, Sc, R)|Us1]).
+cpp_walked_note(_, _, _, _).
 %% ... an elaborated enumeration's name is the enumeration (1.6.214): `enum E g; f(g);' chose f(int) over f(E); its words keep the key, as they are written
 cpp_arg_untagged(base(Q, [enum(N, none)]), T) :- atom(N), nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [E])), _, fail), nonvar(E), ( E = enum(N1, _) ; E = enum_class(N1, _) ), N1 == N, !, T = base(Q, [typedef(N)]).
 %% ... and an instance of a member class template, named bare in its class, is the caller's class's (1.6.219): `h(new HT<int>(t))' in a constructor of the class that declares HT was asked in the

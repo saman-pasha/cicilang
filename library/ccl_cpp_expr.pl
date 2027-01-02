@@ -3730,7 +3730,7 @@ cpp_fn_type_same(T1, T2) :- cpp_own_pointee_strip(T1, U1), cpp_own_pointee_strip
 cpp_fn_type_same(T1, T2) :- once(( ck_sub_term(X, T1-T2), compound(X), X = typedef(N), compound(N) )), cpp_type_or_self(T1, U1), cpp_type_or_self(T2, U2), U1-U2 \== T1-T2, cpp_fn_type_same(U1, U2), !.
 cpp_own_pointee_strip(ptr(Q, base(Q2, S)), ptr(Q, base(Q3, S))) :- is_list(Q2), memberchk(own, Q2), !, subtract(Q2, [own], Q3).
 cpp_own_pointee_strip(T, T).
-cpp_top_unqual(base(Q, S), base(Q1, S)) :- !, exclude(compound, Q, Q0), subtract(Q0, [const, volatile], Q1).   % a declaration's attribute, `unavailable(L, M, N)', rides in its result's qualifiers
+cpp_top_unqual(base(Q, S), base(Q1, S)) :- !, exclude(compound, Q, Q0), subtract(Q0, [const, volatile, static, inline, constexpr, constinit, thread_local], Q1).   % a declaration's attribute, `unavailable(L, M, N)', rides in its result's qualifiers, and a static member's storage in those of its pointee's (1.6.300): an instance's `static constexpr int (*p)(int) = sq;' was `different return type ('int' vs 'int')' in every version
 cpp_top_unqual(ptr(Q, T), ptr(Q1, T)) :- !, exclude(compound, Q, Q0), subtract(Q0, [const, volatile], Q1).
 cpp_top_unqual(memptr(C, Q, T), memptr(C, Q1, T)) :- !, subtract(Q, [const, volatile], Q1).   % (1.6.285)
 cpp_top_unqual(ref(Q, T), ref(Q1, T)) :- !, exclude(compound, Q, Q1).   % its tie (1.6.214)

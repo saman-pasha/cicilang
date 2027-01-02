@@ -1341,7 +1341,7 @@ ccl_slim_members([template(L, Ps, M)|Ms], [template(L, Ps, M1)|Ms1]) :- !, ccl_s
 ccl_slim_members([friend(L, M)|Ms], [friend(L, M1)|Ms1]) :- !, ccl_slim_members([M], [M1]), ccl_slim_members(Ms, Ms1).
 ccl_slim_members([M|Ms], [M|Ms1]) :- ccl_slim_members(Ms, Ms1).
 %% the answer caches of ccl_typedef_of/2, ccl_tag/2 and ccl_members_layout/4 (ccl_infer), emptied when a table is written
-ccl_tables_changed :-
+ccl_tables_changed :- ( nb_current('$cpp_ask_gen', N) -> N1 is N + 1, nb_setval('$cpp_ask_gen', N1) ; true ),   % (C++'s folds that failed are asked anew, cpp_asked_once/2)
     ccl_named_caches(Ps), ccl_forget_named(Ps),
     ccl_nm_open('$ccl_laycache'), ccl_nm_open('$ccl_esubcache'), ccl_nm_open('$ir_tcache'), ccl_nm_open('$ir_abicache'), ccl_nm_open('$ccl_ecache').
 ccl_forget_named([]).

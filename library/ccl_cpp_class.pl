@@ -749,11 +749,11 @@ cpp_nested_names(L, C, Ms) :-
     forall( ( member(M, Ms), cpp_nested_name(M, N, _) ),
             ( atomic_list_concat([C, '.', N], Name), cpp_nested_spec(M, Name, Spec), cpp_ctype_put(C, N, Spec),
               ( '$cpp_nested'(Name, _, _, _, M0), \+ ( cpp_nested_name(M0, _, none), \+ cpp_nested_name(M, _, none) ) -> true ; retractall('$cpp_nested'(Name, _, _, _, _)), assertz('$cpp_nested'(Name, L, C, N, M)) ) ) ),   % (a definition after its declaration, `class In; struct User { In *p; }; class In { ... };', 1.6.214: the declaration's entry stayed, and a member of it was `field has incomplete type 'In'')
-    forall( ( member(M, Ms), cpp_nested_enum(C, M, N, Name, Spec) ),
+    forall( cpp_nested_enum_in(C, Ms, _, N, Name, Spec),
             ( cpp_ctype_put(C, N, base([], [typedef(Name)])),
               cpp_enum_members(Spec, Es), ccl_note_tag(Name, Es), cpp_note_nested_enum(N), ( functor(Spec, enum_class, _) -> cpp_note_nested_enum(scoped(Name)), ( ccl_scoped_enum(Name) -> true ; ccl_tab_add_last('$ccl_enums', ['$s'(Name)-1]) ) ; true ) ) ).    % in the tag table AT ONCE: a member's type names it while the class is being declared
 cpp_nested_classes(L, C, Ms) :- forall( ( member(M, Ms), cpp_nested_name(M, N, NMs), NMs \== none ), cpp_nested_try(C, N, cpp_nested_class(L, C, N, NMs, M)) ),
-    forall( ( member(M, Ms), cpp_nested_enum(C, M, _, Name, Spec) ), ( ( catch('$cpp_inst'(C, _), _, fail) -> arg(2, Spec, Es), cpp_in_class(C, cpp_enum_fits(L, C, Es, all)) ; true ), Spec =.. [F, _, Es0], cpp_enum_own_base(C, Es0, Es1), Spec1 =.. [F, Name, Es1], cpp_nested_enum_item(L, Name, Spec1) ) ).
+    forall( cpp_nested_enum_in(C, Ms, _, _, Name, Spec), ( ( catch('$cpp_inst'(C, _), _, fail) -> arg(2, Spec, Es), cpp_in_class(C, cpp_enum_fits(L, C, Es, all)) ; true ), Spec =.. [F, _, Es0], cpp_enum_own_base(C, Es0, Es1), ( cpp_enum_settled(C, Es1, Es2) -> ccl_note_tag(Name, Es2), ccl_tables_changed ; Es2 = Es1 ), ( nb_current('$cpp_fns_walked', no), nb_getval('$cpp_in_lib', no), cpp_enum_left(Es2) -> assertz('$cpp_late_enum'(C, Name, Es2)) ; true ), Spec1 =.. [F, Name, Es2], cpp_nested_enum_item(L, Name, Spec1) ) ).
 %% a nested class made where its definition out of the class stands (1.6.283, cpp_qd_stays/5): the declaration's entry is the definition's from here on
 cpp_nested_def(L, Q, S) :- cpp_qd_split(S, Qs, T, S1), catch(cpp_scope_class(Qs, C), _, fail), M = nested(base(Q, [S1])), cpp_nested_name(M, T, NMs), NMs \== none, atomic_list_concat([C, '.', T], Name),
     retractall('$cpp_nested'(Name, _, _, _, _)), assertz('$cpp_nested'(Name, L, C, T, M)), cpp_nested_try(C, T, cpp_nested_class(L, C, T, NMs, M)), cpp_nested_walk_later.
@@ -767,6 +767,21 @@ cpp_enum_own_base(_, Es, Es).
 %% `Enclosing.Name' and no class of its own; its enumerators keep their own names, as every enum's do here.
 cpp_nested_enum(C, nested(base(_, [enum(N, Es)])), N, Name, enum(Name, Es)) :- atom(N), is_list(Es), atomic_list_concat([C, '.', N], Name).
 cpp_nested_enum(C, nested(base(_, [enum_class(N, Es)])), N, Name, enum_class(Name, Es)) :- atom(N), is_list(Es), atomic_list_concat([C, '.', N], Name).
+%% ... each of a class's enumerations of no name has a tag of its own, `D.anon' and `D.anon2' (1.6.300): `struct D { enum { p = 1 }; enum { r = -7 }; };' gave `(long)D::r' 4294967289, the second's value in the first's type, WITH NO WORD, in every version
+cpp_nested_enum_in(C, Ms, M, N, Name, Spec) :- append(Pre, [M|_], Ms), cpp_nested_enum(C, M, N0, Name0, Spec0),
+    ( N0 == anon, nb_getval('$cpp_in_lib', no), findall(x, ( member(P, Pre), cpp_nested_enum(C, P, anon, _, _) ), Xs), Xs \== [] -> length(Xs, K), K1 is K + 1, atom_concat(anon, K1, N), atomic_list_concat([C, '.', N], Name), Spec0 =.. [F, _, Es], Spec =.. [F, Name, Es] ; N = N0, Name = Name0, Spec = Spec0 ).
+%% ... and an enumerator whose value only the class's scope gives has it written in the enumeration, whose type the values choose ([dcl.enum]/7): `static constexpr int k = 4; enum { q = k - 36 };' was an unsigned one
+cpp_enum_settled(C, Es0, Es) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), member(enumerator(_, E), Es0), cpp_enum_open(E), !, cpp_enum_settle(Es0, C, Es), Es \== Es0.
+%% ... AND ONE OVER A FUNCTION THAT IS WALKED LATER IS SETTLED BEFORE THE FIRST ITEM AT WHICH ITS VALUES ARE THERE (1.6.300): `enum { m = P::p.sum() - 10 };' of a constexpr object p was an unsigned enumeration, its -4 as a long 4294967292,
+%% WITH NO WORD, in every version
+cpp_enum_left(Es) :- member(enumerator(_, E), Es), cpp_enum_open(E), !.
+cpp_late_enums :- findall(l(C, N, Es), catch('$cpp_late_enum'(C, N, Es), _, fail), Ls), ( Ls == [] -> true ; forall(member(l(C, N, Es), Ls), cpp_late_enum(C, N, Es)) ).
+cpp_late_enum(C, N, Es0) :- ( cpp_late_trying(cpp_enum_settled(C, Es0, Es)), \+ cpp_enum_left(Es) -> retractall('$cpp_late_enum'(C, N, _)), ccl_note_tag(N, Es), ccl_tables_changed,
+    ( clause('$cpp_out'(K, declare(L, base(Q, [S]))), true), compound(S), S =.. [F, N, _], memberchk(F, [enum, enum_class]) -> retract('$cpp_out'(K, declare(L, base(Q, [S])))), S1 =.. [F, N, Es], asserta('$cpp_out'(K, declare(L, base(Q, [S1])))) ; true ) ; true ).
+cpp_enum_settle([], _, []).
+cpp_enum_settle([enumerator(N, E)|Es], C, [enumerator(N, E1)|Fs]) :- cpp_enum_open(E), catch(cpp_static_const(C, N, V), _, fail), V = int(K), integer(K), !, ( K < 0 -> J is -K, E1 = neg(int(J)) ; E1 = int(K) ), cpp_enum_settle(Es, C, Fs).
+cpp_enum_settle([E|Es], C, [E|Fs]) :- cpp_enum_settle(Es, C, Fs).
+cpp_enum_open(E) :- compound(E), ck_sub_term(X, E), compound(X), ( X = id(_) ; X = scoped(_, _) ; X = call(_, _) ; X = sizeof_type(_) ; X = sizeof(_) ; X = member(_, _) ), !.
 cpp_enum_members(enum(_, Es), Es).
 cpp_enum_members(enum_class(_, Es), Es).
 cpp_nested_enum_item(_, Name, _) :- '$cpp_nested_out'(Name), !.

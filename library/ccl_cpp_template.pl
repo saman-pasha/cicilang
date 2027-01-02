@@ -758,7 +758,7 @@ cpp_in_frame(Goal) :- nb_getval('$ccl_scope', S0), cpp_lconsts_now(LC0), ccl_sco
 cpp_frame_back(S0, LC0) :- nb_setval('$ccl_scope', S0), nb_setval('$cpp_lconsts', LC0).
 cpp_lconsts_now(LC) :- ( nb_current('$cpp_lconsts', LC0) -> LC = LC0 ; LC = [] ).
 cpp_walk_constant(N) :- cpp_lconsts_now(LC), member(K-_, LC), nonvar(K), memberchk(K, [N, '$lagg'(N), '$cvf'(N)]), !.   % a constant of the function around a closure or a local class (1.6.219)
-cpp_add_instance_items(Items) :- cpp_linkonce(Items, Items1), forall(member(I, Items1), ( cpp_item_key(I, K), assertz('$cpp_out'(K, I)) )),
+cpp_add_instance_items(Items) :- cpp_ask_anew, cpp_linkonce(Items, Items1), forall(member(I, Items1), ( cpp_item_key(I, K), assertz('$cpp_out'(K, I)) )),
     ( nb_getval('$cpp_in_lib', yes) -> forall(member(function(_, _, _, Name, _, _, _), Items1), assertz('$cpp_libfn'(Name))) ; true ),
     ( nb_current('$cpp_evonly_mode', yes) -> forall(( member(function(_, _, _, Name, _, _, _), Items1), atom(Name), \+ '$cpp_evonly'(Name) ), assertz('$cpp_evonly'(Name))) ; true ).   % the evaluator's own (0.258, cpp_eval_only/1)
 %% THE EMITTED ITEMS BY NAME (0.165): '$cpp_out'(Key, Item), a function under its name and any other item under '', so
